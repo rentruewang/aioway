@@ -17,8 +17,11 @@ Three parts, each replaceable:
                            costs: loss + price · compute, within a budget.
     Pass                   a physical rewrite of the lowered program: the same result, run differently (KVCache).
 
-    Explain(resolver, passes)(plan)    the program as written, each choice and what it beat, the passes that applied,
-                                       and the program that would run: EXPLAIN, without running anything.
+    explain(plan, resolver=…, passes=…)  the program as written, each choice and what it beat, the passes that
+                                         applied, and the program that would run: EXPLAIN, without running anything.
+
+Only expressions are lowered: a command is an imperative function, and one that stands for several (a train that
+picks its own length) dispatches in its own body.
 
 The oracle is assumed: a learned cost model, a short proxy run, scaling laws fitted to past runs (ScalingLaw), a
 table of measurements, a person.
@@ -30,18 +33,18 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from typing import Any, Protocol
 
-from torch import Tensor, nn
+from torch import nn
 
 from catalog import (
-    Accuracy, Batches, Beam, KVCache, ChooseOp, ColorJitter, ConvertOp, TrainCmd, GaussianNoise, Greedy, LeftToRight, Intent,
-    Layer, LayerOp, LMTree, Loss, Method, MostConfident, Network, Order, PerElement, RandomCrop, RandomFlip, Sample, SSM, Stmt,
-    AllAtOnce, Train, Walk, short,
+    Accuracy, Beam, KVCache, ChooseOp, ColorJitter, ConvertOp, GaussianNoise, Greedy, LeftToRight, Intent, Layer, LayerOp,
+    LMTree, Loss, Method, MostConfident, Network, Order, PerElement, RandomCrop, RandomFlip, Sample, SSM, AllAtOnce, Walk,
+    batches, cmd, short, train,
 )
-from data import Dataset, Grid, Temporal
+from data import Grid, Temporal
 from program import PROGRAMS, Call, Program, Script, call, calls, inputs, let, update
 
 type Plan = Program | Script
@@ -72,12 +75,6 @@ class FillOrder(Intent, Order):
 class Mixer(Intent, LayerOp[Temporal, Temporal]):
     """Some way for a sequence's elements to read the earlier ones: attention, a selective scan, a recurrence."""
     candidates = (Layer(nn.MultiheadAttention(64, 4, batch_first=True)), SSM(d=64), Layer(nn.GRU(64, 64, batch_first=True)))
-
-
-@dataclass(frozen=True)
-class TrainLength(Intent, TrainCmd[nn.Module, [Callable[..., Tensor], Dataset[Any]]]):
-    """Some amount of training: how long to update the network."""
-    candidates = (Train(steps=100), Train(steps=200), Train(steps=400))
 
 
 # ═══ Finding intents, lowering them ═══════════════════════════════════════════════════════════════
@@ -300,35 +297,31 @@ class Explanation:
         return "\n".join(lines + ["  " + l for l in str(self.runs).splitlines()])
 
 
-@dataclass(frozen=True)
-class Explain(Stmt):
-    """EXPLAIN: what a program would run as, without running it. A statement about a program: it resolves its
-    intents, applies the passes, and returns the program as written, the choices with what they beat, the passes
-    that changed something, and the exact program that would run."""
-
-    resolver: Resolver = Default()
-    passes: tuple[Pass, ...] = (UseKVCache(),)
-
-    def __call__(self, plan: Plan, /) -> Explanation:
-        r = self.resolver(plan)
-        runs, applied = lower(plan, r.choice), []
-        for p in self.passes:
-            new = p(runs)
-            if new is not runs:
-                applied.append(type(p).__name__)
-            runs = new
-        return Explanation(plan, r, tuple(applied), runs)
+@cmd()
+def explain(plan: Plan, /, *, resolver: Resolver = Default(), passes: tuple[Pass, ...] = (UseKVCache(),)) -> Explanation:
+    """EXPLAIN: what a program would run as, without running it. A command about a program: it resolves its intents,
+    applies the passes, and returns the program as written, the choices with what they beat, the passes that changed
+    something, and the exact program that would run."""
+    r = resolver(plan)
+    runs = lower(plan, r.choice)
+    applied = []
+    for p in passes:
+        new = p(runs)
+        if new is not runs:
+            applied.append(type(p).__name__)
+        runs = new
+    return Explanation(plan, r, tuple(applied), runs)
 
 
 # ═══ An example ═══════════════════════════════════════════════════════════════════════════════════
 
 
 def augmented_classifier() -> Script:
-    """An image classifier, its augmentation and its length of training left to a resolver.
+    """An image classifier, its augmentation left to a resolver.
 
         def augmented_classifier(images: Grid, labels: Value) -> Tensor:
             net: Predictor = Network(target=labels)
-            TrainLength()(net, augmented_loss, Batches(size=64)(images, labels))   # loss: Loss()(net(AugmentImage()(x)), y)
+            train(net, augmented_loss, batches(images, labels, size=64), steps=200)   # loss: Loss()(net(AugmentImage()(x)), y)
             return Accuracy()(net(images), labels)
     """
     model, x, y = inputs("network x y")
@@ -337,8 +330,8 @@ def augmented_classifier() -> Script:
     images, labels, net = inputs("images labels network")
     return Script("Augmented classifier", (images, labels), (
         let(net, call(Network, target=labels)),
-        update(net, TrainLength(), augmented_loss, call(Batches(size=64), images, labels)),
-    ), call(Accuracy(), net(images), labels), "a classifier, its augmentation and its training left to a resolver")
+        update(net, train, augmented_loss, call(batches, images, labels, size=64), steps=200),
+    ), call(Accuracy(), net(images), labels), "a classifier, its augmentation left to a resolver")
 
 
 def _oracle(plan: Plan) -> Cost:
@@ -348,15 +341,15 @@ def _oracle(plan: Plan) -> Cost:
     values = list(_values(plan))
     effect = {RandomFlip: 0.30, RandomCrop: 0.24, ColorJitter: 0.31, GaussianNoise: 0.33}
     loss = next((effect[type(v)] for v in values if type(v) in effect), 0.40)
-    steps = [v.steps for v in values if isinstance(v, Train)]
+    steps = [e.kwargs.get("steps", 100) for e in plan.find(calls(train)) if isinstance(e, Call)]
     return Cost(loss - sum(0.03 * math.log2(s / 100) for s in steps), sum(steps) / 100)
 
 
 if __name__ == "__main__":
     plan = augmented_classifier()
     for resolver in (Default(), Exhaustive(_oracle, price=0.02), CoordinateDescent(_oracle, price=0.02)):
-        print(Explain(resolver)(plan), end="\n\n" + "─" * 100 + "\n\n")
+        print(explain(plan, resolver=resolver), end="\n\n" + "─" * 100 + "\n\n")
     again = Given.of(CoordinateDescent(_oracle, price=0.02)(plan))
     print("Given (the choices written down, to run again):", {k.__name__: short(v) for k, v in again.choices.items()}, end="\n\n")
     gpt = PROGRAMS[0].rewrite(calls(Network), lambda e: e.with_settings(mixer=Mixer()))
-    print(Explain(Default())(gpt))
+    print(explain(gpt, resolver=Default()))

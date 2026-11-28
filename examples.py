@@ -1,11 +1,13 @@
 """
-examples.py: use cases written against the interface (catalog.py), each a config like the catalog's methods: a
-@dataclass(frozen=True) whose fields are its settings and whose __call__ takes the data. They show how the methods fit together; they run once the methods
-are implemented.
+examples.py: use cases written against the interface (catalog.py). They show how the methods fit together; they run
+once the methods are implemented.
 
-The catalog's rule decides what kind each one is. A use case that trains or reads a whole dataset is a statement
-(Stmt); one that changes what it is given is an update, a TrainCmd like Train, and returns None; one that only reads is
-an expression (Expr). The examples are not registered in the catalog: they have no title.
+The catalog's rule decides what kind each one is. A use case that trains or reads a whole dataset is a command: a
+function marked @cmd, its data positional, its settings keyword-only, run when called; one that changes what it is
+given returns None, as train does. These are the high-level commands MCP will serve as tools later (@cmd is an
+identity for now). One that only reads is an expression (Expr), a config like the catalog's ops: a
+@dataclass(frozen=True) whose fields are its settings and whose __call__ takes the data. The examples are not listed in
+the catalog: @cmd() is given no group.
 """
 
 from __future__ import annotations
@@ -23,149 +25,97 @@ from sklearn.preprocessing import StandardScaler
 from torch import Tensor, nn
 
 import catalog as C
-from catalog import Expr, Stmt, TrainCmd
+from catalog import Expr, cmd
 from data import Codec, Container, Dataset, Environment, Example, Grid, Holes, Indexed, Model, Path, Predictor, Set, Subset, Temporal, Value
 
 # ═══ Statements that build a model, train it, and return it ═══════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Classify(Stmt):
+@cmd()
+def classify(x: Container, labels: Value, /, *, steps: int = 1000, batch: int = 64) -> Predictor:
     """Any container → a label: the types pick the layers, the label picks the loss. A statement (it trains), though
     it changes nothing it is given: the model is new."""
-
-    steps: int = 1000
-    batch: int = 64
-
-    def __call__(self, x: Container, labels: Value, /) -> Predictor:
-        model = C.Network(target=labels)
-        C.Train(steps=self.steps)(model, C.Objective(), C.Batches(size=self.batch)(x, labels))
-        return model
+    model = C.Network(target=labels)
+    C.train(model, C.Objective(), C.batches(x, labels, size=batch), steps=steps)
+    return model
 
 
-@dataclass(frozen=True)
-class Generate(Stmt):
+@cmd()
+def generate(data: Container, /, *, steps: int = 1000, fill_steps: int = 16, n: int = 8, split: Callable[[Container], Example] = C.Noise()) -> Container:
     """Learn any container by hiding parts of it, then generate n by filling the holes back in. split says how
     (Noise by default; Mask, NextToken); AllAtOnce fills every hole at once."""
-
-    steps: int = 1000
-    fill_steps: int = 16
-    n: int = 8
-    split: Callable[[Container], Example] = C.Noise()
-
-    def __call__(self, data: Container, /) -> Container:
-        split = self.split
-        ex = split(data)
-        model = C.Network(target=ex.target)
-        C.Train(steps=self.steps)(model, C.Objective(split=split), C.Batches(size=64)(data))
-        return C.Fill(steps=self.fill_steps)(C.Blank()(data[: self.n]), model, C.AllAtOnce())
+    ex = split(data)
+    model = C.Network(target=ex.target)
+    C.train(model, C.Objective(split=split), C.batches(data, size=64), steps=steps)
+    return C.Fill(steps=fill_steps)(C.Blank()(data[: n]), model, C.AllAtOnce())
 
 
-@dataclass(frozen=True)
-class LanguageModel(Stmt):
+@cmd()
+def language_model(corpus: Dataset[Temporal], prompt: Temporal, /, *, steps: int = 1000, beam: int = 4, length: int = 32) -> Path:
     """Next-token prediction over a dataset, then generation as walking the LM's tree with a beam."""
-
-    steps: int = 1000
-    beam: int = 4
-    length: int = 32
-
-    def __call__(self, corpus: Dataset[Temporal], prompt: Temporal, /) -> Path:
-        ex = C.NextToken()(corpus.__domain__)
-        lm = C.Network(target=ex.target)
-        C.Train(steps=self.steps)(lm, C.Objective(split=C.NextToken()), corpus)
-        return C.Walk(steps=self.length)(C.LMTree()(lm, prompt), C.Beam(k=self.beam))
+    ex = C.NextToken()(corpus.__domain__)
+    lm = C.Network(target=ex.target)
+    C.train(lm, C.Objective(split=C.NextToken()), corpus, steps=steps)
+    return C.Walk(steps=length)(C.LMTree()(lm, prompt), C.Beam(k=beam))
 
 
-@dataclass(frozen=True)
-class Plan(Stmt):
+@cmd()
+def plan(env: Environment, experience: Path, /, *, steps: int = 1000, horizon: int = 50) -> Path:
     """Learn what follows each action from experience, then act by planning inside that model."""
-
-    steps: int = 1000
-    horizon: int = 50
-
-    def __call__(self, env: Environment, experience: Path, /) -> Path:
-        batch = C.Transitions()(experience)
-        before = C.Condition()(Value(batch.data["state"]), Value(batch.data["action"]))
-        after = Value(batch.data["next_state"])
-        world = C.Network(target=after)
-        C.Train(steps=self.steps)(world, C.Objective(), C.Batches(size=64)(before, after))
-        tree = C.EnvTree()(env)
-        return C.Walk(steps=self.horizon)(C.MPC()(tree, C.WorldModel()(tree, world)), C.Greedy())
+    batch = C.Transitions()(experience)
+    before = C.Condition()(Value(batch.data["state"]), Value(batch.data["action"]))
+    after = Value(batch.data["next_state"])
+    world = C.Network(target=after)
+    C.train(world, C.Objective(), C.batches(before, after, size=64), steps=steps)
+    tree = C.EnvTree()(env)
+    return C.Walk(steps=horizon)(C.MPC()(tree, C.WorldModel()(tree, world)), C.Greedy())
 
 
-@dataclass(frozen=True)
-class SearchDocuments(Stmt):
+@cmd()
+def search_documents(embed: Predictor, documents: Set, queries: Value, /, *, kind: str = "ivf", k: int = 10) -> Set:
     """CREATE INDEX, then look up: training and filling the index are statements, searching it an expression."""
-
-    kind: str = "ivf"
-    k: int = 10
-
-    def __call__(self, embed: Predictor, documents: Set, queries: Value, /) -> Set:
-        vectors = Value(embed(documents))
-        memory = C.NewIndex(kind=self.kind)(vectors)
-        C.TrainIndex()(memory, vectors)
-        C.Insert()(memory, C.Batches(size=1024, shuffle=False)(vectors))
-        return memory.search(queries, self.k)[0]
+    vectors = Value(embed(documents))
+    memory = C.new_index(vectors, kind=kind)
+    C.train_index(memory, vectors)
+    C.insert(memory, C.batches(vectors, size=1024, shuffle=False))
+    return memory.search(queries, k)[0]
 
 
-@dataclass(frozen=True)
-class Curation(Stmt):
+@cmd()
+def curation(*sources: Indexed[Temporal], quality: Callable[[Temporal], Value], weights: list[float], keep: float = 0.5) -> Subset[Temporal]:
     """Mix the sources, drop the copies, keep the better fraction, easy first: each step reads every batch. What comes
     out is a Subset of the mixture, and its repr says which steps chose it."""
-
-    weights: list[float]
-    keep: float = 0.5
-
-    def __call__(self, *sources: Indexed[Temporal], quality: Callable[[Temporal], Value]) -> Subset[Temporal]:
-        data = C.NearDedup()(C.Dedup()(C.Mix(weights=self.weights)(*sources)))
-        return C.Curriculum()(C.KeepBest(keep=self.keep)(data, quality), quality)
+    data = C.near_dedup(C.dedup(C.mix(*sources, weights=weights)))
+    return C.curriculum(C.keep_best(data, quality, keep=keep), quality)
 
 
 # ═══ Updates: they change the model they are given, and return None ═══════════════════════════════
 
 
-@dataclass(frozen=True)
-class ReinforcementLearning(TrainCmd[Predictor, [Environment]]):
+@cmd()
+def reinforcement_learning(policy: Predictor, env: Environment, /, *, rounds: int = 100, steps: int = 10, horizon: int = 50, gamma: float = 0.99) -> None:
     """Rounds of walking the environment's tree with the policy and learning from the paths (REINFORCE with a
     batch-mean baseline). The policy changes in place."""
+    def objective(policy: Predictor, path: Path) -> Tensor:
+        return C.Reinforce()(path, C.MeanBaseline()(C.DiscountedReturn(gamma=gamma)(path)))
 
-    rounds: int = 100
-    steps: int = 10
-    horizon: int = 50
-    gamma: float = 0.99
-
-    def __call__(self, policy: Predictor, env: Environment, /) -> None:
-        def objective(policy: Predictor, path: Path) -> Tensor:
-            return C.Reinforce()(path, C.MeanBaseline()(C.DiscountedReturn(gamma=self.gamma)(path)))
-
-        C.TrainRL(steps=self.rounds * self.steps, horizon=self.horizon)(policy, env, objective)
+    C.train_rl(policy, env, objective, steps=rounds * steps, horizon=horizon)
 
 
-@dataclass(frozen=True)
-class Align(TrainCmd[Predictor, [Temporal, Temporal]]):
+@cmd()
+def align(policy: Predictor, chosen: Temporal, rejected: Temporal, /, *, steps: int = 500, beta: float = 0.1, batch: int = 8) -> None:
     """Preferences, without a reward model: DPO against a frozen copy of the policy as it was. The policy changes in
     place."""
-
-    steps: int = 500
-    beta: float = 0.1
-    batch: int = 8
-
-    def __call__(self, policy: Predictor, chosen: Temporal, rejected: Temporal, /) -> None:
-        reference = C.FrozenCopy()(policy)
-        C.Train(steps=self.steps)(policy, C.DPO(reference=reference, beta=self.beta), C.Batches(size=self.batch)(chosen, rejected))
+    reference = C.frozen_copy(policy)
+    C.train(policy, C.DPO(reference=reference, beta=beta), C.batches(chosen, rejected, size=batch), steps=steps)
 
 
-@dataclass(frozen=True)
-class Finetune(TrainCmd[nn.Module, [Dataset[Temporal]]]):
+@cmd()
+def finetune(base: nn.Module, data: Dataset[Temporal], /, *, rank: int = 8, steps: int = 500) -> None:
     """A pretrained model, frozen, with a low-rank update trained on new data. The model changes in place: LoRA adds
     the update, Train fits it."""
-
-    rank: int = 8
-    steps: int = 500
-
-    def __call__(self, base: nn.Module, data: Dataset[Temporal], /) -> None:
-        C.LoRA(rank=self.rank)(base)
-        C.Train(steps=self.steps)(base, C.Objective(split=C.NextToken()), data)
+    C.lora(base, rank=rank)
+    C.train(base, C.Objective(split=C.NextToken()), data, steps=steps)
 
 
 # ═══ Expressions: they only read ══════════════════════════════════════════════════════════════════
@@ -210,156 +160,115 @@ class Interpret(Expr):
 # ═══ Statements that fit a new model to what a model computes ════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Probe(Stmt):
+@cmd()
+def probe(model: Predictor, layer: nn.Module, x: Container, labels: Value, /, *, features: int = 1024, steps: int = 1000) -> dict[str, Any]:
     """Is a feature readable along one direction? Fit a linear probe to a layer's activations (closed form), and a
     sparse autoencoder to decompose them. A statement: both are fitted, though the model is only read."""
-
-    features: int = 1024
-    steps: int = 1000
-
-    def __call__(self, model: Predictor, layer: nn.Module, x: Container, labels: Value, /) -> dict[str, Any]:
-        acts = Value(C.Observe()(model, layer)(x))
-        probe = C.Layer(nn.LazyLinear(1))
-        C.LeastSquares()(probe, C.Batches(size=1024)(acts, labels))
-        sae = C.SAE(d=acts.data.shape[-1], features=self.features)
-        C.Train(steps=self.steps)(sae, C.Objective(split=C.Reconstruction()), C.Batches(size=256)(acts))
-        return {"probe": probe, "features": sae}
+    acts = Value(C.Observe()(model, layer)(x))
+    probe = C.Layer(nn.LazyLinear(1))
+    C.least_squares(probe, C.batches(acts, labels, size=1024))
+    sae = C.SAE(d=acts.data.shape[-1], features=features)
+    C.train(sae, C.Objective(split=C.Reconstruction()), C.batches(acts, size=256), steps=steps)
+    return {"probe": probe, "features": sae}
 
 
 # ═══ Classical machine learning: scikit-learn's estimators, made, fitted, then called ═════════════
 
 
-@dataclass(frozen=True)
-class Tabular(Stmt):
+@cmd()
+def tabular(x: Value, y: Value, test_x: Value, test_y: Value, /, *, trees: int = 200, k: int = 5) -> dict[str, Tensor]:
     """Feature vectors and a target: features standardized by the training data only, then gradient-boosted trees,
     logistic (or linear) regression and k nearest neighbours, each scored on held-out data. The target's type picks
     classification or regression for the last two; the estimator says which for the trees."""
-
-    trees: int = 200
-    k: int = 5
-
-    def __call__(self, x: Value, y: Value, test_x: Value, test_y: Value, /) -> dict[str, Tensor]:
-        scaler = C.Standardize(StandardScaler())()
-        C.FitEstimator()(scaler, C.Batches(size=1024)(x))
-        x, test_x = scaler.transform(x), scaler.transform(test_x)
-        data = C.Batches(size=1024)(x, y)
-        boosted = C.Trees(HistGradientBoostingClassifier(max_iter=self.trees))()
-        C.FitEstimator()(boosted, data)
-        linear = C.Layer(nn.LazyLinear(int(y.data.max()) + 1))
-        C.Train(steps=500)(linear, C.Objective(), data)
-        memory = C.NewIndex()(x)
-        C.Insert()(memory, C.Batches(size=1024, shuffle=False)(x))
-        return {"boosted trees": C.Accuracy()(boosted.predict(test_x).data, test_y), "linear": C.Accuracy()(linear(test_x), test_y),
-                "kNN": C.Accuracy()(C.KNN(k=self.k)(memory, test_x, y), test_y)}
+    scaler = C.standardize(estimator=StandardScaler())
+    C.fit_estimator(scaler, C.batches(x, size=1024))
+    x, test_x = scaler.transform(x), scaler.transform(test_x)
+    data = C.batches(x, y, size=1024)
+    boosted = C.trees(estimator=HistGradientBoostingClassifier(max_iter=trees))
+    C.fit_estimator(boosted, data)
+    linear = C.Layer(nn.LazyLinear(int(y.data.max()) + 1))
+    C.train(linear, C.Objective(), data, steps=500)
+    memory = C.new_index(x)
+    C.insert(memory, C.batches(x, size=1024, shuffle=False))
+    return {"boosted trees": C.Accuracy()(boosted.predict(test_x).data, test_y), "linear": C.Accuracy()(linear(test_x), test_y),
+            "kNN": C.Accuracy()(C.KNN(k=k)(memory, test_x, y), test_y)}
 
 
-@dataclass(frozen=True)
-class Cluster(Stmt):
+@cmd()
+def cluster(x: Value, /, *, dim: int = 16, k: int = 10) -> dict[str, Tensor]:
     """No labels: project onto the principal components, find k clusters there, and the dense regions without a k
     (DBSCAN, which labels only the data it is fitted to: a dataset statement)."""
-
-    dim: int = 16
-    k: int = 10
-
-    def __call__(self, x: Value, /) -> dict[str, Tensor]:
-        pca = C.PCA(PCA(n_components=self.dim))()
-        C.FitEstimator()(pca, C.Batches(size=1024)(x))
-        z = pca.transform(x)
-        kmeans = C.KMeans(KMeans(n_clusters=self.k))()
-        C.FitEstimator()(kmeans, C.Batches(size=1024)(z))
-        return {"k-means": kmeans.predict(z).data, "density": C.DBSCAN(DBSCAN(eps=0.5))(C.Batches(size=1024, shuffle=False)(z))}
+    pca = C.pca(estimator=PCA(n_components=dim))
+    C.fit_estimator(pca, C.batches(x, size=1024))
+    z = pca.transform(x)
+    kmeans = C.kmeans(estimator=KMeans(n_clusters=k))
+    C.fit_estimator(kmeans, C.batches(z, size=1024))
+    return {"k-means": kmeans.predict(z).data, "density": C.dbscan(C.batches(z, size=1024, shuffle=False), estimator=DBSCAN(eps=0.5))}
 
 
-@dataclass(frozen=True)
-class CrossValidate(Stmt):
+@cmd()
+def cross_validate(x: Container, labels: Value, /, *, k: int = 5, steps: int = 500) -> dict[str, Any]:
     """k folds, each class in the same proportion in each: a new network trained on each fold's train part and scored
     on its test part. Each part is a Subset, so the run can log which examples each fold trained on."""
-
-    k: int = 5
-    steps: int = 500
-
-    def __call__(self, x: Container, labels: Value, /) -> dict[str, Any]:
-        loss = C.Objective()
-        folds = C.KFold(StratifiedKFold(n_splits=self.k, shuffle=True), label=lambda batch: batch[1].data)
-        scores: list[Tensor] = []
-        for train, test in folds(C.Batches(size=64)(x, labels)):
-            model = C.Network(target=labels)
-            C.Train(steps=self.steps)(model, loss, train)
-            scores.append(C.Evaluate()(test, loss, model))
-        return {"mean": torch.stack(scores).mean(), "folds": scores}
+    loss = C.Objective()
+    folds = C.k_fold(C.batches(x, labels, size=64), splitter=StratifiedKFold(n_splits=k, shuffle=True), label=lambda batch: batch[1].data)
+    scores: list[Tensor] = []
+    for train, test in folds:
+        model = C.Network(target=labels)
+        C.train(model, loss, train, steps=steps)
+        scores.append(C.evaluate(test, loss, model))
+    return {"mean": torch.stack(scores).mean(), "folds": scores}
 
 
 # ═══ More well-known algorithms ═══════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class GPT(Stmt):
+@cmd()
+def gpt(texts: Dataset[list[str]], prompt: list[str], /, *, vocab: int = 32_000, steps: int = 1000, length: int = 64) -> list[str]:
     """GPT end to end: a tokenizer fitted to the raw text, a causal Transformer trained on next-token prediction with
     warmup and cosine decay, then nucleus sampling at a temperature, with a KV cache."""
-
-    vocab: int = 32_000
-    steps: int = 1000
-    length: int = 64
-
-    def __call__(self, texts: Dataset[list[str]], prompt: list[str], /) -> list[str]:
-        codec = C.Tokenizer(vocab=self.vocab)()
-        C.FitCodec()(codec, texts)
-        corpus: Dataset[Temporal] = C.MapBatches()(texts, codec.encode)
-        ex = C.NextToken()(corpus.__domain__)
-        lm = C.Network(target=ex.target, d=256, depth=6)
-        schedule = C.WarmupCosine(warmup=self.steps // 10, total=self.steps)
-        C.Train(steps=self.steps, schedule=schedule)(lm, C.Objective(split=C.NextToken()), corpus)
-        tree = C.KVCache()(C.TopP(p=0.9)(C.Temperature(t=0.8)(C.LMTree()(lm, codec.encode(prompt)))))
-        return codec.decode(C.Walk(steps=self.length)(tree, C.Sample()).end)
+    codec = C.tokenizer(vocab=vocab)
+    C.fit_codec(codec, texts)
+    corpus: Dataset[Temporal] = C.map_batches(texts, codec.encode)
+    ex = C.NextToken()(corpus.__domain__)
+    lm = C.Network(target=ex.target, d=256, depth=6)
+    schedule = C.WarmupCosine(warmup=steps // 10, total=steps)
+    C.train(lm, C.Objective(split=C.NextToken()), corpus, steps=steps, schedule=schedule)
+    tree = C.KVCache()(C.TopP(p=0.9)(C.Temperature(t=0.8)(C.LMTree()(lm, codec.encode(prompt)))))
+    return codec.decode(C.Walk(steps=length)(tree, C.Sample()).end)
 
 
-@dataclass(frozen=True)
-class BERT(Stmt):
+@cmd()
+def bert(corpus: Dataset[Temporal], texts: Temporal, labels: Value, /, *, ratio: float = 0.15, steps: int = 1000) -> Predictor:
     """BERT: pretrain an encoder by predicting 15% masked tokens, then fine-tune a classifier that starts from its
     weights (Transfer copies the body, keeps the new head)."""
-
-    ratio: float = 0.15
-    steps: int = 1000
-
-    def __call__(self, corpus: Dataset[Temporal], texts: Temporal, labels: Value, /) -> Predictor:
-        ex = C.Mask(ratio=self.ratio)(corpus.__domain__)
-        encoder = C.Network(target=ex.target, d=256, depth=6)
-        C.Train(steps=self.steps)(encoder, C.Objective(split=C.Mask(ratio=self.ratio)), corpus)
-        classifier = C.Network(target=labels, d=256, depth=6)
-        C.Transfer()(classifier, encoder)
-        C.Train(steps=self.steps // 10)(classifier, C.Objective(), C.Batches(size=32)(texts, labels))
-        return classifier
+    ex = C.Mask(ratio=ratio)(corpus.__domain__)
+    encoder = C.Network(target=ex.target, d=256, depth=6)
+    C.train(encoder, C.Objective(split=C.Mask(ratio=ratio)), corpus, steps=steps)
+    classifier = C.Network(target=labels, d=256, depth=6)
+    C.transfer(classifier, encoder)
+    C.train(classifier, C.Objective(), C.batches(texts, labels, size=32), steps=steps // 10)
+    return classifier
 
 
-@dataclass(frozen=True)
-class InstructionTuning(TrainCmd[Predictor, [Dataset[Temporal]]]):
+@cmd()
+def instruction_tuning(base: Predictor, chats: Dataset[Temporal], /, *, prompt_len: int, rank: int = 8, steps: int = 300) -> None:
     """Instruction tuning with LoRA: a low-rank update on a frozen base, the loss on the response only (the prompt is
     read, never predicted). The model changes in place."""
-
-    prompt_len: int
-    rank: int = 8
-    steps: int = 300
-
-    def __call__(self, base: Predictor, chats: Dataset[Temporal], /) -> None:
-        C.LoRA(rank=self.rank)(base)
-        C.Train(steps=self.steps)(base, C.Objective(split=C.SFT(prompt_len=self.prompt_len)), chats)
+    C.lora(base, rank=rank)
+    C.train(base, C.Objective(split=C.SFT(prompt_len=prompt_len)), chats, steps=steps)
 
 
-@dataclass(frozen=True)
-class Distill(Stmt):
+@cmd()
+def distill(teacher: Predictor, x: Container, y: Container, /, *, steps: int = 500) -> Predictor:
     """Knowledge distillation: a small student trained toward a large teacher's softened predictions."""
+    student = C.Network(target=y, d=64, depth=2)
 
-    steps: int = 500
+    def objective(model: Predictor, batch: Container) -> Tensor:
+        return C.Loss()(model(batch), Value(teacher(batch)))
 
-    def __call__(self, teacher: Predictor, x: Container, y: Container, /) -> Predictor:
-        student = C.Network(target=y, d=64, depth=2)
-
-        def objective(model: Predictor, batch: Container) -> Tensor:
-            return C.Loss()(model(batch), Value(teacher(batch)))
-
-        C.Train(steps=self.steps)(student, objective, C.Batches(size=64)(x))
-        return student
+    C.train(student, objective, C.batches(x, size=64), steps=steps)
+    return student
 
 
 @dataclass(frozen=True)
@@ -387,20 +296,14 @@ class SelfConsistency(Expr):
         return C.MajorityVote(n=self.n)(answer(paths.end))
 
 
-@dataclass(frozen=True)
-class MAE(Stmt):
+@cmd()
+def mae(images: Grid, /, *, patch: int = 16, ratio: float = 0.75, steps: int = 1000) -> Predictor:
     """Masked autoencoder: an image as a sequence of patches, 75% of them hidden and predicted from the rest."""
-
-    patch: int = 16
-    ratio: float = 0.75
-    steps: int = 1000
-
-    def __call__(self, images: Grid, /) -> Predictor:
-        patches = C.Flatten()(C.Patchify(size=self.patch)(images))
-        ex = C.Mask(ratio=self.ratio)(patches)
-        model = C.Network(target=ex.target, d=256, depth=8)
-        C.Train(steps=self.steps)(model, C.Objective(split=C.Mask(ratio=self.ratio)), C.Batches(size=256)(patches))
-        return model
+    patches = C.Flatten()(C.Patchify(size=patch)(images))
+    ex = C.Mask(ratio=ratio)(patches)
+    model = C.Network(target=ex.target, d=256, depth=8)
+    C.train(model, C.Objective(split=C.Mask(ratio=ratio)), C.batches(patches, size=256), steps=steps)
+    return model
 
 
 def augment(x: Any) -> Any:
@@ -408,56 +311,40 @@ def augment(x: Any) -> Any:
     return C.ColorJitter(strength=0.4)(C.RandomFlip()(C.RandomCrop(padding=4)(x)))
 
 
-@dataclass(frozen=True)
-class SimCLR(Stmt):
+@cmd()
+def simclr(images: Grid, /, *, dim: int = 128, steps: int = 1000) -> Model[Container, Value]:
     """SimCLR: two augmented views of each image, embedded so that each finds its partner among the batch."""
+    encoder = C.Encoder(dim=dim)
 
-    dim: int = 128
-    steps: int = 1000
+    def objective(model: Model[Container, Value], x: Grid) -> Tensor:
+        return C.InfoNCE()(model(augment(x)), model(augment(x)))
 
-    def __call__(self, images: Grid, /) -> Model[Container, Value]:
-        encoder = C.Encoder(dim=self.dim)
-
-        def objective(model: Model[Container, Value], x: Grid) -> Tensor:
-            return C.InfoNCE()(model(augment(x)), model(augment(x)))
-
-        C.Train(steps=self.steps)(encoder, objective, C.Batches(size=256)(images))
-        return encoder
+    C.train(encoder, objective, C.batches(images, size=256), steps=steps)
+    return encoder
 
 
-@dataclass(frozen=True)
-class FlowMatching(Stmt):
+@cmd()
+def flow_matching(images: Grid, labels: Value, /, *, w: float = 3.0, steps: int = 1000, fill_steps: int = 50) -> Grid:
     """Class-conditional flow matching with classifier-free guidance: learn the velocity from noise to data with the
     label dropped 10% of the time, then integrate the guided velocity from pure noise."""
+    ex = C.Noise()(images)
+    velocity = C.Network(target=ex.target, d=256, depth=8)
 
-    w: float = 3.0
-    steps: int = 1000
-    fill_steps: int = 50
+    def objective(model: Predictor, x: Grid, y: Value) -> Tensor:
+        noised = C.Noise()(x)
+        return C.Loss()(model(C.Condition()(noised.input.known, y)), noised.target)
 
-    def __call__(self, images: Grid, labels: Value, /) -> Grid:
-        ex = C.Noise()(images)
-        velocity = C.Network(target=ex.target, d=256, depth=8)
-
-        def objective(model: Predictor, x: Grid, y: Value) -> Tensor:
-            noised = C.Noise()(x)
-            return C.Loss()(model(C.Condition()(noised.input.known, y)), noised.target)
-
-        C.Train(steps=self.steps)(C.CFGDropout(p=0.1)(velocity), objective, C.Batches(size=128)(images, labels))
-        guided = C.CFG(w=self.w)(C.Given()(velocity, labels), C.Given()(velocity, None))
-        return C.Fill(steps=self.fill_steps)(C.Blank()(images), guided, C.AllAtOnce())
+    C.train(C.CFGDropout(p=0.1)(velocity), objective, C.batches(images, labels, size=128), steps=steps)
+    guided = C.CFG(w=w)(C.Given()(velocity, labels), C.Given()(velocity, None))
+    return C.Fill(steps=fill_steps)(C.Blank()(images), guided, C.AllAtOnce())
 
 
-@dataclass(frozen=True)
-class MaskGIT(Stmt):
+@cmd()
+def maskgit(images: Grid, codec: Codec[Grid, Grid], /, *, steps: int = 1000, fill_steps: int = 12) -> Grid:
     """MaskGIT: images as grids of codebook ids (a fitted image tokenizer), trained to fill random masks; generated by
     unmasking the surest ids first, a few more each step."""
-
-    steps: int = 1000
-    fill_steps: int = 12
-
-    def __call__(self, images: Grid, codec: Codec[Grid, Grid], /) -> Grid:
-        tokens = codec.encode(images)
-        ex = C.Mask()(tokens)
-        model = C.Network(target=ex.target, d=256, depth=8)
-        C.Train(steps=self.steps)(model, C.Objective(split=C.Mask()), C.Batches(size=128)(tokens))
-        return codec.decode(C.Fill(steps=self.fill_steps)(C.Blank()(tokens), model, C.MostConfident()))
+    tokens = codec.encode(images)
+    ex = C.Mask()(tokens)
+    model = C.Network(target=ex.target, d=256, depth=8)
+    C.train(model, C.Objective(split=C.Mask()), C.batches(tokens, size=128), steps=steps)
+    return codec.decode(C.Fill(steps=fill_steps)(C.Blank()(tokens), model, C.MostConfident()))

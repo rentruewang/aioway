@@ -11,23 +11,26 @@ A Program is an expression: a pure tree over the catalog's expressions, on batch
 
 A Script is statements in order, over named values, then an expression of what they end up as. A model is a layer
 (catalog.LayerOp): making one allocates its parameters, so it is bound to a name, which statements change and later
-expressions call: net = Network(target=y), then Train(…)(net!, …), then net(prompt).
+expressions call: net = Network(target=y), then train(net!, …), then net(prompt).
 
     let(net, expr)                          net = expr                       a name for a value (or a dataset)
-    update(net, Train(steps=200), loss, ds) Train(steps=200)(net!, loss, ds) changes net in place, returns None
+    update(net, train, loss, ds, steps=200)
+                                            train(net!, loss, ds, steps=200)   changes net in place, returns None
     repeat(n, *statements)                  for _ in range(n): …             the statements, n times
     repeat(n, *statements, until=stop)      … if stop: break                 …at most n times, until stop is true
 
 The catalog's commands (TrainCmd, DeployCmd, IndexCmd, …: they change their argument marked !; CodecCmd, OpCmd,
-PartitionCmd: they make state or read a whole dataset) are lines of their own, never inside an expression, as a SQL write or CREATE INDEX sits
-at the top of a statement. A statement's arguments are expressions (on batches) or dataset statements, nested as
-a FROM nests: Train(net!, loss, Batches(x, y; size=64)). An update returns None and the name still names the same
+PartitionCmd: they make state or read a whole dataset) are functions (@cmd), lines of their own, never inside an expression, as a
+SQL write or CREATE INDEX sits at the top of a statement. In a script a command's settings are keywords of its call.
+A statement's arguments are expressions (on batches) or dataset statements, nested as
+a FROM nests: train(net!, loss, batches(x, y; size=64)). An update returns None and the name still names the same
 model, now changed. A statement evaluates its arguments first, then runs: data read from the model before is a
 snapshot for free; a model built on it (LMTree, Given, a reference) is the same model and sees the change, so one
-that must stay as it was (DPO's reference) is a FrozenCopy, let first.
+that must stay as it was (DPO's reference) is a frozen_copy, let first.
 
 A program may leave a choice open with an intent (catalog.Intent): a config that stands for some method of a group,
 AugmentImage() where RandomFlip(p=0.5) could be. It prints with a ?, and resolve.py lowers it to a concrete method.
+Intents are expressions only: a command that stands for several dispatches in its own body.
 
 A setting that is only known when the program runs (DPO's reference model) makes its config in the tree: calling a
 class makes one, call(DPO, reference=reference, beta=0.1).
@@ -36,7 +39,7 @@ Both are trees, and modifying one is rewriting it, which returns a new one (the 
 
     GPT.rewrite(calls(Walk), lambda n: n.with_settings(steps=32))               # change one node's settings
     GPT.rewrite(calls(Network), lambda n: n.with_settings(mixer=SSM(d=64)))   # swap a layer
-    GPT.find(calls(Train))                                                      # find nodes
+    GPT.find(calls(train))                                                      # find nodes
 
 check() lists what breaks the split: a statement inside an expression, a change outside an update, a name read
 before it is bound.
@@ -57,12 +60,15 @@ from typing import Any, Self
 from torch import nn
 
 from catalog import (
-    Accuracy, Autoencoder, Batches, Blank, Condition, Curriculum, Dedup, DiscountedReturn, DPO, CFGDropout, NearDedup,
-    NewIndex, Encoder, EnvTree, EpsilonGreedy, Evaluate, Extend, Fill, Flatten, Freeze, FrozenCopy, Given, Greedy, GroupAdvantage, CFG, TrainTestSplit,
-    WorldModel, NPaths, InfoNCE, Insert, KeepBest, LMTree, LogProb, LoRA, Loss, Mask, MCTS, Method, Mix, MoE, MostConfident,
-    LayerOp, Network, Noise, Patchify, MPC, PPO, QualityFilter, Reconstruction, Reinforce, ReplayBuffer, RetrievalAccuracy,
-    Retrieve, ReturnsToGo, Sample, SSM, NextToken, Temperature, AllAtOnce, Train, TrainIndex, Transfer,
-    Transitions, Walk, changes, group_class, Intent, is_statement, settings_of, short,
+    Accuracy, Autoencoder, Blank, Condition, DiscountedReturn, DPO, CFGDropout, Encoder, EnvTree, EpsilonGreedy, Fill, Flatten,
+    Given, Greedy, GroupAdvantage, CFG, WorldModel, NPaths, InfoNCE, LMTree, LogProb, Loss, Mask, MCTS, Method, MoE,
+    MostConfident, LayerOp, Network, Noise, Patchify, MPC, PPO, QualityFilter, Reconstruction, Reinforce, RetrievalAccuracy,
+    Retrieve, ReturnsToGo, Sample, SSM, NextToken, Temperature, AllAtOnce, Transitions, Walk, changes, entry_of, group_class,
+    Intent, is_statement, settings_of, short,
+)
+from catalog import (   # commands: functions
+    batches, curriculum, dedup, evaluate, extend, freeze, frozen_copy, insert, keep_best, lora, mix, near_dedup, new_index,
+    replay_buffer, train, train_index, train_test_split, transfer,
 )
 from data import Container, Example, PartialTree, Path, Predictor, Seq, Temporal
 
@@ -125,8 +131,8 @@ class Call(Node):
 
     @property
     def runs(self) -> bool:
-        """Whether it runs a method (a config called on data), rather than making something."""
-        return isinstance(self.fn, Method) or (isinstance(self.fn, Call) and _makes_config(self.fn))
+        """Whether it runs a method (a config or a command called on data), rather than making something."""
+        return isinstance(self.fn, Method) or is_statement(self.fn) or (isinstance(self.fn, Call) and _makes_config(self.fn))
 
     @property
     def settings(self) -> dict[str, Any]:
@@ -296,7 +302,7 @@ class Program:
 
     def rewrite(self, match: Callable[[Any], bool], change: Callable[[Any], Any]) -> Program:
         """A new program with every matching node replaced by change(node); this one when nothing matched, so that
-        what holds it (a Train given it as its loss) is unchanged too."""
+        what holds it (a train given it as its loss) is unchanged too."""
         output = _rewriter(match, change)(self.output)
         return self if output is self.output else replace(self, output=output)
 
@@ -345,13 +351,13 @@ def let(name: Input, value: Any) -> Let:
     return Let(name, value)
 
 
-def update(name: Input, op: Any, *args: Any) -> Update:
-    """op(name, *args): an update changes its first argument, name, in place. op is an update's config, or a call
-    that makes one."""
-    i = changes(op.op if isinstance(op, Call) else op)
+def update(name: Input, op: Any, *args: Any, **settings: Any) -> Update:
+    """op(name, *args, **settings): an update changes its first argument, name, in place. op is a command that
+    returns None (train, lora, insert, …); settings are its keywords."""
+    i = changes(op)
     if i is None:
         raise TypeError(f"{_name(op)} changes nothing; an update needs a command that does (TrainCmd, DeployCmd, IndexCmd, …)")
-    return Update(name, call(op, *args[:i], name, *args[i:]))
+    return Update(name, call(op, *args[:i], name, *args[i:], **settings))
 
 
 def repeat(times: int, *body: Statement, until: Any = None) -> Repeat:
@@ -585,6 +591,9 @@ def group_of(e: Call) -> str:
     op = e.op
     if isinstance(op, (Program, Script)) or op in BUILDERS:
         return "program"
+    if is_statement(op):
+        entry = entry_of(op)
+        return entry.group if entry is not None else "command"
     return group_class(op).group if isinstance(op, type) and issubclass(op, Method) else "·"
 
 
@@ -714,7 +723,7 @@ BUILDERS.add(grpo_loss)
 # ═══ Well-known work ══════════════════════════════════════════════════════════════════════════════
 # Training is a statement, so anything that trains is a script; the losses above, and what only reads a model, are
 # programs. A corpus is a dataset (its __domain__ is what its batches are, read without one); what fits in memory is made one by
-# Batches.
+# batches.
 
 
 def language_model(name: str = "GPT", about: str = "a causal Transformer: shift, the loss, train; then walk the LM's tree",
@@ -726,7 +735,7 @@ def language_model(name: str = "GPT", about: str = "a causal Transformer: shift,
             first: Temporal = corpus.__domain__
             ex: Example = NextToken()(first)
             net: Predictor = Network(target=ex.target, mixer=mixer, mlp=mlp)
-            Train(steps=steps)(net, next_token_loss, corpus)
+            train(net, next_token_loss, corpus, steps=steps)
             return Walk(steps=8)(LMTree()(net, prompt), Greedy()).end
     """
     corpus, prompt, net, first = inputs("corpus prompt network first")
@@ -734,7 +743,7 @@ def language_model(name: str = "GPT", about: str = "a causal Transformer: shift,
     return Script(name, (corpus, prompt), (
         let(first, Attr(corpus, "__domain__")),
         let(net, call(Network, target=ex.target, mixer=mixer, mlp=mlp)),
-        update(net, Train(steps=steps), next_token_loss, corpus),
+        update(net, train, next_token_loss, corpus, steps=steps),
     ), call(Walk(steps=8), call(LMTree(), net, prompt), Greedy()).end, about)
 
 
@@ -754,14 +763,14 @@ def vit(steps: int = 100) -> Script:
         def vit(images: Grid, labels: Value, *, steps: int = 100) -> Tensor:
             tokens: Seq = Flatten()(Patchify(size=4)(images))
             net: Predictor = Network(target=labels)
-            Train(steps=steps)(net, supervised_loss, Batches(size=64)(tokens, labels))
+            train(net, supervised_loss, batches(tokens, labels, size=64), steps=steps)
             return Accuracy()(net(tokens), labels)
     """
     images, labels, tokens, net = inputs("images labels tokens network")
     return Script("ViT", (images, labels), (
         let(tokens, call(Flatten(), call(Patchify(size=4), images))),
         let(net, call(Network, target=labels)),
-        update(net, Train(steps=steps), supervised_loss, call(Batches(size=64), tokens, labels)),
+        update(net, train, supervised_loss, call(batches, tokens, labels, size=64), steps=steps),
     ), call(Accuracy(), net(tokens), labels), "an image as a sequence of patches, read by a Transformer")
 
 
@@ -773,7 +782,7 @@ def clip(dim: int = 16, steps: int = 150) -> Script:
             image: Model[Container, Value] = Encoder(dim=dim)
             text: Model[Container, Value] = Encoder(dim=dim)
             pair: nn.ModuleDict = towers(image, text)
-            Train(steps=steps)(pair, contrastive_loss, Batches(size=256)(patches, texts))
+            train(pair, contrastive_loss, batches(patches, texts, size=256), steps=steps)
             return RetrievalAccuracy()(pair.image(patches), pair.text(texts))
     """
     images, texts, patches, image, text, pair = inputs("images texts patches image text towers")
@@ -782,7 +791,7 @@ def clip(dim: int = 16, steps: int = 150) -> Script:
         let(image, call(Encoder, dim=dim)),
         let(text, call(Encoder, dim=dim)),
         let(pair, call(towers, image, text)),
-        update(pair, Train(steps=steps), contrastive_loss, call(Batches(size=256), patches, texts)),
+        update(pair, train, contrastive_loss, call(batches, patches, texts, size=256), steps=steps),
     ), call(RetrievalAccuracy(), pair.image(patches), pair.text(texts)),
         "an image encoder and a text encoder, trained so that each image picks out its caption among its batch")
 
@@ -793,12 +802,12 @@ def stable_diffusion(latent: int = 4, steps: int = 150, w: float = 3.0) -> Scrip
         def stable_diffusion(images: Grid, labels: Value, *, latent: int = 4, steps: int = 150,
                              w: float = 3.0) -> Grid:
             ae: Model[Container, Container] = Autoencoder(latent=latent)
-            Train(steps=steps)(ae, autoencoding_loss, Batches(size=64)(images))
+            train(ae, autoencoding_loss, batches(images, size=64), steps=steps)
             z: Container = ae.encode(images)
             ex: Example = Noise()(z)
             net: Predictor = Network(target=ex.target)
             velocity: Predictor = CFGDropout(p=0.1)(net)
-            Train(steps=steps)(velocity, flow_matching_loss, Batches(size=64)(z, labels))
+            train(velocity, flow_matching_loss, batches(z, labels, size=64), steps=steps)
             sampler: Predictor = CFG(w=w)(Given()(velocity, labels), Given()(velocity, None))
             return ae.decode(Fill(steps=10)(Blank()(z), sampler, AllAtOnce()))
     """
@@ -807,11 +816,11 @@ def stable_diffusion(latent: int = 4, steps: int = 150, w: float = 3.0) -> Scrip
     sampler = call(CFG(w=w), call(Given(), velocity, labels), call(Given(), velocity, None))
     return Script("Stable Diffusion", (images, labels), (
         let(ae, call(Autoencoder, latent=latent)),
-        update(ae, Train(steps=steps), autoencoding_loss, call(Batches(size=64), images)),
+        update(ae, train, autoencoding_loss, call(batches, images, size=64), steps=steps),
         let(z, ae.encode(images)),
         let(net, call(Network, target=ex.target)),
         let(velocity, call(CFGDropout(p=0.1), net)),
-        update(velocity, Train(steps=steps), flow_matching_loss, call(Batches(size=64), z, labels)),
+        update(velocity, train, flow_matching_loss, call(batches, z, labels, size=64), steps=steps),
     ), ae.decode(call(Fill(steps=10), call(Blank(), z), sampler, AllAtOnce())),
         "flow matching in an autoencoder's latent space, with a label, sampled with classifier-free guidance")
 
@@ -821,14 +830,14 @@ def lora_finetune(rank: int = 4, steps: int = 150) -> Script:
 
         def lora_finetune(net: Predictor, corpus: Dataset[Temporal], prompt: Temporal, *, rank: int = 4,
                           steps: int = 150) -> Temporal:
-            LoRA(rank=rank)(net)
-            Train(steps=steps)(net, next_token_loss, corpus)
+            lora(net, rank=rank)
+            train(net, next_token_loss, corpus, steps=steps)
             return Walk(steps=8)(LMTree()(net, prompt), Greedy()).end
     """
     net, corpus, prompt = inputs("network corpus prompt")
     return Script("LoRA finetuning", (net, corpus, prompt), (
-        update(net, LoRA(rank=rank)),
-        update(net, Train(steps=steps), next_token_loss, corpus),
+        update(net, lora, rank=rank),
+        update(net, train, next_token_loss, corpus, steps=steps),
     ), call(Walk(steps=8), call(LMTree(), net, prompt), Greedy()).end, "a pretrained model, frozen, with a trainable low-rank update")
 
 
@@ -837,14 +846,14 @@ def dpo(beta: float = 0.1, steps: int = 60) -> Script:
 
         def dpo(policy: Predictor, chosen: Temporal, rejected: Temporal, *, beta: float = 0.1,
                 steps: int = 60) -> Predictor:
-            reference: Predictor = FrozenCopy()(policy)
-            Train(steps=steps)(policy, DPO(reference=reference, beta=beta), Batches(size=8)(chosen, rejected))
+            reference: Predictor = frozen_copy(policy)
+            train(policy, DPO(reference=reference, beta=beta), batches(chosen, rejected, size=8), steps=steps)
             return policy
     """
     policy, chosen, rejected, reference = inputs("policy chosen rejected reference")
     return Script("DPO", (policy, chosen, rejected), (
-        let(reference, call(FrozenCopy(), policy)),
-        update(policy, Train(steps=steps), call(DPO, reference=reference, beta=beta), call(Batches(size=8), chosen, rejected)),
+        let(reference, call(frozen_copy, policy)),
+        update(policy, train, call(DPO, reference=reference, beta=beta), call(batches, chosen, rejected, size=8), steps=steps),
     ), policy, "preference pairs as a classification of log-ratios against a frozen reference")
 
 
@@ -856,7 +865,7 @@ def alphazero(rounds: int = 8, simulations: int = 32, steps: int = 30, length: i
             for _ in range(rounds):
                 search = MCTS(simulations=simulations, two_player=True)(game(net))
                 states, targets = search_targets(Walk(steps=length)(search, Sample()), search)
-                Train(steps=steps)(net, supervised_loss, Batches(size=64)(states, targets))
+                train(net, supervised_loss, batches(states, targets, size=64), steps=steps)
             return Walk(steps=length)(game(net), Greedy())
     """
     net, game, ex = inputs("network game targets")
@@ -864,7 +873,7 @@ def alphazero(rounds: int = 8, simulations: int = 32, steps: int = 30, length: i
     return Script("AlphaZero", (net, game), (
         repeat(rounds,
                let(ex, call(search_targets, call(Walk(steps=length), search, Sample()), search)),
-               update(net, Train(steps=steps), supervised_loss, call(Batches(size=64), ex[0], ex[1]))),
+               update(net, train, supervised_loss, call(batches, ex[0], ex[1], size=64), steps=steps)),
     ), call(Walk(steps=length), game(net), Greedy()),
         "a policy-value network that amortizes MCTS: each round plays itself with search, then learns the search's choices")
 
@@ -874,12 +883,12 @@ def r1(n: int = 8, length: int = 1, steps: int = 100) -> Script:
 
         def r1(policy: Predictor, prompts: Temporal, verify: Callable[[Any], Value], *, n: int = 8, length: int = 1,
                steps: int = 100) -> Value:
-            Train(steps=steps)(policy, grpo_loss(verify, n=n, length=length), Batches(size=8)(prompts))
+            train(policy, grpo_loss(verify, n=n, length=length), batches(prompts, size=8), steps=steps)
             return verify(Walk(steps=length)(LMTree()(policy, prompts), Greedy()).end)
     """
     policy, prompts, verify = inputs("policy prompts verify")
     return Script("DeepSeek-R1 (GRPO)", (policy, prompts, verify), (
-        update(policy, Train(steps=steps), call(grpo_loss, verify, n=n, length=length), call(Batches(size=8), prompts)),
+        update(policy, train, call(grpo_loss, verify, n=n, length=length), call(batches, prompts, size=8), steps=steps),
     ), verify(call(Walk(steps=length), call(LMTree(), policy, prompts), Greedy()).end),
         "RL on checkable answers: walk, verify, group-relative advantages (each group in one batch), REINFORCE")
 
@@ -891,7 +900,7 @@ def diffusion_lm(steps: int = 600) -> Script:
             first: Temporal = corpus.__domain__
             ex: Example = Mask()(first)
             net: Predictor = Network(target=ex.target)
-            Train(steps=steps)(net, masked_loss, corpus)
+            train(net, masked_loss, corpus, steps=steps)
             return Fill(steps=8)(Blank()(first), net, MostConfident())
     """
     corpus, net, first = inputs("corpus network first")
@@ -899,7 +908,7 @@ def diffusion_lm(steps: int = 600) -> Script:
     return Script("Diffusion LLM", (corpus,), (
         let(first, Attr(corpus, "__domain__")),
         let(net, call(Network, target=ex.target)),
-        update(net, Train(steps=steps), masked_loss, corpus),
+        update(net, train, masked_loss, corpus, steps=steps),
     ), call(Fill(steps=8), call(Blank(), first), net, MostConfident()),
         "masked prediction at every ratio; generation unmasks the surest holes first")
 
@@ -914,11 +923,11 @@ def pretrain_finetune(steps: int = 150) -> Script:
             first: Temporal = corpus.__domain__
             ex: Example = NextToken()(first)
             lm: Predictor = Network(target=ex.target)
-            Train(steps=steps)(lm, next_token_loss, corpus)
+            train(lm, next_token_loss, corpus, steps=steps)
             clf: Predictor = Network(target=labels)
-            Transfer()(clf, lm)
-            Freeze()(clf, head)
-            Train(steps=steps)(clf, supervised_loss, Batches(size=32)(texts, labels))
+            transfer(clf, lm)
+            freeze(clf, head)
+            train(clf, supervised_loss, batches(texts, labels, size=32), steps=steps)
             return clf
     """
     corpus, texts, labels, first, lm, clf = inputs("corpus texts labels first lm classifier")
@@ -926,11 +935,11 @@ def pretrain_finetune(steps: int = 150) -> Script:
     return Script("Pretrain → finetune", (corpus, texts, labels), (
         let(first, Attr(corpus, "__domain__")),
         let(lm, call(Network, target=ex.target)),
-        update(lm, Train(steps=steps), next_token_loss, corpus),
+        update(lm, train, next_token_loss, corpus, steps=steps),
         let(clf, call(Network, target=labels)),
-        update(clf, Transfer(), lm),
-        update(clf, Freeze(), head),
-        update(clf, Train(steps=steps), supervised_loss, call(Batches(size=32), texts, labels)),
+        update(clf, transfer, lm),
+        update(clf, freeze, head),
+        update(clf, train, supervised_loss, call(batches, texts, labels, size=32), steps=steps),
     ), clf, "learn from raw text, then reuse the body under a new head")
 
 
@@ -942,7 +951,7 @@ def ppo(rounds: int = 30, horizon: int = 20, epochs: int = 4) -> Script:
             for _ in range(rounds):
                 path: Path = Walk(steps=horizon)(EnvTree()(env, agent.policy), Sample())
                 batch: Value = Transitions()(path, ReturnsToGo(gamma=0.9)(path.rewards))
-                Train(steps=epochs)(agent, ppo_loss, Batches(size=64)(batch))
+                train(agent, ppo_loss, batches(batch, size=64), steps=epochs)
             return DiscountedReturn()(Walk(steps=horizon)(EnvTree()(env, agent.policy), Greedy()))
     """
     agent, env, batch = inputs("agent env batch")
@@ -950,7 +959,7 @@ def ppo(rounds: int = 30, horizon: int = 20, epochs: int = 4) -> Script:
     return Script("PPO (actor-critic)", (agent, env), (
         repeat(rounds,
                let(batch, call(Transitions(), path, call(ReturnsToGo(gamma=0.9), path.rewards))),
-               update(agent, Train(steps=epochs), ppo_loss, call(Batches(size=64), batch))),
+               update(agent, train, ppo_loss, call(batches, batch, size=64), steps=epochs)),
     ), call(DiscountedReturn(), call(Walk(steps=horizon), call(EnvTree(), env, agent.policy), Greedy())),
         "a policy and a critic; each round walks the environment, then takes a few clipped steps on what was seen")
 
@@ -960,20 +969,20 @@ def dqn(rounds: int = 30, horizon: int = 20, steps: int = 10, eps: float = 0.3) 
 
         def dqn(q: Predictor, env: Environment, *, rounds: int = 30, horizon: int = 20, steps: int = 10,
                 eps: float = 0.3) -> Value:
-            buffer: Buffer[Value] = ReplayBuffer(size=10_000)()
+            buffer: Buffer[Value] = replay_buffer(size=10_000)
             for _ in range(rounds):
                 path: Path = Walk(steps=horizon)(EpsilonGreedy(eps=eps)(EnvTree()(env, q)), Sample())
-                Extend()(buffer, Transitions()(path))
-                Train(steps=steps)(q, q_learning_loss, buffer)
+                extend(buffer, Transitions()(path))
+                train(q, q_learning_loss, buffer, steps=steps)
             return DiscountedReturn()(Walk(steps=horizon)(EnvTree()(env, q), Greedy()))
     """
     q, env, buffer = inputs("q env buffer")
     walked = call(Walk(steps=horizon), call(EpsilonGreedy(eps=eps), call(EnvTree(), env, q)), Sample())
     return Script("DQN", (q, env), (
-        let(buffer, call(ReplayBuffer(size=10_000))),
+        let(buffer, call(replay_buffer, size=10_000)),
         repeat(rounds,
-               update(buffer, Extend(), call(Transitions(), walked)),
-               update(q, Train(steps=steps), q_learning_loss, buffer)),
+               update(buffer, extend, call(Transitions(), walked)),
+               update(q, train, q_learning_loss, buffer, steps=steps)),
     ), call(DiscountedReturn(), call(Walk(steps=horizon), call(EnvTree(), env, q), Greedy())),
         "values learned by bootstrapping: each round walks ε-greedily into a replay buffer, then regresses Q on samples of it")
 
@@ -985,7 +994,7 @@ def world_model_planning(horizon: int = 20, steps: int = 300) -> Script:
             tree: PartialTree[Any, Tensor] = EnvTree()(env)
             batch: Value = Transitions()(Walk(steps=horizon)(tree, Sample()))
             world: Predictor = Network(target=batch.next_state)
-            Train(steps=steps)(world, dynamics_loss, Batches(size=64)(batch))
+            train(world, dynamics_loss, batches(batch, size=64), steps=steps)
             plan = MPC(horizon=8, samples=32)(tree, WorldModel()(tree, world))
             return DiscountedReturn()(Walk(steps=horizon)(plan, Greedy()))
     """
@@ -995,7 +1004,7 @@ def world_model_planning(horizon: int = 20, steps: int = 300) -> Script:
     return Script("Planning in a learned world model", (env,), (
         let(batch, call(Transitions(), call(Walk(steps=horizon), tree, Sample()))),
         let(world, call(Network, target=batch.next_state)),
-        update(world, Train(steps=steps), dynamics_loss, call(Batches(size=64), batch)),
+        update(world, train, dynamics_loss, call(batches, batch, size=64), steps=steps),
     ), call(DiscountedReturn(), call(Walk(steps=horizon), plan, Greedy())),
         "explore at random, learn what follows each action, act by planning inside that model (Dreamer, MuZero)")
 
@@ -1022,15 +1031,15 @@ def curation(keep: float = 0.5) -> Script:
 
         def curation(web: Indexed[Temporal], books: Indexed[Temporal], code: Indexed[Temporal], quality: Callable[[Temporal], Value],
                      difficulty: Callable[[Temporal], Value], *, keep: float = 0.5) -> Subset[Temporal]:
-            mixed: Indexed[Temporal] = Mix(weights=[0.7, 0.2, 0.1])(web, books, code)
-            kept: Subset[Temporal] = KeepBest(keep=keep)(NearDedup()(Dedup()(mixed)), quality)
-            return Curriculum()(kept, difficulty)       # a Subset of mixed: it remembers each step that chose it
+            mixed: Indexed[Temporal] = mix(web, books, code, weights=[0.7, 0.2, 0.1])
+            kept: Subset[Temporal] = keep_best(near_dedup(dedup(mixed)), quality, keep=keep)
+            return curriculum(kept, difficulty)       # a Subset of mixed: it remembers each step that chose it
     """
     web, books, code, quality, difficulty, data = inputs("web books code quality difficulty data")
-    mixed = call(Mix(weights=[0.7, 0.2, 0.1]), web, books, code)
-    kept = call(KeepBest(keep=keep), call(NearDedup(), call(Dedup(), mixed)), quality)
+    mixed = call(mix, web, books, code, weights=[0.7, 0.2, 0.1])
+    kept = call(keep_best, call(near_dedup, call(dedup, mixed)), quality, keep=keep)
     return Script("Data curation", (web, books, code, quality, difficulty), (
-        let(data, call(Curriculum(), kept, difficulty)),
+        let(data, call(curriculum, kept, difficulty)),
     ), data, "mix the sources, drop copies and near-copies, keep the better half, easy first: every step reads every batch")
 
 
@@ -1039,20 +1048,20 @@ def early_stopping(steps: int = 5000, every: int = 100, patience: int = 3) -> Sc
 
         def early_stopping(images: Grid, labels: Value, *, steps: int = 5000, every: int = 100,
                            patience: int = 3) -> Tensor:
-            splits: tuple[tuple[Subset[Any], ...], ...] = TrainTestSplit(fractions=(0.8, 0.1, 0.1))(Batches(size=64)(images, labels))
+            splits: tuple[tuple[Subset[Any], ...], ...] = train_test_split(batches(images, labels, size=64), fractions=(0.8, 0.1, 0.1))
             net: Predictor = Network(target=labels)
-            Train(steps=steps, patience=patience, every=every)(net, supervised_loss, splits[0][0], splits[0][1])
-            test: Tensor = Evaluate()(splits[0][2], supervised_loss, net)
+            train(net, supervised_loss, splits[0][0], splits[0][1], steps=steps, patience=patience, every=every)
+            test: Tensor = evaluate(splits[0][2], supervised_loss, net)
             return test
     """
     images, labels, splits, net, test = inputs("images labels splits network test")
-    train, validation, held_out = splits[0][0], splits[0][1], splits[0][2]
+    train_part, validation, held_out = splits[0][0], splits[0][1], splits[0][2]
     return Script("Early stopping", (images, labels), (
-        let(splits, call(TrainTestSplit(fractions=(0.8, 0.1, 0.1)), call(Batches(size=64), images, labels))),
+        let(splits, call(train_test_split, call(batches, images, labels, size=64), fractions=(0.8, 0.1, 0.1))),
         let(net, call(Network, target=labels)),
-        update(net, Train(steps=steps, patience=patience, every=every), supervised_loss, train, validation),
-        let(test, call(Evaluate(), held_out, supervised_loss, net)),
-    ), test, "train on one part, scored on another every few steps; Train stops when the score stops improving; report the third part")
+        update(net, train, supervised_loss, train_part, validation, steps=steps, patience=patience, every=every),
+        let(test, call(evaluate, held_out, supervised_loss, net)),
+    ), test, "train on one part, scored on another every few steps; train stops when the score stops improving; report the third part")
 
 
 def rag(k: int = 4) -> Script:
@@ -1060,18 +1069,18 @@ def rag(k: int = 4) -> Script:
 
         def rag(lm: Predictor, embed: Predictor, documents: Set, question: Temporal, *, k: int = 4) -> Temporal:
             vectors: Value = embed(documents)
-            memory: Index = NewIndex(kind="ivf")(vectors)
-            TrainIndex()(memory, vectors)
-            Insert()(memory, Batches(size=1024, shuffle=False)(vectors))
+            memory: Index = new_index(vectors, kind="ivf")
+            train_index(memory, vectors)
+            insert(memory, batches(vectors, size=1024, shuffle=False))
             prompt: Temporal = Retrieve(k=k)(memory, documents, question, embed)
             return Walk(steps=64)(LMTree()(lm, prompt), Greedy()).end
     """
     lm, embed, documents, question, vectors, memory = inputs("lm embed documents question vectors memory")
     return Script("Retrieval-augmented generation", (lm, embed, documents, question), (
         let(vectors, embed(documents)),
-        let(memory, call(NewIndex(kind="ivf"), vectors)),
-        update(memory, TrainIndex(), vectors),
-        update(memory, Insert(), call(Batches(size=1024, shuffle=False), vectors)),
+        let(memory, call(new_index, vectors, kind="ivf")),
+        update(memory, train_index, vectors),
+        update(memory, insert, call(batches, vectors, size=1024, shuffle=False)),
     ), call(Walk(steps=64), call(LMTree(), lm, call(Retrieve(k=k), memory, documents, question, embed)), Greedy()).end,
         "CREATE INDEX on the documents' embeddings, then put the nearest ones in front of the question and decode")
 

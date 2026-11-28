@@ -1,27 +1,31 @@
 """
-catalog.py: every method in the original list, as a class. A method is a frozen dataclass, and says so: its fields
-are its settings, its __call__ takes the data, its docstring says what it does, and the group it subclasses says
-what kind of thing it is, with the group's type parameters filled in:
+catalog.py: every method in the original list. An op (an expression) is a class: a frozen dataclass whose fields
+are its settings, whose __call__ takes the data, whose docstring says what it does, and whose group (the class it
+subclasses) says what kind of thing it is, with the group's type parameters filled in. A command (a statement) is a
+function, marked @cmd with its group: an imperative function, its data positional, its settings keyword-only:
 
     @dataclass(frozen=True)
     class BestOfN(ReduceOp[Path, Path, [Value]]):  # an expression: best-of-N is a fold, a Path in (and Values), a Path out
         n: int                              # a setting
         def __call__(self, paths: Path, scores: Value, /) -> Path: ...
 
-    @dataclass(frozen=True)
-    class Train(TrainCmd[nn.Module, [Callable[..., Tensor], Dataset[Any]]]):   # a statement: it changes a module (!)
-        steps: int
-        def __call__(self, model: nn.Module, objective: Callable[..., Tensor], data: Dataset[Any], /) -> None: ...
+    @cmd(TrainCmd, "Training")                          # a statement: it changes a module (!)
+    def train(model: nn.Module, objective: Callable[..., Tensor], data: Dataset[Any], /, *, steps: int) -> None: ...
 
-    BestOfN(n=16)(paths, scores)               # configure, then call: a value
-    Train(steps=200)(net, loss, corpus)     # a line of its own: net changes in place, nothing is returned
+    BestOfN(n=16)(paths, scores)            # configure, then call: a value, an op to inspect and rewrite
+    train(net, loss, corpus, steps=200)     # a line of its own, run now: net changes in place, nothing is returned
+
+Ops are lazy pipelines (a program is a tree of them, rewritten before it runs); commands are not: a command that
+stands for several does its dispatching in its own body. @cmd returns the function as it is: for now an identity,
+later where commands are served as MCP tools (name, docstring and type hints are all a tool needs).
 
 Expressions take batches (a Container, in memory), build values and change nothing: queries. Statements take
 datasets, or change something in place: writes, and the blocking work that needs every batch. The interface only:
 bodies are left to the implementation (torch, torchrl, your own).
 
 Each group is a base class, and its __call__ says what its methods do, in its type parameters. R is what else a
-method takes (nothing by default); pyright checks every method's own __call__ against its group's.
+method takes (nothing by default); pyright checks every op's own __call__ against its group's. A command group's
+__call__ is the form its functions take.
 
 OPS · expressions: values in, values out (a batch, a tree, a model as a value), nothing changes
   ConvertOp[A, B, **R]          (x: A, *R) -> B                  anything in, anything out (mixing a batch)
@@ -38,7 +42,7 @@ OPS · expressions: values in, values out (a batch, a tree, a model as a value),
   RewriteOp[M, O, **R]          (model: M, *R) -> O              a model seen another way: no weights of its own
   TrainSetting[A, B, **R]       (x: A, *R) -> B                  a part of training, given to TrainCmd
 
-COMMANDS · statements: making new state, changing it in place (!), or reading a whole dataset
+COMMANDS · statements, functions (@cmd): making new state, changing it in place (!), or reading a whole dataset
   TrainCmd[X, **R]              (x: X!, *R) -> None              fit to data: a loss, a closed form, an average
   OpCmd[C, A, **R]              (data: Dataset[C], *R) -> A      an op over a whole dataset
   CodecCmd[O, **R]              (*R) -> O                        data in and out: codecs, batches
@@ -53,7 +57,7 @@ MISC · not placed in a group yet
   MiscOp, MiscCmd               (*args) -> Any                   where walks and fills start, a fill's order, …
 
 A layer (LayerOp) is an expression that is a stateful nn.Module (a data.Model): calling it reads its parameters
-and changes nothing; making one allocates them; statements change them in place (Train, LoRA, …). Layer wraps any
+and changes nothing; making one allocates them; statements change them in place (train, lora, …). Layer wraps any
 torch module, so the catalog lists only the layers torch does not have. Given, CFG and the other rewrites return
 models too, but make nothing new.
 
@@ -64,20 +68,19 @@ op leaves alone.
 
 So BestOfN is a ReduceOp[Path, Path, [Value]] (a Path in and a Path out, given the Values that score it), Network a
 LayerOp[Container, Prediction] (a layer: the target's type picks its readout, the first input sizes the rest),
-Train a TrainCmd[nn.Module, [Callable[..., Tensor], Dataset[Any]]] (it changes a module, reading an objective and a
-dataset).
+train a TrainCmd (it changes a module, reading an objective and a dataset).
 
-Supervised learning is Train on (input, target) batches with the Loss its target picks: classes make it classification, real values
+Supervised learning is train on (input, target) batches with the Loss its target picks: classes make it classification, real values
 regression, for any model that predicts the target (Network, a linear layer, KNN, a boosted-trees estimator). Classical
-methods are scikit-learn's, whose API comes in a few kinds, each one of ours: an estimator is made (Sklearn) and
-fitted (FitEstimator), its predict and transform are expressions, fit_predict and fit_transform read a whole dataset
-(FitPredict, FitTransform), a splitter partitions one (Folds), a metric reduces one (Metric).
+methods are scikit-learn's, whose API comes in a few kinds, each one of ours: an estimator is made (sklearn) and
+fitted (fit_estimator), its predict and transform are expressions, fit_predict and fit_transform read a whole dataset
+(fit_predict, fit_transform), a splitter partitions one (folds), a metric reduces one (metric).
 
 Curating, splitting and sampling all choose examples, so they all return a Subset: a sub-dataset that batches like
 any other and remembers what chose it, so a run can log which examples each step saw.
 
-What a statement changes is never a config: a config is a setting, and calling a create statement's config makes
-the new thing (Network(d=64)(x, y), Tokenizer(vocab=32_000)()), which statements then change and expressions read.
+What a statement changes is never a config: a config is a setting, and calling a create command makes the new
+thing (tokenizer(vocab=32_000)), which commands then change and expressions read.
 
 Each method is model-agnostic (any model is an opaque function to it, or it uses none) or model-dependent (it is
 a layer, or it opens a model up). Phenomena are observed rather than computed; the meta-primitives are
@@ -145,9 +148,31 @@ class Expr(Method, data.Expr):
 
 
 class Stmt(Method):
-    """A statement: it makes new state (and returns it, a model being an expression bound to its name), changes its
-    argument (!) in place and returns None, or reads a whole dataset. A line of its own in a script, never inside an
-    expression."""
+    """A command group. Its commands are functions (@cmd), not classes: each makes new state (and returns it, a model
+    being an expression bound to its name), changes its first argument (!) in place and returns None, or reads a whole
+    dataset. A line of its own, never inside an expression."""
+
+
+COMMANDS: dict[str, Callable[..., Any]] = {}   # every command, by module and name: what MCP will list as tools
+
+
+def cmd[F: Callable[..., Any]](group: type[Stmt] | None = None, title: str = "", *, side: str = "", function: str = "") -> Callable[[F], F]:
+    """Mark a function as a command: an imperative function, run when called, a line of its own. Its positional
+    parameters take the data, its keyword-only ones are its settings: train(net, loss, data, steps=200). Dispatching
+    is done in its body, so nothing rewrites it. It returns the function as it is (an identity), the place MCP will
+    hook into later; with a group and a title it is also listed in the catalog."""
+
+    def mark(fn: F) -> F:
+        COMMANDS[f"{fn.__module__}.{fn.__qualname__}"] = fn
+        if group is not None:
+            _register_command(fn, group, title, side, function)
+        return fn
+
+    return mark
+
+
+def _is_command(f: Any) -> bool:
+    return callable(f) and COMMANDS.get(f"{getattr(f, '__module__', '')}.{getattr(f, '__qualname__', '')}") is f
 
 
 class Intent:
@@ -211,11 +236,14 @@ class Entry:
     function: str               # its class here, or torch's name for it
     explanation: str
     cls: type[Method] | None = None
-    changes: int | None = None  # an update: which argument of __call__ it changes in place
+    changes: int | None = None  # an update: which argument it changes in place
+    fn: Callable[..., Any] | None = None  # a command: its function
+    base: type[Method] | None = None      # a command: its group's base class
 
 
 ENTRIES: list[Entry] = []
 _BY_CLASS: dict[type, Entry] = {}
+_BY_FN: dict[Callable[..., Any], Entry] = {}
 
 
 def _register_group(cls: type[Method]) -> None:
@@ -341,21 +369,52 @@ def group_parameters(cls: type) -> tuple[Any, ...]:
 
 
 def entry_of(f: Any) -> Entry | None:
-    """The entry of a method: its class, or a config of it."""
+    """The entry of a method: its class, a config of it, or a command's function."""
+    if _is_command(f):
+        return _BY_FN.get(f)
     return _BY_CLASS.get(f if isinstance(f, type) else type(f))
 
 
 def changes(f: Any) -> int | None:
-    """Which argument of its __call__ f changes in place, when f is an update (None otherwise): a method, an intent
-    for one, or a class of either."""
-    cls = f if isinstance(f, type) else type(f)
-    return cls.changes if isinstance(cls, type) and issubclass(cls, Method) else None
+    """Which argument f changes in place, when f is an update (None otherwise): a command that returns None changes
+    its first. Expressions change nothing."""
+    if _is_command(f):
+        return 0 if inspect.signature(f).return_annotation in (None, "None") else None
+    return None
 
 
 def is_statement(f: Any) -> bool:
-    """Whether f is a statement: it makes new state, changes something or reads a dataset; never inside an expression."""
-    cls = f if isinstance(f, type) else type(f)
-    return isinstance(cls, type) and issubclass(cls, Stmt)
+    """Whether f is a statement (a command): it makes new state, changes something or reads a dataset; never inside an
+    expression."""
+    return _is_command(f)
+
+
+def _register_command(fn: Callable[..., Any], group: type[Stmt], title: str, side: str, function: str) -> None:
+    i = changes(fn)
+    ins, out = _render_command(fn, i)
+    signature = " × ".join(ins) or "()" if i is not None else f"{' × '.join(ins) or '()'} → {out}"
+    doc = inspect.getdoc(fn)
+    if not doc:
+        raise TypeError(f"{fn.__name__}: write what it does in its docstring")
+    entry = Entry(group.group, title, signature, "", side or group.side, function or fn.__name__,
+                  " ".join(doc.split("\n\n")[0].split()), None, i, fn, group)
+    ENTRIES.append(entry)
+    _BY_FN[fn] = entry
+
+
+def _render_command(fn: Callable[..., Any], changes: int | None) -> tuple[list[str], str]:
+    """(inputs, output) of a command: its positional parameters without a default (the one it changes marked !) →
+    what it returns; its keyword-only parameters are settings, not inputs."""
+    bounds = {t.__name__: getattr(t.__bound__, "__name__", t.__name__) for t in getattr(fn, "__type_params__", ()) if t.__bound__ is not None}
+
+    def short(annotation: Any) -> str:
+        return _short(re.sub(r"\b\w+\b", lambda m: bounds.get(m.group(), m.group()), str(annotation)))
+
+    sig = inspect.signature(fn)
+    params = [p for p in sig.parameters.values()
+              if p.kind == p.VAR_POSITIONAL or (p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) and p.default is inspect.Parameter.empty)]
+    ins = [short(p.annotation) + ("…" if p.kind == p.VAR_POSITIONAL else "") + ("!" if i == changes else "") for i, p in enumerate(params)]
+    return ins, short(sig.return_annotation)
 
 
 def phenomenon(name: str, explanation: str) -> None:
@@ -484,14 +543,14 @@ class TrainSetting[A, B, **R = []](Expr):
 # ═══ Command groups ═══════════════════════════════════════════════════════════════════════════════
 # A command is a statement: it makes new state and returns it, changes its argument (!) in place and returns None,
 # or reads a whole dataset. State has a history (one version at a time), so a command is a line of its own in a
-# script, never inside an expression, as a SQL write or CREATE INDEX sits at the top of a statement.
+# script, never inside an expression, as a SQL write or CREATE INDEX sits at the top of a statement. A group is a
+# class, for the catalog; its commands are functions (@cmd), and its __call__ is the form they all take.
 
 
 class TrainCmd[X, **R = []](Stmt):
     """Fit an X to data, in place: a model by a loss's gradient, a closed form or an average, an estimator by its own
     rule."""
     group, family, form, side = "train", "cmd", "X! × …", "agnostic"
-    changes = 0
 
     def __call__(self, x: X, /, *rest: R.args, **named: R.kwargs) -> None: ...
 
@@ -518,28 +577,19 @@ class SaveLoadCmd[O, **R = []](Stmt):
 
 
 class CurateCmd[C, **R = []](Stmt):
-    """Keep, drop, reorder or resample examples, looking at all of them (blocking): a sub-dataset of the one given.
-    A method only chooses the indices; the group makes them a Subset, which batches, iterates and logs them."""
+    """Keep, drop, reorder or resample examples, looking at all of them (blocking): a sub-dataset of the one given, a
+    Subset, which batches, iterates and logs which command chose it."""
     group, family, form, side = "partition", "cmd", "Indexed → Subset", "agnostic"
-    hook = "indices"
 
-    def indices(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> Tensor: ...
-
-    def __call__(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> Subset[C]:
-        return Subset.of(data, self.indices(data, *rest, **named), short(self))
+    def __call__(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> Subset[C]: ...
 
 
 class PartitionCmd[C, **R = []](Stmt):
     """Split a dataset into sub-datasets: a list of splits, each a tuple of parts (train and test, or train,
-    validation and test). A method only chooses the indices of each part; the group makes them Subsets."""
+    validation and test), each part a Subset."""
     group, family, form, side = "partition", "cmd", "Indexed → splits of Subsets", "agnostic"
-    hook = "parts"
 
-    def parts(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> tuple[tuple[Tensor, ...], ...]: ...
-
-    def __call__(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> tuple[tuple[Subset[C], ...], ...]:
-        return tuple(tuple(Subset.of(data, part, f"{short(self)}[{i}][{j}]") for j, part in enumerate(split))
-                     for i, split in enumerate(self.parts(data, *rest, **named)))
+    def __call__(self, data: Indexed[C], /, *rest: R.args, **named: R.kwargs) -> tuple[tuple[Subset[C], ...], ...]: ...
 
 
 class NetworkCmd[O, **R = []](Stmt):
@@ -552,7 +602,6 @@ class NetworkCmd[O, **R = []](Stmt):
 class DeployCmd[X, **R = []](Stmt):
     """Change a model's nodes in place, one at a time: quantize them, shard them, freeze them, add an adapter."""
     group, family, form, side = "deploy", "cmd", "Model!", "model"
-    changes = 0
 
     def __call__(self, x: X, /, *rest: R.args, **named: R.kwargs) -> None: ...
 
@@ -803,7 +852,7 @@ class GroupAdvantage(ConvertOp[Value, Value]):
 @dataclass(frozen=True)
 class QualityFilter(ConvertOp[Container, Container, [Value]]):
     """Keep the examples of a batch scoring above a threshold (a classifier's, a verifier's, a perplexity). Keeping
-    the best fraction needs every batch: KeepBest."""
+    the best fraction needs every batch: keep_best."""
     title = "Data filtering"
     threshold: float
 
@@ -883,7 +932,7 @@ class ScalingLaw(ReduceOp[Seq, tuple[float, float], [Seq]]):
 @dataclass(frozen=True)
 class Optimizer(TrainSetting[Seq, Seq]):
     """Gradients in, updates out: SGD carries nothing, momentum a velocity, Adam two moments, Muon orthogonalizes.
-    A setting of Train, which carries its state from step to step."""
+    A setting of train, which carries its state from step to step."""
     title = "Optimizers (SGD, momentum, Adam, Muon)"
     state = "the moments of every parameter"
     kind: str = "adamw"
@@ -896,7 +945,7 @@ class Optimizer(TrainSetting[Seq, Seq]):
 
 @dataclass(frozen=True)
 class WarmupCosine(TrainSetting[Seq, Seq]):
-    """A learning rate for each step: linear warmup, then cosine decay. A setting of Train."""
+    """A learning rate for each step: linear warmup, then cosine decay. A setting of train."""
     title = "Learning-rate schedules"
     state = "the step count"
     warmup: int
@@ -1626,7 +1675,7 @@ class HardNegatives(SearchOp[Set, [Value, Value]]):
 @dataclass(frozen=True)
 class KNN(SearchOp[Prediction, [Value, Value]]):
     """k-nearest-neighbour prediction: each query's k nearest stored examples (index.search), their labels voted
-    (classes) or averaged (real values), weighted by distance. Nothing to fit: Insert the examples, then ask."""
+    (classes) or averaged (real values), weighted by distance. Nothing to fit: insert the examples, then ask."""
     title = "k-nearest neighbours (classification, regression)"
     k: int = 5
 
@@ -1685,7 +1734,7 @@ class Compile(RewriteOp[nn.Module, nn.Module]):
 class Layer(LayerOp[Any, Any]):
     """Any torch module as a layer: Layer(nn.Linear(64, 10)), Layer(nn.Conv2d(3, 64, 3)), Layer(nn.GRU(64, 64)). A
     linear model is Layer(nn.LazyLinear(n)): linear or logistic regression by the loss its target picks, an SVM with
-    Hinge, closed form with LeastSquares."""
+    Hinge, closed form with least_squares."""
     title = "A torch layer (any nn.Module)"
     module: nn.Module
 
@@ -1793,7 +1842,7 @@ class SAE(LayerOp[Container, Container]):
 @dataclass(frozen=True, eq=False)
 class RandomFourierFeatures(LayerOp[Value, Value]):
     """Random Fourier features of a shift-invariant kernel (RBF by default): a linear layer on them is a kernel machine,
-    so kernel ridge regression is LeastSquares on it and a kernel SVM is Hinge on it."""
+    so kernel ridge regression is least_squares on it and a kernel SVM is Hinge on it."""
     title = "Kernel methods (random features)"
     features: int = 1024
     bandwidth: float = 1.0
@@ -1883,408 +1932,305 @@ class Pool(LayerOp[Container, Value]):
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 # COMMANDS (statements) · making new state, changing it in place (!), or reading a whole dataset
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
+# A command is a function, marked @cmd with its group: its positional parameters take the data, its keyword-only ones
+# are its settings, and it runs when it is called. One that returns None changes its first argument in place (!).
 
-# ═══ CodecCmd[O, **R = []]: codecs ════════════════════════════════════════════════════════════════
+# ═══ CodecCmd: codecs ═════════════════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Tokenizer(CodecCmd[Codec[list[str], Temporal]]):
-    """Text ⇄ a sequence of ids, built empty: BPE merges, fitted to a corpus by FitCodec (bytes alone: a fixed
+@cmd(CodecCmd, "Tokenization (BPE, SentencePiece, bytes)")
+def tokenizer(*, kind: str = "bpe", vocab: int = 32000) -> Codec[list[str], Temporal]:
+    """Text ⇄ a sequence of ids, built empty: BPE merges, fitted to a corpus by fit_codec (bytes alone: a fixed
     vocabulary of 256, nothing to fit). The tokenizer decides the content type: Temporal of classes(vocab)."""
-    title = "Tokenization (BPE, SentencePiece, bytes)"
-    kind: str = "bpe"
-    vocab: int = 32000
-
-    def __call__(self) -> Codec[list[str], Temporal]: ...
+    ...
 
 
-@dataclass(frozen=True)
-class ImageTokenizer(CodecCmd[Codec[Grid, Grid], [Grid]]):
+@cmd(CodecCmd, "Image tokenizer (VQ-VAE, VQGAN)")
+def image_tokenizer(images: Grid, /, *, codes: int = 1024) -> Codec[Grid, Grid]:
     """An image ⇄ a coarser grid of codebook ids: an encoder, vector quantization, a decoder, trained to reconstruct."""
-    title = "Image tokenizer (VQ-VAE, VQGAN)"
-    codes: int = 1024
-
-    def __call__(self, images: Grid, /) -> Codec[Grid, Grid]: ...
+    ...
 
 
-@dataclass(frozen=True)
-class AudioCodec(CodecCmd[Codec[Temporal, Temporal[Seq]], [Temporal]]):
+@cmd(CodecCmd, "Audio codec (EnCodec, residual quantization)")
+def audio_codec(audio: Temporal, /, *, codebooks: int = 8, codes: int = 1024) -> Codec[Temporal, Temporal[Seq]]:
     """A waveform ⇄ frames of codebook ids (a Temporal of Seqs): each codebook quantizes what the previous ones left
     (residual VQ)."""
-    title = "Audio codec (EnCodec, residual quantization)"
-    codebooks: int = 8
-    codes: int = 1024
-
-    def __call__(self, audio: Temporal, /) -> Codec[Temporal, Temporal[Seq]]: ...
+    ...
 
 
 # ═══ IndexCmd: an empty index; MiscCmd: an empty buffer ═══════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class NewIndex(IndexCmd[Index, [Value]]):
+@cmd(IndexCmd, "Index (an empty one)")
+def new_index(like: Value, /, *, kind: str = "flat") -> Index:
     """An empty index for vectors like these (their size): flat (exact), IVF (clusters), HNSW (a neighbour graph), PQ
-    (compressed codes), LSH (hash buckets), inverted (BM25), sum tree (by priority). Statements train and fill it."""
-    title = "Index (an empty one)"
-    kind: str = "flat"
-
-    def __call__(self, like: Value, /) -> Index: ...
+    (compressed codes), LSH (hash buckets), inverted (BM25), sum tree (by priority). Commands train and fill it."""
+    ...
 
 
-@dataclass(frozen=True)
-class ReplayBuffer(MiscCmd):
-    """An empty buffer of at most size examples, read by sampling (uniformly, or by priority); Extend fills it."""
-    title = "Replay buffer (empty)"
-    size: int
-    priority: bool = False
-
-    def __call__(self) -> Buffer[Any]: ...
+@cmd(MiscCmd, "Replay buffer (empty)")
+def replay_buffer(*, size: int, priority: bool = False) -> Buffer[Any]:
+    """An empty buffer of at most size examples, read by sampling (uniformly, or by priority); extend fills it."""
+    ...
 
 
-# ═══ NetworkCmd[O, **R = []]: … → Model ═══════════════════════════════════════════════════════════
+# ═══ NetworkCmd: … → Model ════════════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class FrozenCopy(NetworkCmd[nn.Module, [nn.Module]]):
+@cmd(NetworkCmd, "Frozen copy (reference / target network)")
+def frozen_copy[M: nn.Module](model: M, /) -> M:
     """A copy that no longer trains: DPO's and RLHF's reference, DQN's target network."""
-    title = "Frozen copy (reference / target network)"
-
-    def __call__[M: nn.Module](self, model: M, /) -> M: ...
+    ...
 
 
-# ═══ SaveLoadCmd[O, **R = []]: Model ⇄ file ═══════════════════════════════════════════════════════
+# ═══ SaveLoadCmd: Model ⇄ file ════════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Save(SaveLoadCmd[str, [nn.Module, str]]):
+@cmd(SaveLoadCmd, "Save (a checkpoint)")
+def save(model: nn.Module, path: str, /) -> str:
     """Write a model's state (its state_dict: parameters and buffers) to a file, and return the path written."""
-    title = "Save (a checkpoint)"
-
-    def __call__(self, model: nn.Module, path: str, /) -> str: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Load(SaveLoadCmd[None, [nn.Module, str]]):
-    """Read a file Save wrote into a model of the same architecture, in place (load_state_dict)."""
-    title = "Load (a checkpoint)"
-    changes = 0
-
-    def __call__(self, model: nn.Module, path: str, /) -> None: ...
+@cmd(SaveLoadCmd, "Load (a checkpoint)")
+def load(model: nn.Module, path: str, /) -> None:
+    """Read a file save wrote into a model of the same architecture, in place (load_state_dict)."""
+    ...
 
 
 # ═══ NetworkCmd: classical models (scikit-learn) ══════════════════════════════════════════════════
-# The classical models, by the estimators that make them: each is Sklearn with a name, Sklearn(estimator) all the same.
+# The classical models, by the estimators that make them: each is sklearn with a name, sklearn(estimator=…) all the same.
 
 
-@dataclass(frozen=True)
-class Sklearn[E: Estimator](NetworkCmd[SkModel[E]]):
+@cmd(NetworkCmd, "scikit-learn estimator")
+def sklearn[E: Estimator](*, estimator: E) -> SkModel[E]:
     """Make a classical model from a scikit-learn estimator, or anything with its API (xgboost, lightgbm, umap): a
-    fresh copy each call, so each is a model of its own. FitEstimator fits it; then its predict, predict_proba,
+    fresh copy each call, so each is a model of its own. fit_estimator fits it; then its predict, predict_proba,
     transform, … are expressions on batches."""
-    title = "scikit-learn estimator"
-    estimator: E
-
-    def __call__(self) -> SkModel[E]:
-        return SkModel(copy.deepcopy(self.estimator))
+    return SkModel(copy.deepcopy(estimator))
 
 
-@dataclass(frozen=True)
-class Trees(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Decision trees, random forests, gradient boosting",
+     function="sklearn.ensemble.HistGradientBoostingClassifier / Regressor, RandomForestClassifier, sklearn.tree.DecisionTreeClassifier, xgboost, lightgbm")
+def trees(*, estimator: Estimator) -> SkModel[Estimator]:
     """Decision trees on feature vectors: one (CART), many on bootstrap samples averaged (a random forest), or each
     fitted to the errors of the ones before it (gradient boosting). Classifier or regressor, by the estimator."""
-    title = "Decision trees, random forests, gradient boosting"
-    function = "sklearn.ensemble.HistGradientBoostingClassifier / Regressor, RandomForestClassifier, sklearn.tree.DecisionTreeClassifier, xgboost, lightgbm"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class SVM(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Support vector machines (kernel SVM)", function="sklearn.svm.SVC, SVR")
+def svm(*, estimator: Estimator) -> SkModel[Estimator]:
     """The widest-margin separator in a kernel's feature space (a linear one is a linear layer with Hinge)."""
-    title = "Support vector machines (kernel SVM)"
-    function = "sklearn.svm.SVC, SVR"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class NaiveBayes(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Naive Bayes", function="sklearn.naive_bayes.GaussianNB, MultinomialNB")
+def naive_bayes(*, estimator: Estimator) -> SkModel[Estimator]:
     """A generative classifier whose features are independent given the class: counts or one Gaussian per feature."""
-    title = "Naive Bayes"
-    function = "sklearn.naive_bayes.GaussianNB, MultinomialNB"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class GaussianProcess(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Gaussian processes", function="sklearn.gaussian_process.GaussianProcessRegressor, GaussianProcessClassifier")
+def gaussian_process(*, estimator: Estimator) -> SkModel[Estimator]:
     """A distribution over functions, set by a kernel: a prediction and its uncertainty, from every training example."""
-    title = "Gaussian processes"
-    function = "sklearn.gaussian_process.GaussianProcessRegressor, GaussianProcessClassifier"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class KMeans(Sklearn[Estimator]):
+@cmd(NetworkCmd, "k-means", function="sklearn.cluster.KMeans, MiniBatchKMeans")
+def kmeans(*, estimator: Estimator) -> SkModel[Estimator]:
     """k centroids, each example to its nearest and each centroid to the mean of its examples, until nothing moves;
     predict gives a new example's cluster."""
-    title = "k-means"
-    function = "sklearn.cluster.KMeans, MiniBatchKMeans"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class GMM(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Mixture models (GMM, EM)", function="sklearn.mixture.GaussianMixture, BayesianGaussianMixture")
+def gmm(*, estimator: Estimator) -> SkModel[Estimator]:
     """k weighted Gaussians fitted by expectation–maximization: a density, and soft clusters by responsibility."""
-    title = "Mixture models (GMM, EM)"
-    function = "sklearn.mixture.GaussianMixture, BayesianGaussianMixture"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class PCA(Sklearn[Estimator]):
+@cmd(NetworkCmd, "PCA (dimensionality reduction)", function="sklearn.decomposition.PCA, IncrementalPCA, TruncatedSVD")
+def pca(*, estimator: Estimator) -> SkModel[Estimator]:
     """A linear map onto the directions of most variance; transform projects onto them."""
-    title = "PCA (dimensionality reduction)"
-    function = "sklearn.decomposition.PCA, IncrementalPCA, TruncatedSVD"
+    return sklearn(estimator=estimator)
 
 
-@dataclass(frozen=True)
-class Standardize(Sklearn[Estimator]):
+@cmd(NetworkCmd, "Standardization (feature scaling)", function="sklearn.preprocessing.StandardScaler, MinMaxScaler, RobustScaler")
+def standardize(*, estimator: Estimator) -> SkModel[Estimator]:
     """Each feature shifted and scaled (to mean 0 and variance 1, or into a range), by statistics of the training data
     only, so that the validation and test data are scaled as it was."""
-    title = "Standardization (feature scaling)"
-    function = "sklearn.preprocessing.StandardScaler, MinMaxScaler, RobustScaler"
+    return sklearn(estimator=estimator)
 
 
-# ═══ TrainCmd[X, **R = []]: X! × …; CodecCmd: fitting a codec ═════════════════════════════════════
+# ═══ TrainCmd: X! × …; CodecCmd: fitting a codec ══════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Train(TrainCmd[nn.Module, [Callable[..., Tensor], Dataset[Any], Dataset[Any] | None]]):
+@cmd(TrainCmd, "Training")
+def train(model: nn.Module, objective: Callable[..., Tensor], data: Dataset[Any], valid: Dataset[Any] | None = None, /, *,
+          steps: int, optimizer: Scan[Tensor, Any, Tensor] = Optimizer(), schedule: Scan[int, int, float] | None = None,
+          max_grad_norm: float | None = 1.0, precision: torch.dtype | None = None, patience: int | None = None,
+          every: int = 100) -> None:
     """Descend the objective over the dataset's batches: each step, objective(model, *batch) (under autocast to
     precision), its gradient (clipped to max_grad_norm), the optimizer's update of the parameters, in place, at the
     schedule's rate. In training mode only here, so a forward's own effects (BatchNorm statistics) are training's
     too. Given valid and patience, every `every` steps the objective's mean on valid is checked, and training ends
-    early once it has not improved for `patience` checks. Reinforcement learning has a loop of its own: TrainRL."""
-    title = "Training"
-    steps: int
-    optimizer: Scan[Tensor, Any, Tensor] = Optimizer()
-    schedule: Scan[int, int, float] | None = None
-    max_grad_norm: float | None = 1.0
-    precision: torch.dtype | None = None
-    patience: int | None = None
-    every: int = 100
-
-    def __call__(self, model: nn.Module, objective: Callable[..., Tensor], data: Dataset[Any],
-                 valid: Dataset[Any] | None = None, /) -> None: ...
+    early once it has not improved for `patience` checks. Reinforcement learning has a loop of its own: train_rl."""
+    ...
 
 
-@dataclass(frozen=True)
-class TrainRL(TrainCmd[nn.Module, [Environment, Callable[..., Tensor]]]):
+@cmd(TrainCmd, "Training (reinforcement learning)")
+def train_rl(policy: nn.Module, env: Environment, objective: Callable[..., Tensor], /, *, steps: int, horizon: int = 200,
+             walks: int = 16, buffer: int | None = None, optimizer: Scan[Tensor, Any, Tensor] = Optimizer(),
+             max_grad_norm: float | None = 1.0) -> None:
     """Reinforcement learning's loop: each step, walk the environment with the policy as it is now (a collector), keep
     the walks for one update (on-policy) or in a replay buffer of at most buffer transitions (off-policy), then a
-    gradient step on objective(policy, batch). Not Train: its data is made by the model being trained, and lives as
+    gradient step on objective(policy, batch). Not train: its data is made by the model being trained, and lives as
     long as the collector or the buffer keeps it, not as long as a fixed dataset."""
-    title = "Training (reinforcement learning)"
-    steps: int
-    horizon: int = 200
-    walks: int = 16
-    buffer: int | None = None
-    optimizer: Scan[Tensor, Any, Tensor] = Optimizer()
-    max_grad_norm: float | None = 1.0
-
-    def __call__(self, policy: nn.Module, env: Environment, objective: Callable[..., Tensor], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class FitCodec(CodecCmd[None, [Codec[Any, Any], Dataset[Any]]]):
+@cmd(CodecCmd, "Codec fitting (BPE merges, a vocabulary)")
+def fit_codec(codec: Codec[Any, Any], data: Dataset[Any], /) -> None:
     """Fit a codec to a corpus by its own rule, in place: BPE merges the most frequent pairs until the vocabulary is
     full, a unigram model prunes. (A learned codec, VQ-VAE or EnCodec, is a model: train.)"""
-    changes = 0
-    title = "Codec fitting (BPE merges, a vocabulary)"
-
-    def __call__(self, codec: Codec[Any, Any], data: Dataset[Any], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class LeastSquares(TrainCmd[nn.Module, [Dataset[Any]]]):
+@cmd(TrainCmd, "Least squares (closed form, ridge)", side="model")
+def least_squares(model: nn.Module, data: Dataset[Any], /, *, ridge: float = 0.0) -> None:
     """Solve for a linear layer's weights in closed form, in place: (XᵀX + λI)⁻¹Xᵀy, XᵀX and Xᵀy accumulated over
     the dataset's batches; ridge regression when ridge is above 0."""
-    title = "Least squares (closed form, ridge)"
-    side = "model"
-    ridge: float = 0.0
-
-    def __call__(self, model: nn.Module, data: Dataset[Any], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class FitEstimator(TrainCmd[SkModel[Any], [Dataset[Any]]]):
+@cmd(TrainCmd, "Fitting an estimator (fit, partial_fit)")
+def fit_estimator(model: SkModel[Any], data: Dataset[Any], /, *, incremental: bool | None = None) -> None:
     """Fit an estimator's model to a dataset, in place: batch by batch by partial_fit when incremental (by default,
     whenever the estimator has it), otherwise every batch gathered and fit once. Each batch is (features, target), or
     features alone for an unsupervised one."""
-    title = "Fitting an estimator (fit, partial_fit)"
-    changes = 0
-    incremental: bool | None = None
-
-    def __call__(self, model: SkModel[Any], data: Dataset[Any], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class TrainingStep(TrainCmd[nn.Module]):
-    """Train's settings: autocast the objective, clip the gradient norm."""
-    title = "Training step (clipping, mixed precision)"
-    function = "Train"
+@cmd(TrainCmd, "Training step (clipping, mixed precision)", function="train")
+def training_step(model: nn.Module, /, *, max_grad_norm: float | None = 1.0, precision: torch.dtype | None = None) -> None:
+    """train's settings: autocast the objective, clip the gradient norm."""
+    ...
 
 
-@dataclass(frozen=True)
-class TwoPlayerGames(TrainCmd[nn.Module]):
-    """No single quantity goes down: each player's Train on its own loss, in turn, inside a repeat (GANs,
+@cmd(TrainCmd, "Two-player games (alternating fits)", function="repeat, train")
+def two_player_games(*players: nn.Module) -> None:
+    """No single quantity goes down: each player's train on its own loss, in turn, inside a repeat (GANs,
     adversarial training)."""
-    title = "Two-player games (alternating fits)"
-    function = "repeat, Train"
+    ...
 
 
 # ═══ Weights set directly: NetworkCmd, TrainCmd (an average) ══════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Transfer(NetworkCmd[None, [Weights, Weights]]):
+@cmd(NetworkCmd, "Pretrain → finetune (transfer)")
+def transfer(target: Weights, source: Weights, /) -> None:
     """Start a model from a trained one: copy into the target the source's weights whose names and shapes match (the
     body), keep the target's head."""
-    changes = 0
-    title = "Pretrain → finetune (transfer)"
-
-    def __call__(self, target: Weights, source: Weights, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Init(NetworkCmd[None, [Weights]]):
+@cmd(NetworkCmd, "Initialization")
+def init(model: Weights, /) -> None:
     """Fan-in normal for matrices, zeros for output projections: each residual block starts as the identity."""
-    changes = 0
-    title = "Initialization"
-
-    def __call__(self, model: Weights, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class EMA(TrainCmd[Weights, [Weights]]):
+@cmd(TrainCmd, "EMA of weights")
+def ema(average: Weights, model: Weights, /, *, decay: float = 0.999) -> None:
     """average ← decay·average + (1 − decay)·model, in place: after each round or step, a smoother copy, and the slow
     target of self-distillation and DQN."""
-    title = "EMA of weights"
-    decay: float = 0.999
-
-    def __call__(self, average: Weights, model: Weights, /) -> None: ...
+    ...
 
 
-# ═══ DeployCmd[X, **R = []]: Model!, node by node ═════════════════════════════════════════════════
+# ═══ DeployCmd: Model!, node by node ══════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Freeze(DeployCmd[nn.Module, [Callable[[str], bool]]]):
+@cmd(DeployCmd, "Freezing", side="agnostic")
+def freeze(model: nn.Module, trainable: Callable[[str], bool], /) -> None:
     """Train only the parameters whose name passes a test."""
-    title = "Freezing"
-    side = "agnostic"
-
-    def __call__(self, model: nn.Module, trainable: Callable[[str], bool], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class LoRA(DeployCmd[nn.Module]):
+@cmd(DeployCmd, "LoRA")
+def lora(model: nn.Module, /, *, rank: int = 8) -> None:
     """W + B·A on chosen linear layers, the base frozen: the finetuning update, kept low-rank."""
-    title = "LoRA"
-    rank: int = 8
-
-    def __call__(self, model: nn.Module, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Adapter(DeployCmd[nn.Module]):
+@cmd(DeployCmd, "Adapters")
+def adapter(model: nn.Module, /, *, bottleneck: int = 8) -> None:
     """After chosen frozen layers, a small bottleneck MLP that trains alone, starting at zero."""
-    title = "Adapters"
-    bottleneck: int = 8
-
-    def __call__(self, model: nn.Module, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class PromptTuning(DeployCmd[nn.Module]):
+@cmd(DeployCmd, "Prompt tuning")
+def prompt_tuning(model: nn.Module, /, *, n: int) -> None:
     """Learned vectors in front of a frozen model's input; only they train."""
-    title = "Prompt tuning"
-    n: int
-
-    def __call__(self, model: nn.Module, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Quantize(DeployCmd[Weights]):
+@cmd(DeployCmd, "Quantization (int8 / int4)")
+def quantize(model: Weights, /, *, bits: int = 8) -> None:
     """Weights rounded to 2^(bits−1) − 1 levels a side per row: computing as the low-precision model would."""
-    title = "Quantization (int8 / int4)"
-    bits: int = 8
-
-    def __call__(self, model: Weights, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class LowPrecisionInference(DeployCmd[Weights]):
+@cmd(DeployCmd, "Low precision: inference", function="quantize")
+def low_precision_inference(model: Weights, /, *, bits: int = 8) -> None:
     """int8 / int4 weights."""
-    title = "Low precision: inference"
-    function = "Quantize"
+    ...
 
 
-@dataclass(frozen=True)
-class Shard(DeployCmd[nn.Module]):
+@cmd(DeployCmd, "Parallelism", side="agnostic", function="torch.distributed")
+def shard(model: nn.Module, /) -> None:
     """Data, sharded, tensor, pipeline, expert, sequence: fully_shard shards a module in place; DTensor places its
     weights."""
-    title = "Parallelism"
-    side = "agnostic"
-    function = "torch.distributed"
+    ...
 
 
-# ═══ IndexCmd[O, **R = []]: Index! / Buffer! ══════════════════════════════════════════════════════
+# ═══ IndexCmd: Index! / Buffer! ═══════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class TrainIndex(IndexCmd[None, [Index, Value]]):
+@cmd(IndexCmd, "Index training (IVF centroids, PQ codebooks)")
+def train_index(index: Index, sample: Value, /) -> None:
     """Learn the index's structure from a sample of the vectors, in place: k-means centroids for IVF, codebooks for
     PQ (flat and HNSW have nothing to learn). CREATE INDEX, before any rows."""
-    changes = 0
-    title = "Index training (IVF centroids, PQ codebooks)"
-
-    def __call__(self, index: Index, sample: Value, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Insert(IndexCmd[None, [Index, Dataset[Set]]]):
+@cmd(IndexCmd, "Index insertion")
+def insert(index: Index, data: Dataset[Set], /) -> None:
     """Add every batch of the dataset to the index, in place (FAISS add, INSERT). An index over an expression's output
     (embed(x)) goes stale when that expression's model is trained again: build it again."""
-    changes = 0
-    title = "Index insertion"
-
-    def __call__(self, index: Index, data: Dataset[Set], /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Delete(IndexCmd[None, [Index, Tensor]]):
+@cmd(IndexCmd, "Index deletion")
+def delete(index: Index, ids: Tensor, /) -> None:
     """Remove elements from the index by id, in place (FAISS remove_ids, DELETE)."""
-    changes = 0
-    title = "Index deletion"
-
-    def __call__(self, index: Index, ids: Tensor, /) -> None: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Extend(IndexCmd[None, [Buffer[Container], Container]]):
+@cmd(IndexCmd, "Continual learning (replay)")
+def extend[C: Container](buffer: Buffer[C], batch: C, /) -> None:
     """Add a batch to a bounded buffer, in place, dropping the oldest (or the lowest priority): past experience to train
     on again (continual learning, off-policy RL, prioritized replay)."""
-    changes = 0
-    title = "Continual learning (replay)"
-
-    def __call__[C: Container](self, buffer: Buffer[C], batch: C, /) -> None: ...
+    ...
 
 
 # ═══ Where batches come from: CodecCmd, WalkOp (a live policy), OpCmd (a map) ═════════════════════
 
 
-@dataclass(frozen=True)
-class Batches(CodecCmd[Indexed[Any], ...]):
+@cmd(CodecCmd, "Minibatches")
+def batches(*data: Container, size: int, shuffle: bool = True) -> Indexed[Any]:
     """Containers in memory as a dataset: random minibatches of size examples, the containers sliced together (a
     tuple per batch when there are several). Indexed, so it can be curated and split."""
-    title = "Minibatches"
-    size: int
-    shuffle: bool = True
-
-    def __call__(self, *data: Container) -> Indexed[Any]: ...
+    ...
 
 
 @dataclass(frozen=True)
@@ -2298,223 +2244,169 @@ class Collector(WalkOp[Environment, Dataset[Path], [Predictor]]):
     def __call__(self, env: Environment, policy: Predictor, /) -> Dataset[Path]: ...
 
 
-@dataclass(frozen=True)
-class Mix(CodecCmd[Indexed[Any], ...]):
+@cmd(CodecCmd, "Data mixture weights")
+def mix(*datasets: Indexed[Any], weights: list[float]) -> Indexed[Any]:
     """Several datasets as one (web, code, books), each example weighted so that batches draw from them in proportion
     to the weights: the mixture as one Indexed, to curate and split like any."""
-    title = "Data mixture weights"
-    weights: list[float]
-
-    def __call__(self, *datasets: Indexed[Any]) -> Indexed[Any]: ...
+    ...
 
 
-@dataclass(frozen=True)
-class MapBatches(OpCmd[Any, Dataset[Any], [Callable[..., Any]]]):
+@cmd(OpCmd, "An expression on each batch")
+def map_batches(data: Dataset[Any], f: Callable[..., Any], /) -> Dataset[Any]:
     """f applied to every batch, once per batch as the dataset batches it (never re-batched, since f may depend on
-    what a batch holds): how a statement reads an expression's output, embeddings to index, features to probe."""
-    title = "An expression on each batch"
-
-    def __call__(self, data: Dataset[Any], f: Callable[..., Any], /) -> Dataset[Any]: ...
+    what a batch holds): how a command reads an expression's output, embeddings to index, features to probe."""
+    ...
 
 
-# ═══ PartitionCmd: a Subset (curating) ════════════════════════════════════════════════════════════
+# ═══ CurateCmd: a Subset ══════════════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Dedup(CurateCmd[Any]):
+@cmd(CurateCmd, "Data deduplication")
+def dedup[C](data: Indexed[C], /) -> Subset[C]:
     """Drop exact copies across the whole dataset (by hash): the first of each kept."""
-    title = "Data deduplication"
-
-    def indices(self, data: Indexed[Any], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class NearDedup(CurateCmd[Any]):
+@cmd(CurateCmd, "Near-duplicate removal (MinHash / LSH)")
+def near_dedup[C](data: Indexed[C], /, *, threshold: float = 0.8) -> Subset[C]:
     """Drop examples whose MinHash signatures collide with an earlier one's above a similarity threshold: dedup beyond
     exact copies."""
-    title = "Near-duplicate removal (MinHash / LSH)"
-    threshold: float = 0.8
-
-    def indices(self, data: Indexed[Any], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class KeepBest(CurateCmd[Any, [Callable[[Any], Value]]]):
+@cmd(CurateCmd, "Data filtering by fraction")
+def keep_best[C](data: Indexed[C], score: Callable[[Any], Value], /, *, keep: float = 0.5) -> Subset[C]:
     """The best-scoring fraction of the whole dataset: every score first, then the ones above their quantile."""
-    title = "Data filtering by fraction"
-    keep: float = 0.5
-
-    def indices(self, data: Indexed[Any], score: Callable[[Any], Value], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Curriculum(CurateCmd[Any, [Callable[[Any], Value]]]):
+@cmd(CurateCmd, "Curriculum learning")
+def curriculum[C](data: Indexed[C], difficulty: Callable[[Any], Value], /) -> Subset[C]:
     """The dataset sorted by difficulty, easy first: a global sort, so it reads every batch before the first comes out."""
-    title = "Curriculum learning"
-
-    def indices(self, data: Indexed[Any], difficulty: Callable[[Any], Value], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Subsample(CurateCmd[Any]):
+@cmd(CurateCmd, "Random subsampling")
+def subsample[C](data: Indexed[C], /, *, fraction: float, seed: int = 0) -> Subset[C]:
     """A random fraction of the examples, without replacement: a smaller run, a quick look."""
-    title = "Random subsampling"
-    fraction: float
-    seed: int = 0
-
-    def indices(self, data: Indexed[Any], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Resample(CurateCmd[Any, [Callable[[Any], Value]]]):
+@cmd(CurateCmd, "Resampling (importance sampling, bootstrap)")
+def resample[C](data: Indexed[C], weight: Callable[[Any], Value], /, *, n: int | None = None, seed: int = 0) -> Subset[C]:
     """n examples drawn with replacement, each in proportion to its weight: importance sampling, or the bootstrap when
     every weight is 1 (n defaults to the dataset's size)."""
-    title = "Resampling (importance sampling, bootstrap)"
-    n: int | None = None
-    seed: int = 0
-
-    def indices(self, data: Indexed[Any], weight: Callable[[Any], Value], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Rebalance(CurateCmd[Any, [Callable[[Any], Tensor]]]):
+@cmd(CurateCmd, "Class rebalancing (over- and undersampling)")
+def rebalance[C](data: Indexed[C], label: Callable[[Any], Tensor], /, *, mode: str = "oversample", seed: int = 0) -> Subset[C]:
     """As many examples of each class as of the largest ("oversample", repeating the rarer ones) or the smallest
     ("undersample", dropping some of the commoner ones)."""
-    title = "Class rebalancing (over- and undersampling)"
-    mode: str = "oversample"
-    seed: int = 0
-
-    def indices(self, data: Indexed[Any], label: Callable[[Any], Tensor], /) -> Tensor: ...
+    ...
 
 
 # ═══ PartitionCmd: splits of Subsets ══════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class TrainTestSplit(PartitionCmd[Any]):
+@cmd(PartitionCmd, "Train / validation / test split")
+def train_test_split[C](data: Indexed[C], /, *, fractions: tuple[float, ...] = (0.8, 0.1, 0.1),
+                        label: Callable[[Any], Tensor] | None = None, seed: int = 0) -> tuple[tuple[Subset[C], ...], ...]:
     """One split, at random, into parts of the given fractions (train, validation, test), each class in the same
     proportions in every part when label says what an example's class is (stratified)."""
-    title = "Train / validation / test split"
-    fractions: tuple[float, ...] = (0.8, 0.1, 0.1)
-    label: Callable[[Any], Tensor] | None = None
-    seed: int = 0
-
-    def parts(self, data: Indexed[Any], /) -> tuple[tuple[Tensor, ...], ...]: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Folds(PartitionCmd[Any]):
+@cmd(PartitionCmd, "Splits from a splitter")
+def folds[C](data: Indexed[C], /, *, splitter: Splitter, label: Callable[[Any], Tensor] | None = None,
+             groups: Callable[[Any], Tensor] | None = None) -> tuple[tuple[Subset[C], ...], ...]:
     """The splits of any scikit-learn splitter, each a (train, test) pair: label gives it the classes to stratify by,
     groups the groups to keep together (each called on batches, one value per example)."""
-    title = "Splits from a splitter"
-    splitter: Splitter
-    label: Callable[[Any], Tensor] | None = None
-    groups: Callable[[Any], Tensor] | None = None
-
-    def parts(self, data: Indexed[Any], /) -> tuple[tuple[Tensor, ...], ...]: ...
+    ...
 
 
-@dataclass(frozen=True)
-class KFold(Folds):
+@cmd(PartitionCmd, "k-fold cross-validation", function="sklearn.model_selection.KFold, StratifiedKFold, GroupKFold, TimeSeriesSplit")
+def k_fold[C](data: Indexed[C], /, *, splitter: Splitter, label: Callable[[Any], Tensor] | None = None,
+              groups: Callable[[Any], Tensor] | None = None) -> tuple[tuple[Subset[C], ...], ...]:
     """k (train, test) splits, each example tested once: plain, stratified by class, by group, or forward in time."""
-    title = "k-fold cross-validation"
-    function = "sklearn.model_selection.KFold, StratifiedKFold, GroupKFold, TimeSeriesSplit"
+    return folds(data, splitter=splitter, label=label, groups=groups)
 
 
-# ═══ OpCmd[C, A, **R = []]: Dataset → a ═══════════════════════════════════════════════════════════
+# ═══ OpCmd: Dataset → a ═══════════════════════════════════════════════════════════════════════════
 
 
-@dataclass(frozen=True)
-class Evaluate(OpCmd[Any, Tensor, [Callable[..., Tensor]]]):
+@cmd(OpCmd, "Evaluation (a metric over a dataset)")
+def evaluate(data: Dataset[Any], metric: Callable[..., Tensor], model: nn.Module | None = None, /) -> Tensor:
     """A per-batch metric (accuracy, a loss, perplexity), averaged over every batch, weighted by their sizes; given a
     model, the metric is called as metric(model, *batch), as a loss is."""
-    title = "Evaluation (a metric over a dataset)"
-
-    def __call__(self, data: Dataset[Any], metric: Callable[..., Tensor], model: nn.Module | None = None, /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Metric(OpCmd[tuple[Tensor, Tensor], Any]):
+@cmd(OpCmd, "Whole-dataset metric")
+def metric(data: Dataset[tuple[Tensor, Tensor]], /, *, fn: Callable[[Any, Any], Any]) -> Any:
     """A metric of every prediction and target at once, not a mean of per-batch values: data is (prediction, target)
     pairs, gathered, then fn(targets, predictions), as scikit-learn's metrics take them."""
-    title = "Whole-dataset metric"
-    fn: Callable[[Any, Any], Any]
-
-    def __call__(self, data: Dataset[tuple[Tensor, Tensor]], /) -> Any: ...
+    ...
 
 
-@dataclass(frozen=True)
-class ClassificationMetrics(Metric):
+@cmd(OpCmd, "Classification metrics (AUC, F1, precision / recall, confusion matrix)",
+     function="sklearn.metrics.roc_auc_score, f1_score, precision_recall_fscore_support, confusion_matrix")
+def classification_metrics(data: Dataset[tuple[Tensor, Tensor]], /, *, fn: Callable[[Any, Any], Any]) -> Any:
     """The ones that need every score ranked or counted together: ROC AUC, F1, precision and recall, a confusion matrix."""
-    title = "Classification metrics (AUC, F1, precision / recall, confusion matrix)"
-    function = "sklearn.metrics.roc_auc_score, f1_score, precision_recall_fscore_support, confusion_matrix"
+    return metric(data, fn=fn)
 
 
-@dataclass(frozen=True)
-class Streaming(OpCmd[tuple[Tensor, Tensor], Tensor]):
-    """The same number as Metric without keeping every prediction: the metric is reset, updated on each (prediction,
+@cmd(OpCmd, "Streaming metric")
+def streaming(data: Dataset[tuple[Tensor, Tensor]], /, *, metric: StreamMetric) -> Tensor:
+    """The same number as metric without keeping every prediction: the metric is reset, updated on each (prediction,
     target) batch, then computed (torchmetrics' API)."""
-    title = "Streaming metric"
-    metric: StreamMetric
-
-    def __call__(self, data: Dataset[tuple[Tensor, Tensor]], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class StreamingMetrics(Streaming):
+@cmd(OpCmd, "Calibration error, FID (streaming)",
+     function="torchmetrics.classification.CalibrationError, torchmetrics.image.fid.FrechetInceptionDistance")
+def streaming_metrics(data: Dataset[tuple[Tensor, Tensor]], /, *, metric: StreamMetric) -> Tensor:
     """Metrics of a whole dataset that keep running totals instead of every prediction: calibration error, FID."""
-    title = "Calibration error, FID (streaming)"
-    function = "torchmetrics.classification.CalibrationError, torchmetrics.image.fid.FrechetInceptionDistance"
+    return streaming(data, metric=metric)
 
 
-@dataclass(frozen=True)
-class FitPredict(OpCmd[Any, Tensor]):
+@cmd(OpCmd, "Fit and predict (transductive)")
+def fit_predict(data: Dataset[Any], /, *, estimator: Estimator) -> Tensor:
     """A fresh clone of the estimator fitted to the whole dataset, and what it says of each example: for methods that
     cannot label new data, only the data they were fitted to (fit_predict)."""
-    title = "Fit and predict (transductive)"
-    estimator: Estimator
-
-    def __call__(self, data: Dataset[Any], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class DBSCAN(FitPredict):
+@cmd(OpCmd, "Density clustering (DBSCAN, HDBSCAN)", function="sklearn.cluster.DBSCAN, HDBSCAN, OPTICS")
+def dbscan(data: Dataset[Any], /, *, estimator: Estimator) -> Tensor:
     """Clusters as dense regions, how many found rather than given, some examples left as noise."""
-    title = "Density clustering (DBSCAN, HDBSCAN)"
-    function = "sklearn.cluster.DBSCAN, HDBSCAN, OPTICS"
+    return fit_predict(data, estimator=estimator)
 
 
-@dataclass(frozen=True)
-class HierarchicalClustering(FitPredict):
+@cmd(OpCmd, "Hierarchical and spectral clustering", function="sklearn.cluster.AgglomerativeClustering, SpectralClustering")
+def hierarchical_clustering(data: Dataset[Any], /, *, estimator: Estimator) -> Tensor:
     """Clusters merged bottom up, the closest pair first, or cut from a graph of similarities (spectral)."""
-    title = "Hierarchical and spectral clustering"
-    function = "sklearn.cluster.AgglomerativeClustering, SpectralClustering"
+    return fit_predict(data, estimator=estimator)
 
 
-@dataclass(frozen=True)
-class FitTransform(OpCmd[Any, Tensor]):
+@cmd(OpCmd, "Fit and transform (transductive)")
+def fit_transform(data: Dataset[Any], /, *, estimator: Estimator) -> Tensor:
     """A fresh clone of the estimator fitted to the whole dataset, and each example's new features: for embeddings that
     place only the data they were fitted to (fit_transform)."""
-    title = "Fit and transform (transductive)"
-    estimator: Estimator
-
-    def __call__(self, data: Dataset[Any], /) -> Tensor: ...
+    ...
 
 
-@dataclass(frozen=True)
-class Embedding2D(FitTransform):
+@cmd(OpCmd, "Neighbour embeddings (t-SNE, UMAP)", function="sklearn.manifold.TSNE, umap.UMAP")
+def embedding_2d(data: Dataset[Any], /, *, estimator: Estimator) -> Tensor:
     """A low-dimensional map that keeps each example's neighbours near it: for looking at data, not for features."""
-    title = "Neighbour embeddings (t-SNE, UMAP)"
-    function = "sklearn.manifold.TSNE, umap.UMAP"
+    return fit_transform(data, estimator=estimator)
 
 
-@dataclass(frozen=True)
-class Accumulate(OpCmd[Any, Any, [Scan[Any, Any, Any]]]):
+@cmd(OpCmd, "Accumulate (a scan across batches)")
+def accumulate(data: Dataset[Any], s: Scan[Any, Any, Any], /) -> Any:
     """A Scan's state carried across a dataset's batches, its final state returned: normalization statistics, a
     histogram, any metric that is not a mean."""
-    title = "Accumulate (a scan across batches)"
-
-    def __call__(self, data: Dataset[Any], s: Scan[Any, Any, Any], /) -> Any: ...
+    ...
 
 
 # ═══ Phenomena: observed, not computed ════════════════════════════════════════════════════════════
@@ -2583,12 +2475,19 @@ def _value(v: Any) -> str:
     return f'"{v}"' if isinstance(v, str) else repr(v)
 
 
-def _parameters_text(fn: Callable[..., Any]) -> str:
-    """A method's parameters as written, without self: (paths: Path, scores: Value, /). A group's own *rest: R.args,
-    **named: R.kwargs is written *R: whatever else its methods take."""
-    out, slash = [], False
-    params = list(inspect.signature(fn).parameters.values())[1:]
+def _parameters_text(fn: Callable[..., Any], skip: int = 1) -> str:
+    """A method's parameters as written, without self (skip=0 for a command's function): (paths: Path, scores: Value,
+    /). A group's own *rest: R.args, **named: R.kwargs is written *R: whatever else its methods take."""
+    out, slash, star = [], False, False
+    params = list(inspect.signature(fn).parameters.values())[skip:]
     for p in params:
+        star = star or p.kind == p.VAR_POSITIONAL
+        if p.kind == p.KEYWORD_ONLY and not star:
+            if slash:
+                out.append("/")
+                slash = False
+            out.append("*")
+            star = True
         if p.kind == p.VAR_KEYWORD and str(p.annotation).endswith(".kwargs"):
             continue
         if slash and p.kind != p.POSITIONAL_ONLY:
@@ -2612,12 +2511,12 @@ def _methods(cls: type) -> list[tuple[str, Callable[..., Any]]]:
     return sorted(own, key=lambda nf: nf[0] != "__call__")
 
 
-def _signature_text(name: str, fn: Callable[..., Any]) -> str:
+def _signature_text(name: str, fn: Callable[..., Any], skip: int = 1) -> str:
     """name(params) -> returns, for __call__ just (params) -> returns, its type parameters shown when it has some."""
     tparams = getattr(fn, "__type_params__", ())
     generic = f"[{', '.join(_type_parameter(t) for t in tparams)}]" if tparams else ""
     ret = inspect.signature(fn).return_annotation
-    return f"{'' if name == '__call__' else name}{generic}{_parameters_text(fn)} -> {ret}"
+    return f"{'' if name == '__call__' else name}{generic}{_parameters_text(fn, skip)} -> {ret}"
 
 
 def _type_parameter(t: Any) -> str:
@@ -2652,8 +2551,8 @@ def _settings_text(cls: type) -> str:
 
 
 def _members(base: type[Method]) -> list[Entry]:
-    """The methods whose group is base: its subclasses that declare a title."""
-    return [e for e in ENTRIES if e.cls is not None and group_class(e.cls) is base]
+    """The methods whose group is base: its subclasses that declare a title, or its commands."""
+    return [e for e in ENTRIES if e.base is base or (e.cls is not None and group_class(e.cls) is base)]
 
 
 def print_catalog(explain: bool = False, short: bool = False) -> None:
@@ -2673,13 +2572,21 @@ def print_catalog(explain: bool = False, short: bool = False) -> None:
                             print(f"  {yellow(_signature_text(name, fn))}")
                     print(dim(textwrap.fill(_about(base), 110, initial_indent="  ", subsequent_indent="  ")))
                     for e in _members(base):
-                        cls = e.cls
-                        assert cls is not None
                         mark = green("★ ") if e.name in NEW else ""
                         if short:
                             state = f"  {dim('·')} {magenta('state: ' + e.state)}" if e.state else ""
                             print(f"  - {mark}{bold(e.name)}: {yellow(e.signature)}{state}")
                             continue
+                        if e.fn is not None:   # a command: its function, settings keyword-only
+                            print(f"\n  @cmd  {mark}{dim(e.name)}")
+                            if e.function != e.fn.__name__:
+                                print(f"    {dim('→ ' + e.function)}")
+                            print(f"    {yellow(_signature_text(e.fn.__name__, e.fn, skip=0))}")
+                            if explain:
+                                print(dim(textwrap.fill(e.explanation, 110, initial_indent="    ", subsequent_indent="    ")))
+                            continue
+                        cls = e.cls
+                        assert cls is not None
                         name = cls.__name__ if cls is base else _header(cls).replace(cls.__name__, bold(cls.__name__), 1)
                         print(f"\n  {name}  {mark}{dim(e.name)}")
                         if cls.function:
@@ -2699,7 +2606,7 @@ def print_catalog(explain: bool = False, short: bool = False) -> None:
     for e in (e for e in ENTRIES if e.group == "phenomenon"):
         print(f"  - {bold(e.name)}" + (dim(f"\n      {e.explanation}") if explain else ""))
     rows = [e for e in ENTRIES if e.group in GROUPS]
-    stmts = [e for e in rows if e.cls is not None and issubclass(e.cls, Stmt)]
+    stmts = [e for e in rows if e.fn is not None]
     bases = [b for bs in GROUPS.values() for b in bs]
     print(dim(f"\n{len(rows)} methods in {len(GROUPS)} groups ({len(bases)} base classes), {sum(bool(e.state) for e in rows)} carrying a state · "
               f"{len(stmts)} statements ({sum(e.changes is not None for e in stmts)} changing their argument) · "

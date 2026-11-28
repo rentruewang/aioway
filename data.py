@@ -288,7 +288,7 @@ class Expr:
 class Model[A, B](nn.Module, Expr):
     """A learned function from A to B: an nn.Module, called on containers (or on their tensors), and an Expr:
     calling it reads its parameters and changes nothing. Making one allocates them (a layer: catalog.LayerOp),
-    statements change it in place (Train, LoRA, …), expressions read it."""
+    statements change it in place (train, lora, …), expressions read it."""
 
     def forward(self, x: A, /) -> B: ...
 
@@ -443,8 +443,8 @@ class StreamMetric(Protocol):
 
 class SkModel[E: Estimator](Expr):
     """An estimator wrapped as an expression: its methods take a batch (a Value of feature vectors) and give one,
-    converting to and from arrays. Calling it predicts (a transformer: transforms). A statement makes it (Sklearn)
-    and fits it (FitEstimator); expressions only read it."""
+    converting to and from arrays. Calling it predicts (a transformer: transforms). A command makes it (sklearn)
+    and fits it (fit_estimator); expressions only read it."""
 
     def __init__(self, estimator: E) -> None:
         self.estimator = estimator
