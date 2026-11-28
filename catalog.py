@@ -2478,16 +2478,16 @@ def _value(v: Any) -> str:
 def _parameters_text(fn: Callable[..., Any], skip: int = 1) -> str:
     """A method's parameters as written, without self (skip=0 for a command's function): (paths: Path, scores: Value,
     /). A group's own *rest: R.args, **named: R.kwargs is written *R: whatever else its methods take."""
-    out, slash, star = [], False, False
+    out, slash, starred = [], False, False
     params = list(inspect.signature(fn).parameters.values())[skip:]
     for p in params:
-        star = star or p.kind == p.VAR_POSITIONAL
-        if p.kind == p.KEYWORD_ONLY and not star:
+        starred = starred or p.kind == p.VAR_POSITIONAL
+        if p.kind == p.KEYWORD_ONLY and not starred:   # a bare * before the first keyword-only parameter
             if slash:
                 out.append("/")
                 slash = False
             out.append("*")
-            star = True
+            starred = True
         if p.kind == p.VAR_KEYWORD and str(p.annotation).endswith(".kwargs"):
             continue
         if slash and p.kind != p.POSITIONAL_ONLY:
