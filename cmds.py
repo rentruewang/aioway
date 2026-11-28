@@ -714,7 +714,7 @@ meta("Turn one hard step into many easy ones", (ElementwiseOp, WalkOp, ExtendOp)
 meta("Learning is compression", (ElementwiseOp,), "bottlenecks, codebooks and students: the target, from a smaller description")
 meta("Bootstrap from yourself", (TrainCmd,), "targets made by your own (older) model: TD, self-distillation, self-play, AlphaZero")
 meta("Amortize, or search", (ElementwiseOp, WalkOp, ExtendOp, SearchOp), "one forward pass that answers at once, or a tree grown by search")
-meta("Every loss is a likelihood", (ScoreOp,), "Loss()(pred, target): what the target holds picks which")
+meta("Every loss is a likelihood", (ScoreOp,), "Loss(pred, target)(): what the target holds picks which")
 meta("Not every objective is a loss", (ReduceOp, ScoreOp), "a return is a reduce of a path; its gradient comes from scoring the path, or there is none")
 meta("Structure decides the computation", (ConvertOp, LayerOp), "the container picks what each element reads")
 
@@ -728,40 +728,41 @@ meta("Structure decides the computation", (ConvertOp, LayerOp), "the container p
 def classify(x: Container, labels: Value, /, *, steps: int = 1000, batch: int = 64) -> Predictor:
     """Any container → a label: the types pick the layers, the label picks the loss. A statement (it trains), though
     it changes nothing it is given: the model is new."""
-    model = Network(target=labels)
+    model = Network(x, target=labels)
     train(model, Objective(), batches(x, labels, size=batch), steps=steps)
     return model
 
 
 @cmd()
-def generate(data: Container, /, *, steps: int = 1000, fill_steps: int = 16, n: int = 8, split: Callable[[Container], Example] = Noise()) -> Container:
+def generate(data: Container, /, *, steps: int = 1000, fill_steps: int = 16, n: int = 8, split: ElementwiseOp[Container, Example] | None = None) -> Container:
     """Learn any container by hiding parts of it, then generate n by filling the holes back in. split says how
-    (Noise by default; Mask, NextToken); AllAtOnce fills every hole at once."""
+    (Noise by default; Mask, NextToken), a step function; AllAtOnce fills every hole at once."""
+    split = split or Noise()
     ex = split(data)
-    model = Network(target=ex.target)
+    model = Network(ex.input, target=ex.target)
     train(model, Objective(split=split), batches(data, size=64), steps=steps)
-    return Fill(steps=fill_steps)(Blank()(data[: n]), model, AllAtOnce())
+    return Fill(Blank(data[: n]), model, order=AllAtOnce(), steps=fill_steps)()
 
 
 @cmd()
 def language_model(corpus: Dataset[Temporal], prompt: Temporal, /, *, steps: int = 1000, beam: int = 4, length: int = 32) -> Path:
     """Next-token prediction over a dataset, then generation as walking the LM's tree with a beam."""
-    ex = NextToken()(corpus.__domain__)
-    lm = Network(target=ex.target)
+    ex = NextToken(corpus.__domain__)()
+    lm = Network(ex.input, target=ex.target)
     train(lm, Objective(split=NextToken()), corpus, steps=steps)
-    return Walk(steps=length)(LMTree()(lm, prompt), Beam(k=beam))
+    return Walk(LMTree(lm, prompt), choose=Beam(k=beam), steps=length)()
 
 
 @cmd()
 def plan(env: Environment, experience: Path, /, *, steps: int = 1000, horizon: int = 50) -> Path:
     """Learn what follows each action from experience, then act by planning inside that model."""
-    batch = Transitions()(experience)
-    before = Condition()(Value(batch.data["state"]), Value(batch.data["action"]))
+    batch = Transitions(experience)()
+    before = Condition(Value(batch.data["state"]), Value(batch.data["action"]))()
     after = Value(batch.data["next_state"])
-    world = Network(target=after)
+    world = Network(before, target=after)
     train(world, Objective(), batches(before, after, size=64), steps=steps)
-    tree = EnvTree()(env)
-    return Walk(steps=horizon)(MPC()(tree, WorldModel()(tree, world)), Greedy())
+    tree = EnvTree(env)()
+    return Walk(MPC(tree, WorldModel(tree, world)), choose=Greedy(), steps=horizon)()
 
 
 @cmd()
@@ -790,7 +791,7 @@ def reinforcement_learning(policy: Predictor, env: Environment, /, *, rounds: in
     """Rounds of walking the environment's tree with the policy and learning from the paths (REINFORCE with a
     batch-mean baseline). The policy changes in place."""
     def objective(policy: Predictor, path: Path) -> Tensor:
-        return Reinforce()(path, MeanBaseline()(DiscountedReturn(gamma=gamma)(path)))
+        return Reinforce(path, MeanBaseline(DiscountedReturn(path, gamma=gamma)))()
 
     train_rl(policy, env, objective, steps=rounds * steps, horizon=horizon)
 
@@ -818,10 +819,10 @@ def finetune(base: nn.Module, data: Dataset[Temporal], /, *, rank: int = 8, step
 def probe(model: Predictor, layer: nn.Module, x: Container, labels: Value, /, *, features: int = 1024, steps: int = 1000) -> dict[str, Any]:
     """Is a feature readable along one direction? Fit a linear probe to a layer's activations (closed form), and a
     sparse autoencoder to decompose them. A statement: both are fitted, though the model is only read."""
-    acts = Value(Observe()(model, layer)(x))
-    probe = Layer(nn.LazyLinear(1))
+    acts = Value(Observe(model, layer)()(x))
+    probe = Layer(acts, module=nn.LazyLinear(1))
     least_squares(probe, batches(acts, labels, size=1024))
-    sae = SAE(d=acts.data.shape[-1], features=features)
+    sae = SAE(acts, d=acts.data.shape[-1], features=features)
     train(sae, Objective(split=Reconstruction()), batches(acts, size=256), steps=steps)
     return {"probe": probe, "features": sae}
 
@@ -840,12 +841,12 @@ def tabular(x: Value, y: Value, test_x: Value, test_y: Value, /, *, n_trees: int
     data = batches(x, y, size=1024)
     boosted = trees(estimator=HistGradientBoostingClassifier(max_iter=n_trees))
     fit_estimator(boosted, data)
-    linear = Layer(nn.LazyLinear(int(y.data.max()) + 1))
+    linear = Layer(x, module=nn.LazyLinear(int(y.data.max()) + 1))
     train(linear, Objective(), data, steps=500)
     memory = new_index(x)
     insert(memory, batches(x, size=1024, shuffle=False))
-    return {"boosted trees": Accuracy()(boosted.predict(test_x).data, test_y), "linear": Accuracy()(linear(test_x), test_y),
-            "kNN": Accuracy()(KNN(k=k)(memory, test_x, y), test_y)}
+    return {"boosted trees": Accuracy(boosted.predict(test_x).data, test_y)(), "linear": Accuracy(Layer(test_x, module=linear.module), test_y)(),
+            "kNN": Accuracy(KNN(memory, test_x, y, k=k), test_y)()}
 
 
 @cmd()
@@ -868,7 +869,7 @@ def cross_validate(x: Container, labels: Value, /, *, k: int = 5, steps: int = 5
     folds = k_fold(batches(x, labels, size=64), splitter=StratifiedKFold(n_splits=k, shuffle=True), label=lambda batch: batch[1].data)
     scores: list[Tensor] = []
     for part, test in folds:
-        model = Network(target=labels)
+        model = Network(x, target=labels)
         train(model, loss, part, steps=steps)
         scores.append(evaluate(test, loss, model))
     return {"mean": torch.stack(scores).mean(), "folds": scores}
@@ -884,22 +885,22 @@ def gpt(texts: Dataset[list[str]], prompt: list[str], /, *, vocab: int = 32_000,
     codec = tokenizer(vocab=vocab)
     fit_codec(codec, texts)
     corpus: Dataset[Temporal] = map_batches(texts, codec.encode)
-    ex = NextToken()(corpus.__domain__)
-    lm = Network(target=ex.target, d=256, depth=6)
+    ex = NextToken(corpus.__domain__)()
+    lm = Network(ex.input, target=ex.target, d=256, depth=6)
     schedule = WarmupCosine(warmup=steps // 10, total=steps)
     train(lm, Objective(split=NextToken()), corpus, steps=steps, schedule=schedule)
-    tree = KVCache()(TopP(p=0.9)(Temperature(t=0.8)(LMTree()(lm, codec.encode(prompt)))))
-    return codec.decode(Walk(steps=length)(tree, Sample()).end)
+    tree = KVCache(TopP(Temperature(LMTree(lm, codec.encode(prompt)), t=0.8), p=0.9))()
+    return codec.decode(Walk(tree, choose=Sample(), steps=length)().end)
 
 
 @cmd()
 def bert(corpus: Dataset[Temporal], texts: Temporal, labels: Value, /, *, ratio: float = 0.15, steps: int = 1000) -> Predictor:
     """BERT: pretrain an encoder by predicting 15% masked tokens, then fine-tune a classifier that starts from its
     weights (Transfer copies the body, keeps the new head)."""
-    ex = Mask(ratio=ratio)(corpus.__domain__)
-    encoder = Network(target=ex.target, d=256, depth=6)
+    ex = Mask(corpus.__domain__, ratio=ratio)()
+    encoder = Network(ex.input, target=ex.target, d=256, depth=6)
     train(encoder, Objective(split=Mask(ratio=ratio)), corpus, steps=steps)
-    classifier = Network(target=labels, d=256, depth=6)
+    classifier = Network(texts, target=labels, d=256, depth=6)
     transfer(classifier, encoder)
     train(classifier, Objective(), batches(texts, labels, size=32), steps=steps // 10)
     return classifier
@@ -916,10 +917,10 @@ def instruction_tuning(base: Predictor, chats: Dataset[Temporal], /, *, prompt_l
 @cmd()
 def distill(teacher: Predictor, x: Container, y: Container, /, *, steps: int = 500) -> Predictor:
     """Knowledge distillation: a small student trained toward a large teacher's softened predictions."""
-    student = Network(target=y, d=64, depth=2)
+    student = Network(x, target=y, d=64, depth=2)
 
     def objective(model: Predictor, batch: Container) -> Tensor:
-        return Loss()(model(batch), Value(teacher(batch)))
+        return Loss(model(batch), Value(teacher(batch)))()
 
     train(student, objective, batches(x, size=64), steps=steps)
     return student
@@ -928,25 +929,25 @@ def distill(teacher: Predictor, x: Container, y: Container, /, *, steps: int = 5
 @cmd()
 def mae(images: Grid, /, *, patch: int = 16, ratio: float = 0.75, steps: int = 1000) -> Predictor:
     """Masked autoencoder: an image as a sequence of patches, 75% of them hidden and predicted from the rest."""
-    patches = Flatten()(Patchify(size=patch)(images))
-    ex = Mask(ratio=ratio)(patches)
-    model = Network(target=ex.target, d=256, depth=8)
+    patches = Flatten(Patchify(images, size=patch))()
+    ex = Mask(patches, ratio=ratio)()
+    model = Network(ex.input, target=ex.target, d=256, depth=8)
     train(model, Objective(split=Mask(ratio=ratio)), batches(patches, size=256), steps=steps)
     return model
 
 
 def augment(x: Any) -> Any:
     """A random crop, flip and colour jitter: called twice, two views of the same images."""
-    return ColorJitter(strength=0.4)(RandomFlip()(RandomCrop(padding=4)(x)))
+    return ColorJitter(RandomFlip(RandomCrop(x, padding=4)), strength=0.4)()
 
 
 @cmd()
 def simclr(images: Grid, /, *, dim: int = 128, steps: int = 1000) -> Model[Container, Value]:
     """SimCLR: two augmented views of each image, embedded so that each finds its partner among the batch."""
-    encoder = Encoder(dim=dim)
+    encoder = Encoder(images, dim=dim)
 
     def objective(model: Model[Container, Value], x: Grid) -> Tensor:
-        return InfoNCE()(model(augment(x)), model(augment(x)))
+        return InfoNCE(model(augment(x)), model(augment(x)))()
 
     train(encoder, objective, batches(images, size=256), steps=steps)
     return encoder
@@ -956,16 +957,16 @@ def simclr(images: Grid, /, *, dim: int = 128, steps: int = 1000) -> Model[Conta
 def flow_matching(images: Grid, labels: Value, /, *, w: float = 3.0, steps: int = 1000, fill_steps: int = 50) -> Grid:
     """Class-conditional flow matching with classifier-free guidance: learn the velocity from noise to data with the
     label dropped 10% of the time, then integrate the guided velocity from pure noise."""
-    ex = Noise()(images)
-    velocity = Network(target=ex.target, d=256, depth=8)
+    ex = Noise(images)()
+    velocity = Network(ex.input, target=ex.target, d=256, depth=8)
 
     def objective(model: Predictor, x: Grid, y: Value) -> Tensor:
-        noised = Noise()(x)
-        return Loss()(model(Condition()(noised.input.known, y)), noised.target)
+        noised = Noise(x)()
+        return Loss(model(Condition(noised.input.known, y)), noised.target)()
 
-    train(CFGDropout(p=0.1)(velocity), objective, batches(images, labels, size=128), steps=steps)
-    guided = CFG(w=w)(Given()(velocity, labels), Given()(velocity, None))
-    return Fill(steps=fill_steps)(Blank()(images), guided, AllAtOnce())
+    train(CFGDropout(velocity, p=0.1)(), objective, batches(images, labels, size=128), steps=steps)
+    guided = CFG(Given(velocity, labels), Given(velocity, None), w=w)()
+    return Fill(Blank(images), guided, order=AllAtOnce(), steps=fill_steps)()
 
 
 @cmd()
@@ -973,10 +974,10 @@ def maskgit(images: Grid, codec: Codec[Grid, Grid], /, *, steps: int = 1000, fil
     """MaskGIT: images as grids of codebook ids (a fitted image tokenizer), trained to fill random masks; generated by
     unmasking the surest ids first, a few more each step."""
     tokens = codec.encode(images)
-    ex = Mask()(tokens)
-    model = Network(target=ex.target, d=256, depth=8)
+    ex = Mask(tokens)()
+    model = Network(ex.input, target=ex.target, d=256, depth=8)
     train(model, Objective(split=Mask()), batches(tokens, size=128), steps=steps)
-    return codec.decode(Fill(steps=fill_steps)(Blank()(tokens), model, MostConfident()))
+    return codec.decode(Fill(Blank(tokens), model, order=MostConfident(), steps=fill_steps)())
 
 
 if __name__ == "__main__":
