@@ -287,7 +287,7 @@ class Expr:
 
 class Model[A, B](nn.Module, Expr):
     """A learned function from A to B: an nn.Module, called on containers (or on their tensors), and an Expr:
-    calling it reads its parameters and changes nothing. Making one allocates them (a layer: catalog.LayerOp),
+    calling it reads its parameters and changes nothing. Making one allocates them (a layer: ops.LayerOp),
     statements change it in place (train, lora, …), expressions read it."""
 
     def forward(self, x: A, /) -> B: ...

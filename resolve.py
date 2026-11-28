@@ -1,7 +1,7 @@
 """
 resolve.py: lowering a program's intents to concrete methods, by a resolver, and explaining what it chose.
 
-An intent is a config that says what is wanted, not which method (catalog.Intent): it subclasses the group it stands
+An intent is a config that says what is wanted, not which method (ops.Intent): it subclasses the group it stands
 in for, so it goes wherever a method of that group goes, and it lists the configs it may become.
 
     loss = Loss()(net(AugmentImage()(x)), y)        # some augmentation of an image: the resolver picks
@@ -39,10 +39,11 @@ from typing import Any, Protocol
 
 from torch import nn
 
-from catalog import (
+from cmds import batches, cmd, train
+from ops import (
     Accuracy, Beam, KVCache, ChooseOp, ColorJitter, ConvertOp, GaussianNoise, Greedy, LeftToRight, Intent, Layer, LayerOp,
     LMTree, Loss, Method, MostConfident, Network, Order, PerElement, RandomCrop, RandomFlip, Sample, SSM, AllAtOnce, Walk,
-    batches, cmd, short, train,
+    short,
 )
 from data import Grid, Temporal
 from program import PROGRAMS, Call, Program, Script, call, calls, inputs, let, update

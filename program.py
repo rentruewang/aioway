@@ -10,7 +10,7 @@ A Program is an expression: a pure tree over the catalog's expressions, on batch
     out = net(prompt)                                          # calling a node calls the value it stands for
 
 A Script is statements in order, over named values, then an expression of what they end up as. A model is a layer
-(catalog.LayerOp): making one allocates its parameters, so it is bound to a name, which statements change and later
+(ops.LayerOp): making one allocates its parameters, so it is bound to a name, which statements change and later
 expressions call: net = Network(target=y), then train(net!, …), then net(prompt).
 
     let(net, expr)                          net = expr                       a name for a value (or a dataset)
@@ -28,7 +28,7 @@ model, now changed. A statement evaluates its arguments first, then runs: data r
 snapshot for free; a model built on it (LMTree, Given, a reference) is the same model and sees the change, so one
 that must stay as it was (DPO's reference) is a frozen_copy, let first.
 
-A program may leave a choice open with an intent (catalog.Intent): a config that stands for some method of a group,
+A program may leave a choice open with an intent (ops.Intent): a config that stands for some method of a group,
 AugmentImage() where RandomFlip(p=0.5) could be. It prints with a ?, and resolve.py lowers it to a concrete method.
 Intents are expressions only: a command that stands for several dispatches in its own body.
 
@@ -59,15 +59,15 @@ from typing import Any, Self
 
 from torch import nn
 
-from catalog import (
+from ops import (
     Accuracy, Autoencoder, Blank, Condition, DiscountedReturn, DPO, CFGDropout, Encoder, EnvTree, EpsilonGreedy, Fill, Flatten,
     Given, Greedy, GroupAdvantage, CFG, WorldModel, NPaths, InfoNCE, LMTree, LogProb, Loss, Mask, MCTS, Method, MoE,
     MostConfident, LayerOp, Network, Noise, Patchify, MPC, PPO, QualityFilter, Reconstruction, Reinforce, RetrievalAccuracy,
-    Retrieve, ReturnsToGo, Sample, SSM, NextToken, Temperature, AllAtOnce, Transitions, Walk, changes, entry_of, group_class,
-    Intent, is_statement, settings_of, short,
+    Retrieve, ReturnsToGo, Sample, SSM, NextToken, Temperature, AllAtOnce, Transitions, Walk, entry_of, group_class,
+    Intent, settings_of, short,
 )
-from catalog import (   # commands: functions
-    batches, curriculum, dedup, evaluate, extend, freeze, frozen_copy, insert, keep_best, lora, mix, near_dedup, new_index,
+from cmds import (   # commands: functions
+    changes, is_statement, batches, curriculum, dedup, evaluate, extend, freeze, frozen_copy, insert, keep_best, lora, mix, near_dedup, new_index,
     replay_buffer, train, train_index, train_test_split, transfer,
 )
 from data import Container, Example, PartialTree, Path, Predictor, Seq, Temporal
