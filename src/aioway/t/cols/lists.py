@@ -22,11 +22,13 @@ __all__ = ["TDictList", "TList"]
 
 class TDictList[T](cabc.MutableSequence[T]):
     """
-    A list view over a `td.TensorDictBase`, where `key` = index and `val` is the item.
+    The `TList` where the field init is transparent.
 
-    The tensordict is edited in place, so its batch size and device are preserved.
+    This is useful when we have to "bypass" the fact
+    that `TList` is not transparent to `td.TensorClass`,
+    exposing a `TList` interface while storing the data directly.
 
-    Lookups (`in`, `index`, `count`, `remove`) are by identity.
+    `TList` uses this under the hood to the logic is not duplicate.
     """
 
     def __init__(self, tdict: td.TensorDictBase, /) -> None:
