@@ -12,6 +12,19 @@ __all__ = ["cmd"]
 
 
 def cmd():
+    """
+    Mark a function as a command: a plain imperative function, run when called.
+
+    Positional parameters take the data, keyword-only parameters are settings,
+    e.g. `train(model, objective, data, steps=200)`.
+    Dispatching happens inside the body, so commands are never rewritten (unlike `Op`).
+
+    Usage::
+
+        @cmd()
+        def train(model, objective, data, *, steps: int = 200) -> None: ...
+    """
+
     def decorator[**P, T](func: cabc.Callable[P, T]) -> Cmd[P, T]:
         command = Cmd(func)
 
@@ -23,6 +36,9 @@ def cmd():
     return decorator
 
 
+# A command made by `@cmd()`. Calling it logs the call and runs the function.
+# It keeps the function's name, docstring and signature, the place MCP hooks in later.
+# (No class docstring: the `__doc__` property below would override it.)
 class Cmd[**P, T]:
     def __init__(self, func: cabc.Callable[P, T]) -> None:
         self._func = func
@@ -55,6 +71,8 @@ class Cmd[**P, T]:
         return self.func(*args, **kwargs)
 
     def thunk(self, *args: P.args, **kwargs: P.kwargs) -> CmdThunk[P, T]:
+        "Bind the arguments without running the command."
+
         return CmdThunk(self.func, *args, **kwargs)
 
     @property
@@ -71,12 +89,17 @@ class Cmd[**P, T]:
 
 
 class CmdThunk[**P, T]:
+    "A command with its arguments bound, not yet run."
+
     def __init__(
         self, func: cabc.Callable[P, T], *args: P.args, **kwargs: P.kwargs
     ) -> None:
         self._func = func
         self._args = args
         self._kwargs = kwargs
+
+    def __call__(self) -> T:
+        return self.func(*self.args, **self.kwargs)
 
     @property
     def func(self) -> cabc.Callable[P, T]:
