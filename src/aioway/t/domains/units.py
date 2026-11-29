@@ -12,26 +12,10 @@ from aioway.t import tcol_to_tdict
 from .domains import AnyDomain, Domain, InvalidValueForDomain
 
 __all__ = [
-    "ScalarDomain",
     "Pair",
     "PairDomain",
     "TDictDomain",
 ]
-
-
-class ScalarDomain[T](Domain[T]):
-    "A domain that wraps a scalar type."
-
-    base: type[T]
-    "The base type."
-
-    @property
-    def __extends__(self) -> list[Domain]:
-        return [AnyDomain()]
-
-    def check_type(self, obj) -> None:
-        if not isinstance(obj, self.base):
-            raise InvalidValueForDomain(f"Expected {self.base}, got {type(obj)=}.")
 
 
 class Pair(td.TensorClass):

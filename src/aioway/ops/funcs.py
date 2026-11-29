@@ -4,8 +4,6 @@ import dataclasses as dcls
 import inspect
 import typing
 
-import tensordict as td
-import torch
 from torch import nn
 
 from aioway._signs import BoundArgs, Param, Sign
@@ -58,12 +56,7 @@ class OpFunc:
         with `Domain` types replaced by `Op`s.
         """
 
-        # FIXME: Op type as lazy Domain #737
         bound = self.signature.bind(*args, **kwargs)
-
-        for arg in bound.values():
-            if isinstance(arg, torch.Tensor) or td.is_tensor_collection(arg):
-                raise TypeError("The tensor objects should be wrapped.")
 
         # The memo for replacement.
         memo: AnyDict[Op, Op] = any_dict()

@@ -43,8 +43,20 @@ def _sub(a, b=0):
 
 
 def call_cases():
-    yield Case("add", operator.add, 3, 1, 2)
-    yield Case("kwargs", _sub, 3, 5, b=2)
+    yield Case(
+        "add",
+        operator.add,
+        torch.tensor(3),
+        TensorOp(torch.tensor(1)),
+        TensorOp(torch.tensor(2)),
+    )
+    yield Case(
+        "kwargs",
+        _sub,
+        torch.tensor(3),
+        TensorOp(torch.tensor(5)),
+        b=TensorOp(torch.tensor(2)),
+    )
     yield Case(
         "torch_add",
         torch.add,

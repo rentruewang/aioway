@@ -141,10 +141,10 @@ def test_module_structured_outputs(pack, unpack):
 
 
 def test_exec_nested_ops_nested():
-    tree = ([TensorOp(torch.ones(2)), 3], {"key": ValueOp("value")})
+    tree = ([TensorOp(torch.ones(2)), 3], {"key": ValueOp(torch.zeros(1))})
 
     [tensor, num], mapping = exec_nested_ops(tree)
 
     tt.assert_close(tensor, torch.ones(2))
     assert num == 3
-    assert mapping == {"key": "value"}
+    tt.assert_close(mapping["key"], torch.zeros(1))

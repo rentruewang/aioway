@@ -4,4 +4,5 @@
 
 from .keys import *
 from .lists import *
+from .regs import *
 from .sets import *

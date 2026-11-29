@@ -24,7 +24,7 @@ from aioway.ops import (
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
-from aioway.t import AnyDomain, Domain, FloatTensorDomain, ScalarDomain
+from aioway.t import AnyDomain, Domain, FloatTensorDomain, IntTensorDomain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
@@ -49,7 +49,7 @@ class SumCountOp(Op):
     @typing.override
     def execute(self):
         self.calls += 1
-        return self.value + sum(exec_nested_ops(self.children))
+        return torch.tensor(self.value) + sum(exec_nested_ops(self.children))
 
 
 type CachedExec = LazyCacheOpExec | DagOpExec
@@ -158,7 +158,7 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=ScalarDomain(int))
+    return FuncInputOp(param=Param.build(name), domain=IntTensorDomain())
 
 
 def test_func_signature():
@@ -168,8 +168,11 @@ def test_func_signature():
 
 def test_func_call():
     f = OpFunc(SumCountOp(0, [inp("a"), SumCountOp(0, [inp("b"), inp("c")])]))
-    assert f(1, 2, 3) == 6
-    assert f(a=1, b=2, c=3) == 6
+    one = torch.tensor(1)
+    two = torch.tensor(2)
+    three = torch.tensor(3)
+    assert f(one, two, three) == 6
+    assert f(a=one, b=two, c=three) == 6
 
 
 def test_func_dedup_input():
@@ -185,14 +188,14 @@ def test_func_input_mismatch():
 
     # Same name, different param.
     diff_param = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=ScalarDomain(int))]
+        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=IntTensorDomain())]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
     diff_typ = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x")), ScalarDomain(float)]
+        0, [x, FuncInputOp(param=Param.build("x")), FloatTensorDomain()]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
@@ -208,8 +211,8 @@ def test_func_no_stale_result(exec_cls: type[CachedExec]):
     f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]))
     # This enable should have no effect.
     with exec_cls.enable():
-        assert f(1, 2) == 3
-        assert f(3, 4) == 7
+        assert f(torch.tensor(1), torch.tensor(2)) == 3
+        assert f(torch.tensor(3), torch.tensor(4)) == 7
 
 
 def test_func_input_without_exec():

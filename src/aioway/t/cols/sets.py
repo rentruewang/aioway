@@ -15,9 +15,12 @@ from aioway._pytrees import (
     SequenceKey,
 )
 
+from .regs import register_tensor_container
+
 __all__ = ["TSet"]
 
 
+@register_tensor_container
 class TSet(PyTreeMixin, cabc.MutableSet[torch.Tensor]):
     """
     Conceptually, a `set[torch.Tensor]`.
