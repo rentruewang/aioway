@@ -1,5 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+"The adaptors for `nn.*`. Split into 2 types: losses and unary."
+
 import abc
 import typing
 
