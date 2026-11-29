@@ -15,9 +15,12 @@ from aioway._pytrees import (
     SequenceKey,
 )
 
+from .regs import register_tensor_container
+
 __all__ = ["TList"]
 
 
+@register_tensor_container
 class TList(PyTreeMixin, cabc.MutableSequence[torch.Tensor]):
     """
     Conceptually, a `list[torch.Tensor]`.

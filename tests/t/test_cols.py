@@ -3,10 +3,11 @@
 import operator
 
 import pytest
+import tensordict as td
 import torch
 
 from aioway._pytrees import tree_leaves, tree_map
-from aioway.t import THash, TKey, TList, TSet
+from aioway.t import THash, TKey, TList, TSet, is_tensor_container
 
 
 @pytest.fixture(
@@ -253,3 +254,28 @@ class TestTSet:
 
         tset -= TSet([x])
         assert _ids(tset) == _ids([y, z])
+
+
+# Registry ====
+
+
+class _Point(td.TensorClass):
+    x: torch.Tensor
+
+
+@pytest.mark.parametrize(
+    "make, expected",
+    [
+        (lambda t: t, True),
+        (lambda t: TList([t]), True),
+        (lambda t: TSet([t]), True),
+        (lambda t: td.TensorDict(a=t), True),
+        (lambda t: _Point(x=t), True),
+        (lambda t: [t], False),
+        (lambda t: {"a": t}, False),
+        (lambda t: 1, False),
+        (lambda t: None, False),
+    ],
+)
+def test_is_tensor_container(make, expected):
+    assert is_tensor_container(make(torch.ones(2))) == expected
