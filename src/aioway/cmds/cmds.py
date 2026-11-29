@@ -8,7 +8,9 @@ import loguru as L
 from aioway._signs import Sign
 from aioway._utils import render_fcall_str
 
-__all__ = ["cmd"]
+__all__ = ["cmd", "list_cmds", "Cmd", "CmdThunk"]
+
+_CMDS: list[Cmd] = []
 
 
 def cmd():
@@ -36,12 +38,21 @@ def cmd():
     return decorator
 
 
-# A command made by `@cmd()`. Calling it logs the call and runs the function.
-# It keeps the function's name, docstring and signature, the place MCP hooks in later.
-# (No class docstring: the `__doc__` property below would override it.)
+def list_cmds():
+    "Return the commands that are currently listed."
+    return _CMDS
+
+
 class Cmd[**P, T]:
+    """
+    A command made by `@cmd()`. Calling it logs the call and runs the function.
+    It keeps the function's name, docstring and signature, the place MCP hooks in later.
+    (No class docstring: the `__doc__` property below would override it.)
+    """
+
     def __init__(self, func: cabc.Callable[P, T]) -> None:
         self._func = func
+        _CMDS.append(self)
 
     @property
     def __name__(self) -> str:
