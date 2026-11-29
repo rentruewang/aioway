@@ -11,7 +11,7 @@ from aioway.t import Domain, FloatTensorDomain, IntTensorDomain, TensorDomain
 from .ops import Op
 from .thunks import ModuleOp
 
-__all__ = ["LayerOp", "SameShapeOp", "ViewOp", "EmbeddingOp", "SoftmaxOp", "GridOp"]
+__all__ = ["LinearOp", "SameShapeOp", "ViewOp", "EmbeddingOp", "SoftmaxOp", "GridLayerOp"]
 
 
 def require_specific_domain(cls):
@@ -64,7 +64,7 @@ class _UnaryModuleOpMixin[M: nn.Module](ModuleOp, Op[torch.Tensor], abc.ABC):
 
 
 @require_specific_domain
-class LayerOp(_UnaryModuleOpMixin[nn.Module]):
+class LinearOp(_UnaryModuleOpMixin[nn.Module]):
     """
     A `torch.nn` layer: `(input: float tensor) -> float tensor`.
 
@@ -137,7 +137,7 @@ class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin]):
 
 
 @require_specific_domain
-class GridOp(_UnaryModuleOpMixin[nn.Module]):
+class GridLayerOp(_UnaryModuleOpMixin[nn.Module]):
     """
     A convolution, pooling, padding or upsampling layer:
     `(input: float grid) -> float grid`.

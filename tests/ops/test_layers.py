@@ -7,8 +7,8 @@ from torch import testing as tt
 
 from aioway.ops import (
     EmbeddingOp,
-    GridOp,
-    LayerOp,
+    GridLayerOp,
+    LinearOp,
     SameShapeOp,
     SoftmaxOp,
     TensorOp,
@@ -21,12 +21,12 @@ def _floats(*shape: int) -> TensorOp:
 
 
 def _ops():
-    yield LayerOp(nn.Linear(4, 3), _floats(8, 4))
+    yield LinearOp(nn.Linear(4, 3), _floats(8, 4))
     yield SameShapeOp(nn.ReLU(), _floats(8, 4))
     yield ViewOp(nn.Flatten(), _floats(8, 2, 3))
     yield EmbeddingOp(nn.Embedding(10, 4), TensorOp(torch.randint(0, 10, (8,))))
     yield SoftmaxOp(nn.Softmax(dim=1), _floats(8, 4))
-    yield GridOp(nn.Conv1d(3, 5, kernel_size=3), _floats(8, 3, 16))
+    yield GridLayerOp(nn.Conv1d(3, 5, kernel_size=3), _floats(8, 3, 16))
 
 
 @pytest.fixture(params=_ops(), ids=lambda op: type(op).__name__)

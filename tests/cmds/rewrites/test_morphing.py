@@ -8,7 +8,7 @@ from torch import testing as tt
 from aioway.cmds import NetMorphLinearOpDeeper, OpRewriter
 from aioway.ops import (
     CallOp,
-    LayerOp,
+    LinearOp,
     ModuleOp,
     ModuleThunkOp,
     Op,
@@ -25,12 +25,12 @@ def x() -> TensorOp:
 def block(input: Op, *middle: nn.Module) -> Op:
     "Linear, a shape-preserving middle, Linear."
 
-    h = LayerOp(nn.Linear(4, 8), input)
+    h = LinearOp(nn.Linear(4, 8), input)
 
     for module in middle or [nn.ReLU()]:
         h = SameShapeOp(module, h)
 
-    return LayerOp(nn.Linear(8, 4), h)
+    return LinearOp(nn.Linear(8, 4), h)
 
 
 def add(left: Op, right: Op) -> CallOp:
@@ -78,7 +78,7 @@ def test_rewrite_deepens():
 
 def test_rewrite_inside_chain():
     # A `Linear` before the block, a `Tanh` after it.
-    stem = LayerOp(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)))
+    stem = LinearOp(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)))
     root = SameShapeOp(nn.Tanh(), block(stem))
 
     result = deeper(root)
@@ -186,9 +186,9 @@ def test_rewrite_keeps_sharing():
 
 def test_rewrite_keeps_side_consumer():
     # The side branch reads the middle, which feeds the second `Linear` too.
-    middle = SameShapeOp(nn.ReLU(), LayerOp(nn.Linear(4, 8), x()))
+    middle = SameShapeOp(nn.ReLU(), LinearOp(nn.Linear(4, 8), x()))
     side = SameShapeOp(nn.Tanh(), middle)
-    root = add(LayerOp(nn.Linear(8, 4), middle), LayerOp(nn.Linear(8, 4), side))
+    root = add(LinearOp(nn.Linear(8, 4), middle), LinearOp(nn.Linear(8, 4), side))
 
     result = deeper(root)
 

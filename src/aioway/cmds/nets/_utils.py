@@ -6,7 +6,7 @@ import torch
 from torch import nn
 
 from aioway._signs import Param
-from aioway.ops import FuncInputOp, LayerOp, Op, ViewOp
+from aioway.ops import FuncInputOp, LinearOp, Op, ViewOp
 from aioway.t import FloatTensorDomain
 
 __all__ = ["observ_op", "linear_tree", "Activation"]
@@ -30,7 +30,7 @@ def linear_tree(
     if len(in_shape) != 1:
         input = ViewOp(nn.Flatten(), input)
 
-    op = LayerOp(nn.Linear(in_shape.numel(), out_shape.numel()), input)
+    op = LinearOp(nn.Linear(in_shape.numel(), out_shape.numel()), input)
 
     if len(out_shape) != 1:
         op = ViewOp(nn.Unflatten(-1, out_shape), op)

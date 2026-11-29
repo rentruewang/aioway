@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from aioway._utils import is_list_of
-from aioway.ops import GridOp, OpFunc, SameShapeOp
+from aioway.ops import GridLayerOp, OpFunc, SameShapeOp
 from aioway.t import fake_mode
 
 from ._utils import Activation, linear_tree, observ_op
@@ -61,7 +61,7 @@ class ImageRegressorEmitter(Emitter[FloatRangeListDomain, FloatListDomain]):
                 kernel_size=kernels[i],
                 stride=strides[i],
             )
-            op = SameShapeOp(activation(), GridOp(conv, op))
+            op = SameShapeOp(activation(), GridLayerOp(conv, op))
 
         # Run a fake sample through the convs, for their output shape.
         with fake_mode():
