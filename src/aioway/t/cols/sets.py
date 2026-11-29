@@ -8,10 +8,17 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
+from aioway._pytrees import (
+    PyTreeFlatten,
+    PyTreeFlattenWithKey,
+    PyTreeMixin,
+    SequenceKey,
+)
+
 __all__ = ["TSet"]
 
 
-class TSet(cabc.MutableSet[torch.Tensor]):
+class TSet(PyTreeMixin, cabc.MutableSet[torch.Tensor]):
     """
     Conceptually, a `set[torch.Tensor]`.
 
@@ -48,6 +55,17 @@ class TSet(cabc.MutableSet[torch.Tensor]):
     def discard(self, value: torch.Tensor) -> None:
         if value in self:
             del self._tdict[_key(value)]
+
+    def _tree_flatten(self) -> PyTreeFlatten:
+        return list(self), None
+
+    def _tree_flatten_with_keys(self) -> PyTreeFlattenWithKey:
+        key: typing.Any = SequenceKey
+        return [(key(i), t) for i, t in enumerate(self)], None
+
+    @classmethod
+    def _tree_unflatten(cls, children: cabc.Iterable, context) -> typing.Self:
+        return cls(children)
 
 
 def _key(tensor: torch.Tensor) -> str:

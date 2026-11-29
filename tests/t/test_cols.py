@@ -5,6 +5,7 @@ import operator
 import pytest
 import torch
 
+from aioway._pytrees import tree_leaves, tree_map
 from aioway.t import THash, TKey, TList, TSet
 
 
@@ -161,6 +162,14 @@ class TestTList:
         tlist.clear()
         assert len(tlist) == 0
 
+    def test_pytree(self, tlist, x, y):
+        assert _ids(tree_leaves(tlist)) == _ids([x, y])
+
+        out = tree_map(lambda t: t.clone(), tlist)
+        assert isinstance(out, TList)
+        assert len(out) == 2
+        assert x not in out
+
 
 class TestTSet:
     @pytest.fixture
@@ -204,6 +213,14 @@ class TestTSet:
     def test_clear(self, tset):
         tset.clear()
         assert len(tset) == 0
+
+    def test_pytree(self, tset, x, y):
+        assert _ids(tree_leaves(tset)) == _ids([x, y])
+
+        out = tree_map(lambda t: t.clone(), tset)
+        assert isinstance(out, TSet)
+        assert len(out) == 2
+        assert x not in out
 
     def test_compare(self, tset, x, y, z):
         assert tset == TSet([y, x])

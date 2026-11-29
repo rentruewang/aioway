@@ -8,10 +8,17 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
+from aioway._pytrees import (
+    PyTreeFlatten,
+    PyTreeFlattenWithKey,
+    PyTreeMixin,
+    SequenceKey,
+)
+
 __all__ = ["TList"]
 
 
-class TList(cabc.MutableSequence[torch.Tensor]):
+class TList(PyTreeMixin, cabc.MutableSequence[torch.Tensor]):
     """
     Conceptually, a `list[torch.Tensor]`.
 
@@ -106,3 +113,14 @@ class TList(cabc.MutableSequence[torch.Tensor]):
             del self._tdict[key]
 
         self.extend(tensors)
+
+    def _tree_flatten(self) -> PyTreeFlatten:
+        return list(self), None
+
+    def _tree_flatten_with_keys(self) -> PyTreeFlattenWithKey:
+        key: typing.Any = SequenceKey
+        return [(key(i), t) for i, t in enumerate(self)], None
+
+    @classmethod
+    def _tree_unflatten(cls, children: cabc.Iterable, context) -> typing.Self:
+        return cls(children)
