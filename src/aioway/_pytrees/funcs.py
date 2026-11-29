@@ -10,14 +10,13 @@ import torch
 from aioway._utils import AnyDict, any_dict
 lazy from aioway.t import mode_off
 
-from .compat import tree_all, tree_leaves, tree_map
+from .compat import tree_leaves, tree_map
 
 __all__ = [
     "tree_leaves_typed",
     "tree_map_memo",
     "find_nested_tensors",
     "replace_tensors",
-    "is_tensor_container",
 ]
 
 
@@ -90,11 +89,3 @@ def replace_tensors(
 
     with mode_off():
         return tree_map_memo(obj, maybe_replace)
-
-
-def is_tensor_container(obj) -> bool:
-    """
-    Check if the `obj` given is considered a tensor container.
-    """
-
-    return tree_all(lambda x: isinstance(x, torch.Tensor), obj)
