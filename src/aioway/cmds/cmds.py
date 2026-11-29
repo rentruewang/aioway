@@ -48,10 +48,6 @@ class Cmd[**P, T]:
         return self.func.__name__
 
     @property
-    def __qualname__(self) -> str:
-        return self.func.__qualname__
-
-    @property
     def __doc__(self) -> str | None:
         return self.func.__doc__
 
