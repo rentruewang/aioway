@@ -2,6 +2,7 @@
 
 "A set of tensors."
 
+import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
@@ -11,40 +12,48 @@ import torch
 __all__ = ["TSet"]
 
 
-class TSet(td.TensorClass):
+@dcls.dataclass(eq=False)
+class TSet(cabc.MutableSet[torch.Tensor]):
     """
     Conceptually, a `set[torch.Tensor]`.
 
     This is backed by a `td.TensorDict` where `key` = `str(id(val))` and `val` is the tensor.
+    Iteration is in insertion order.
     """
 
-    data: td.TensorDict
+    data: td.TensorDict = dcls.field(default_factory=lambda: td.TensorDict())
     "The tensors, keyed by their id."
 
-    @property
-    def length(self) -> int:
+    def __len__(self) -> int:
         return len(self.data.keys())
 
-    def has(self, tensor: torch.Tensor) -> bool:
-        return _key(tensor) in self.data.keys()
+    def __iter__(self) -> cabc.Iterator[torch.Tensor]:
+        return iter(list(self.data.values()))
 
-    def tensors(self) -> list[torch.Tensor]:
-        "The tensors, in insertion order."
+    def __contains__(self, value: object) -> bool:
+        if not isinstance(value, torch.Tensor):
+            return False
 
-        return list(self.data.values())
+        return _key(value) in self.data.keys()
 
-    def insert(self, tensor: torch.Tensor) -> None:
-        self.data[_key(tensor)] = tensor
+    def add(self, value: torch.Tensor) -> None:
+        self.data[_key(value)] = value
 
-    def remove(self, tensor: torch.Tensor) -> None:
-        if self.has(tensor):
-            del self.data[_key(tensor)]
+    def discard(self, value: torch.Tensor) -> None:
+        if value in self:
+            del self.data[_key(value)]
+
+    @classmethod
+    def _from_iterable(cls, it: cabc.Iterable[torch.Tensor]) -> typing.Self:
+        "Used by the mixin methods, e.g. `|`, `&`, `-`."
+
+        return cls.from_tensors(it)
 
     @classmethod
     def from_tensors(cls, tensors: cabc.Iterable[torch.Tensor] = (), /) -> typing.Self:
         "Deduplicates `tensors` by identity, keeping the first occurrence."
 
-        tset = cls(data=td.TensorDict({}, batch_size=[]), batch_size=[])
+        tset = cls()
 
         for tensor in tensors:
             tset.add(tensor)

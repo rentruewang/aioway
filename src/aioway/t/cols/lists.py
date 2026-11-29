@@ -2,6 +2,7 @@
 
 "A list of tensors."
 
+import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
@@ -11,60 +12,88 @@ import torch
 __all__ = ["TList"]
 
 
-class TList(td.TensorClass):
+@dcls.dataclass(eq=False)
+class TList(cabc.MutableSequence[torch.Tensor]):
     """
     Conceptually, a `list[torch.Tensor]`.
 
     This is backed by a `td.TensorDict` where `key` = index and `val` is the tensor.
+
+    Lookups (`in`, `index`, `count`, `remove`) are by identity.
     """
 
-    data: td.TensorDict
+    data: td.TensorDict = dcls.field(default_factory=lambda: td.TensorDict())
     "The tensors, keyed by their index."
 
-    @property
-    def length(self) -> int:
+    def __len__(self) -> int:
         return len(self.data.keys())
 
-    def at(self, i: int) -> torch.Tensor:
-        "The tensor at index `i`, negative indices allowed."
+    def __iter__(self) -> cabc.Iterator[torch.Tensor]:
+        for i in range(len(self)):
+            yield self.data[str(i)]
 
-        return self.data[str(range(self.length)[i])]
+    def __contains__(self, value: object) -> bool:
+        return any(tensor is value for tensor in self)
 
-    def tensors(self) -> list[torch.Tensor]:
-        "The tensors, in order."
+    @typing.overload
+    def __getitem__(self, i: int) -> torch.Tensor: ...
 
-        return [self.data[str(i)] for i in range(self.length)]
+    @typing.overload
+    def __getitem__(self, i: slice) -> typing.Self: ...
 
-    def append(self, tensor: torch.Tensor) -> None:
-        self.data[str(self.length)] = tensor
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return self.from_tensors(list(self)[i])
 
-    def extend(self, tensors: cabc.Iterable[torch.Tensor]) -> None:
-        for tensor in tensors:
-            self.append(tensor)
+        return self.data[self._key(i)]
 
-    def insert(self, i: int, tensor: torch.Tensor) -> None:
-        "Insert `tensor` before index `i`. O(n)."
+    def __setitem__(self, i, value) -> None:
+        if isinstance(i, slice):
+            tensors = list(self)
+            tensors[i] = value
+            self._reset(tensors)
+            return
 
-        tensors = self.tensors()
-        tensors.insert(i, tensor)
+        self.data[self._key(i)] = value
+
+    def __delitem__(self, i: int | slice) -> None:
+        "O(n)."
+
+        tensors = list(self)
+        del tensors[i]
         self._reset(tensors)
 
-    def remove_at(self, i: int) -> torch.Tensor:
-        "Remove and return the tensor at index `i`. O(n)."
+    def insert(self, index: int, value: torch.Tensor) -> None:
+        "O(n)."
 
-        tensors = self.tensors()
-        tensor = tensors.pop(i)
+        tensors = list(self)
+        tensors.insert(index, value)
         self._reset(tensors)
-        return tensor
 
-    def index(self, tensor: torch.Tensor) -> int:
-        "The index of `tensor`, by identity. O(n)."
+    def append(self, value: torch.Tensor) -> None:
+        "O(1), the mixin calls `insert`."
 
-        for i, elem in enumerate(self.tensors()):
-            if elem is tensor:
+        self.data[str(len(self))] = value
+
+    def clear(self) -> None:
+        "O(n), the mixin pops one at a time."
+
+        self._reset([])
+
+    def index(self, value: object, start: int = 0, stop: int | None = None) -> int:
+        for i in range(len(self))[start:stop]:
+            if self[i] is value:
                 return i
 
-        raise ValueError("TList.index(tensor): tensor not in list.")
+        raise ValueError("TList.index(value): value not in list.")
+
+    def count(self, value: object) -> int:
+        return sum(tensor is value for tensor in self)
+
+    def _key(self, i: int) -> str:
+        "Normalizes negative indices, raises `IndexError` if out of range."
+
+        return str(range(len(self))[i])
 
     def _reset(self, tensors: list[torch.Tensor]) -> None:
         "Renumber the keys to be `tensors`."
@@ -76,6 +105,6 @@ class TList(td.TensorClass):
 
     @classmethod
     def from_tensors(cls, tensors: cabc.Iterable[torch.Tensor] = (), /) -> typing.Self:
-        tlist = cls(data=td.TensorDict({}, batch_size=[]), batch_size=[])
+        tlist = cls()
         tlist.extend(tensors)
         return tlist

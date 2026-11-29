@@ -438,17 +438,17 @@ class BoundArgs(PyTreeDictMixin):
         return self._bounded.kwargs
 
     @property
-    def tensors(self) -> list[torch.Tensor]:
+    def tensors(self) -> TSet:
         return self._tensor_list
 
     @functools.cached_property
-    def _tensor_list(self) -> list[torch.Tensor]:
+    def _tensor_list(self) -> TSet:
         tensors = [
             tensor
             for tensor in tree_leaves(self.arguments)
             if isinstance(tensor, torch.Tensor)
         ]
-        return TSet.from_tensors(tensors).tensors()
+        return TSet.from_tensors(tensors)
 
     def apply_defaults(self) -> typing.Self:
         copied = copy.copy(self)
