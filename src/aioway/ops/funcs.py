@@ -4,8 +4,6 @@ import dataclasses as dcls
 import inspect
 import typing
 
-import tensordict as td
-import torch
 from torch import nn
 
 from aioway._signs import BoundArgs, Param, Sign

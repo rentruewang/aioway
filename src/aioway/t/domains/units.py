@@ -18,7 +18,6 @@ __all__ = [
 ]
 
 
-
 class Pair(td.TensorClass):
     "An input and its target: what a split gives."
 
