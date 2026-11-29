@@ -2,7 +2,7 @@
 
 from torch import nn
 
-from aioway.ops import LayerOp, OpFunc, SameShapeOp, ViewOp
+from aioway.ops import OpFunc, wrap_nn_op
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import FloatListDomain, IntRangeItemDomain
@@ -39,9 +39,9 @@ class ClfLogitHead(Emitter[FloatListDomain, IntRangeItemDomain]):
 
         action_count = int(action.high - action.low + 1)
 
-        flat = ViewOp(nn.Flatten(), first.output)
+        flat = wrap_nn_op(nn.Flatten(), first.output)
         in_features = observ.shape.numel()
-        return OpFunc(LayerOp(nn.Linear(in_features, action_count), flat))
+        return OpFunc(wrap_nn_op(nn.Linear(in_features, action_count), flat))
 
 
 class _MlpEmitter(Emitter[FloatListDomain, FloatListDomain]):
@@ -74,8 +74,8 @@ class MlpEmitter(_MlpEmitter):
         for i, (in_feats, out_feats) in enumerate(zip(sizes[:-1], sizes[1:])):
             # Activations only in between `Linear`s.
             if i:
-                op = SameShapeOp(activation(), op)
+                op = wrap_nn_op(activation(), op)
 
-            op = LayerOp(nn.Linear(in_features=in_feats, out_features=out_feats), op)
+            op = wrap_nn_op(nn.Linear(in_features=in_feats, out_features=out_feats), op)
 
         return OpFunc(op)
