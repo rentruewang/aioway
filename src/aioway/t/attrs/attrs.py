@@ -12,7 +12,7 @@ import tensordict as td
 import torch
 
 from aioway._utils import is_tuple_of
-lazy from aioway.t import TList, fake_mode
+lazy from aioway.t import fake_mode
 
 from .devices import Device, DeviceLike
 from .dtypes import DType, DTypeLike
@@ -357,10 +357,6 @@ def parse_attr(obj: AttrCompat, /) -> Attr: ...
 
 
 @typing.overload
-def parse_attr(obj: TList, /) -> list[Attr]: ...
-
-
-@typing.overload
 def parse_attr(obj: AttrDictCompat, /) -> AttrDict: ...
 
 
@@ -369,11 +365,6 @@ def parse_attr(obj: typing.Any, /) -> typing.Never: ...
 
 
 def parse_attr(obj, /):
-    # Doing this isinstance check first because it's the fastest.
-
-    if isinstance(obj, TList):
-        return [parse_attr(elem) for elem in obj]
-
     if (attr := _parse_attr(obj)) is not NotImplemented:
         return attr
 
