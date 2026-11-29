@@ -8,6 +8,7 @@ from collections import abc as cabc
 
 from aioway._signs import Sign
 from aioway._utils import AnySet, any_set
+from aioway.cmds.cmds import cmd
 from aioway.ops import OpFunc
 from aioway.t import Domain
 
@@ -25,6 +26,7 @@ _EMITTERS: AnySet[Emitter] = any_set()
 "The emitters that are considered."
 
 
+@cmd()
 def emit_one(observ: Domain, action: Domain) -> OpFunc:
     """
     A convenient wrapper to only emit the first target found.

@@ -4,10 +4,10 @@ from collections import abc as cabc
 
 from torch import nn, optim
 
-__all__ = ["distil"]
+__all__ = ["distill"]
 
 
-def distil(
+def distill(
     batches: cabc.Iterator,
     source: nn.Module,
     target: nn.Module,
