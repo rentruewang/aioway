@@ -19,6 +19,7 @@ __all__ = [
     "EmbeddingOp",
     "SoftmaxOp",
     "GridLayerOp",
+    "wrap_nn_op",
 ]
 
 # Type categories for `nn.*` ====
@@ -158,20 +159,50 @@ RESIZES: tuple[type[nn.Module], ...] = (
 
 # Base class ====
 
+_SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleOp]] = {}
+"`nn.Module` type -> the `Op` type that supports it, registered by `SUPPORTS`."
+
 
 class SupportedModuleOp(ModuleOp, abc.ABC):
     """
     A `ModuleOp` that only accepts the `nn.Module` types in `SUPPORTS`.
+
+    Subclasses defining `SUPPORTS` are registered for `wrap_nn`.
     """
 
     SUPPORTS: typing.ClassVar[tuple[type[nn.Module], ...]]
     "The `nn.Module` types this `Op` accepts, checked on instantiation."
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+
+        for nn_type in cls.__dict__.get("SUPPORTS", ()):
+            if nn_type in _SUPPORT_NN_TO_OP:
+                raise TypeError(
+                    f"{nn_type} is already supported by {_SUPPORT_NN_TO_OP[nn_type]}."
+                )
+
+            _SUPPORT_NN_TO_OP[nn_type] = cls
 
     def __post_init__(self) -> None:
         if not isinstance(self.net, self.SUPPORTS):
             raise TypeError(f"{type(self).__name__} does not support {type(self.net)}.")
 
         super().__post_init__()
+
+
+def wrap_nn_op(module: nn.Module, /, *inputs: Op) -> SupportedModuleOp:
+    """
+    Wrap `module` applied to `inputs` in the `Op` that supports it.
+
+    The closest registered base class of `module` is used, e.g. `nn.ZeroPad2d` by `nn.ConstantPad2d`.
+    """
+
+    for nn_type in type(module).__mro__:
+        if nn_type in _SUPPORT_NN_TO_OP:
+            return _SUPPORT_NN_TO_OP[nn_type](module, *inputs)
+
+    raise TypeError(f"No `Op` supports {type(module)}.")
 
 
 # Unary ====
