@@ -7,7 +7,19 @@ import tensordict as td
 import torch
 
 from aioway._pytrees import tree_leaves, tree_map
-from aioway.t import THash, TKey, TList, TSet, is_tensor_container
+from aioway.t import (
+    BinaryTNode,
+    LeafTNode,
+    NaryTNode,
+    TDictList,
+    THash,
+    TKey,
+    TList,
+    TNode,
+    TSet,
+    UnaryTNode,
+    is_tensor_container,
+)
 
 
 @pytest.fixture(
@@ -254,6 +266,157 @@ class TestTSet:
 
         tset -= TSet([x])
         assert _ids(tset) == _ids([y, z])
+
+
+# Trees ====
+
+
+def _data(value: float) -> td.TensorDict:
+    return td.TensorDict(x=torch.full((4, 3), float(value)), batch_size=[4])
+
+
+def _leaf(value: float) -> LeafTNode:
+    return LeafTNode(data=_data(value), batch_size=[4])
+
+
+def _sub_nodes(*nodes: TNode) -> td.TensorDict:
+    return td.TensorDict({str(i): n for i, n in enumerate(nodes)}, batch_size=[4])
+
+
+def _values(nodes) -> list[float]:
+    "The value each node's data was made with."
+
+    return [node.data["x"].flatten()[0].item() for node in nodes]
+
+
+class TestTDictList:
+    @pytest.fixture
+    def tdict(self) -> td.TensorDict:
+        return _sub_nodes(_leaf(0), _leaf(1))
+
+    def test_view(self, tdict):
+        tlist = TDictList(tdict)
+        assert tlist.tdict is tdict
+        assert _ids(tlist) == _ids([tdict["0"], tdict["1"]])
+
+    def test_edit_in_place(self, tdict):
+        second = tdict["1"]
+        third = _leaf(2)
+
+        tlist = TDictList(tdict)
+        tlist.insert(0, third)
+        del tlist[1]
+
+        assert _ids(TDictList(tdict)) == _ids([third, second])
+        assert tdict.batch_size == (4,)
+
+    def test_slice(self, tdict):
+        sliced = TDictList(tdict)[1:]
+        assert isinstance(sliced, TDictList)
+        assert sliced.tdict.batch_size == (4,)
+        assert _ids(sliced) == _ids([tdict["1"]])
+
+
+class TestTNode:
+    @pytest.fixture(
+        params=[
+            (lambda: _leaf(9), [], 1, 1),
+            (
+                lambda: UnaryTNode(data=_data(9), child=_leaf(0), batch_size=[4]),
+                [0],
+                2,
+                2,
+            ),
+            (
+                lambda: BinaryTNode(
+                    data=_data(9), left=_leaf(0), right=_leaf(1), batch_size=[4]
+                ),
+                [0, 1],
+                3,
+                2,
+            ),
+            (
+                lambda: NaryTNode(
+                    data=_data(9),
+                    sub_nodes=_sub_nodes(_leaf(0), _leaf(1), _leaf(2)),
+                    batch_size=[4],
+                ),
+                [0, 1, 2],
+                4,
+                2,
+            ),
+        ]
+    )
+    def case(self, request):
+        return request.param
+
+    def test_construct(self, case):
+        make, children, size, depth = case
+        node = make()
+
+        assert isinstance(node, TNode)
+        assert node.batch_size == (4,)
+        assert _values(node.children()) == children
+        assert node.tree_size == size
+        assert node.depth == depth
+
+    def test_base_children(self):
+        with pytest.raises(NotImplementedError):
+            TNode(data=_data(0), batch_size=[4]).children()
+
+
+class TestTree:
+    @pytest.fixture
+    def tree(self) -> NaryTNode:
+        """
+        30
+        ├── 10
+        │   └── 0
+        └── 20
+            ├── 1
+            └── 2
+        """
+
+        unary = UnaryTNode(data=_data(10), child=_leaf(0), batch_size=[4])
+        binary = BinaryTNode(
+            data=_data(20), left=_leaf(1), right=_leaf(2), batch_size=[4]
+        )
+        return NaryTNode(data=_data(30), sub_nodes=_sub_nodes(unary, binary), batch_size=[4])
+
+    def test_post_order(self, tree):
+        assert _values(tree.post_order()) == [0, 10, 1, 2, 20, 30]
+
+    def test_size_and_depth(self, tree):
+        assert tree.tree_size == 6
+        assert tree.depth == 3
+
+    def test_index(self, tree):
+        sub = tree[:2]
+
+        assert type(sub) is NaryTNode
+        assert _values(sub.post_order()) == _values(tree.post_order())
+
+        for node in sub.post_order():
+            assert node.batch_size == (2,)
+            assert node.data["x"].shape == (2, 3)
+
+    def test_stack(self, tree):
+        stacked = torch.stack([tree, tree])
+
+        assert type(stacked) is NaryTNode
+        assert [type(n) for n in stacked.post_order()] == [
+            type(n) for n in tree.post_order()
+        ]
+
+        for node in stacked.post_order():
+            assert node.batch_size == (2, 4)
+
+    def test_edit_sub_nodes(self, tree):
+        TDictList(tree.sub_nodes).append(_leaf(3))
+
+        assert _values(tree.children()) == [10, 20, 3]
+        assert tree.tree_size == 7
+        assert tree.sub_nodes.batch_size == (4,)
 
 
 # Registry ====

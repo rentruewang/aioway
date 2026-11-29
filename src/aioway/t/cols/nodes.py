@@ -2,6 +2,8 @@
 
 "Tree nodes of tensordicts."
 
+from collections import abc as cabc
+
 import tensordict as td
 
 from .lists import TDictList
@@ -19,6 +21,26 @@ class TNode(td.TensorClass):
         "The child nodes, in order."
 
         raise NotImplementedError
+
+    def post_order(self) -> cabc.Iterator["TNode"]:
+        "All nodes in this tree, children before their parent."
+
+        for child in self.children():
+            yield from child.post_order()
+
+        yield self
+
+    @property
+    def tree_size(self) -> int:
+        "The number of nodes in this tree, including `self`."
+
+        return 1 + sum(child.tree_size for child in self.children())
+
+    @property
+    def depth(self) -> int:
+        "The number of levels in this tree, a leaf is 1."
+
+        return 1 + max((child.depth for child in self.children()), default=0)
 
 
 class LeafTNode(TNode):
@@ -55,7 +77,7 @@ class NaryTNode(TNode):
     """
     A node with any number of children.
 
-    Wrap `bodies` with `TDictList` to edit it as a list, which keeps its batching.
+    Wrap `sub_nodes` with `TDictList` to edit it as a list, which keeps its batching.
     """
 
     sub_nodes: td.TensorDictBase
