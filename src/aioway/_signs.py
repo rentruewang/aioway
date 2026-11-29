@@ -16,7 +16,7 @@ from torch import nn, overrides
 
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint, is_nn_type
-from aioway.t import TList, is_torch_function
+from aioway.t import TSet, is_torch_function
 
 __all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
 
@@ -438,17 +438,17 @@ class BoundArgs(PyTreeDictMixin):
         return self._bounded.kwargs
 
     @property
-    def tensors(self) -> TList:
+    def tensors(self) -> list[torch.Tensor]:
         return self._tensor_list
 
     @functools.cached_property
-    def _tensor_list(self) -> TList:
+    def _tensor_list(self) -> list[torch.Tensor]:
         tensors = [
             tensor
             for tensor in tree_leaves(self.arguments)
             if isinstance(tensor, torch.Tensor)
         ]
-        return TList.deduplicate(tensors)
+        return TSet.from_tensors(tensors).tensors()
 
     def apply_defaults(self) -> typing.Self:
         copied = copy.copy(self)
