@@ -28,7 +28,8 @@ class TSet(cabc.MutableSet[torch.Tensor]):
         return len(self.data.keys())
 
     def __iter__(self) -> cabc.Iterator[torch.Tensor]:
-        return iter(list(self.data.values()))
+        values: typing.Any = self.data.values()
+        return iter(values)
 
     def __contains__(self, value: object) -> bool:
         if not isinstance(value, torch.Tensor):
@@ -42,12 +43,6 @@ class TSet(cabc.MutableSet[torch.Tensor]):
     def discard(self, value: torch.Tensor) -> None:
         if value in self:
             del self.data[_key(value)]
-
-    @classmethod
-    def _from_iterable(cls, it: cabc.Iterable[torch.Tensor]) -> typing.Self:
-        "Used by the mixin methods, e.g. `|`, `&`, `-`."
-
-        return cls.from_tensors(it)
 
     @classmethod
     def from_tensors(cls, tensors: cabc.Iterable[torch.Tensor] = (), /) -> typing.Self:
