@@ -58,8 +58,8 @@ class NaryTNode(TNode):
     Wrap `bodies` with `TDictList` to edit it as a list, which keeps its batching.
     """
 
-    bodies: td.TensorDictBase
+    sub_nodes: td.TensorDictBase
     "The child nodes, keyed by their index."
 
     def children(self) -> list[TNode]:
-        return list(TDictList(self.bodies))
+        return list(TDictList(self.sub_nodes))
