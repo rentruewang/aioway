@@ -8,12 +8,11 @@ from torch import testing as tt
 from aioway.cmds import NetMorphLinearOpDeeper, OpRewriter
 from aioway.ops import (
     CallOp,
-    LinearOp,
     ModuleOp,
     ModuleThunkOp,
     Op,
-    SameShapeOp,
     TensorOp,
+    wrap_nn_op,
 )
 from aioway.t import fake_mode
 
@@ -25,12 +24,12 @@ def x() -> TensorOp:
 def block(input: Op, *middle: nn.Module) -> Op:
     "Linear, a shape-preserving middle, Linear."
 
-    h = LinearOp(nn.Linear(4, 8), input)
+    h = wrap_nn_op(nn.Linear(4, 8), input)
 
     for module in middle or [nn.ReLU()]:
-        h = SameShapeOp(module, h)
+        h = wrap_nn_op(module, h)
 
-    return LinearOp(nn.Linear(8, 4), h)
+    return wrap_nn_op(nn.Linear(8, 4), h)
 
 
 def add(left: Op, right: Op) -> CallOp:
@@ -78,8 +77,8 @@ def test_rewrite_deepens():
 
 def test_rewrite_inside_chain():
     # A `Linear` before the block, a `Tanh` after it.
-    stem = LinearOp(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)))
-    root = SameShapeOp(nn.Tanh(), block(stem))
+    stem = wrap_nn_op(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)))
+    root = wrap_nn_op(nn.Tanh(), block(stem))
 
     result = deeper(root)
 
@@ -155,7 +154,7 @@ def test_rewrite_fake_mode():
 
 
 def test_rewrite_keeps_other_branch():
-    root = add(block(x()), SameShapeOp(nn.Tanh(), x()))
+    root = add(block(x()), wrap_nn_op(nn.Tanh(), x()))
 
     result = deeper(root)
 
@@ -186,9 +185,9 @@ def test_rewrite_keeps_sharing():
 
 def test_rewrite_keeps_side_consumer():
     # The side branch reads the middle, which feeds the second `Linear` too.
-    middle = SameShapeOp(nn.ReLU(), LinearOp(nn.Linear(4, 8), x()))
-    side = SameShapeOp(nn.Tanh(), middle)
-    root = add(LinearOp(nn.Linear(8, 4), middle), LinearOp(nn.Linear(8, 4), side))
+    middle = wrap_nn_op(nn.ReLU(), wrap_nn_op(nn.Linear(4, 8), x()))
+    side = wrap_nn_op(nn.Tanh(), middle)
+    root = add(wrap_nn_op(nn.Linear(8, 4), middle), wrap_nn_op(nn.Linear(8, 4), side))
 
     result = deeper(root)
 

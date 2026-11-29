@@ -6,7 +6,7 @@ import typing
 
 from torch import nn
 
-from aioway.ops import OpFunc, SameShapeOp
+from aioway.ops import OpFunc, wrap_nn_op
 
 from ._utils import observ_op
 from .domains import FloatListDomain
@@ -27,7 +27,7 @@ class NormEmitter(Emitter[FloatListDomain, FloatListDomain]):
 
         shape = observ.shape.torch()
         module = self._get_norm(len(shape) - 1, shape[0])
-        return OpFunc(SameShapeOp(module, observ_op()))
+        return OpFunc(wrap_nn_op(module, observ_op()))
 
     def _get_norm(self, non_channel_ndim: int, num_features: int) -> nn.Module:
         klass = getattr(nn, f"{self.norm_type.capitalize()}Norm{non_channel_ndim}d")
@@ -39,4 +39,4 @@ def layer_norm_emitter(observ: FloatListDomain, action: FloatListDomain) -> OpFu
     if observ != action:
         return NotImplemented
 
-    return OpFunc(SameShapeOp(nn.LayerNorm(observ.shape.torch()), observ_op()))
+    return OpFunc(wrap_nn_op(nn.LayerNorm(observ.shape.torch()), observ_op()))

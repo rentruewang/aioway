@@ -9,20 +9,15 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import (
-    AccuracyOp,
+from aioway.ops import AccuracyOp, Op, OpDomainMismatch, ScoreOp, TensorOp, ValueOp
+from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
     GridLayerOp,
     LinearOp,
-    Op,
-    OpDomainMismatch,
     SameShapeLossOp,
     SameShapeOp,
-    ScoreOp,
     SoftmaxOp,
-    TensorOp,
-    ValueOp,
     ViewOp,
 )
 from aioway.t import FloatTensorDomain, IntTensorDomain, TensorDomain

@@ -14,18 +14,7 @@ from .ops import Op
 from .scores import ScoreOp
 from .thunks import ModuleOp
 
-__all__ = [
-    "SupportedModuleOp",
-    "LinearOp",
-    "SameShapeOp",
-    "ViewOp",
-    "EmbeddingOp",
-    "SoftmaxOp",
-    "GridLayerOp",
-    "SameShapeLossOp",
-    "ClassLossOp",
-    "wrap_nn_op",
-]
+__all__ = ["SupportedModuleOp", "wrap_nn_op"]
 
 _SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleOp]] = {}
 "`nn.Module` type -> the `Op` type that supports it, registered by `SUPPORTS`."
