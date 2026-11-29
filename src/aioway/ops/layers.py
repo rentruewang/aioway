@@ -9,6 +9,7 @@ from torch import nn
 from aioway.t import Domain, FloatTensorDomain, IntTensorDomain, TensorDomain
 
 from .ops import Op
+from .scores import ScoreOp
 from .thunks import ModuleOp
 
 __all__ = [
@@ -19,8 +20,13 @@ __all__ = [
     "EmbeddingOp",
     "SoftmaxOp",
     "GridLayerOp",
+    "SameShapeLossOp",
+    "ClassLossOp",
     "wrap_nn_op",
 ]
+
+_SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleOp]] = {}
+"`nn.Module` type -> the `Op` type that supports it, registered by `SUPPORTS`."
 
 # Type categories for `nn.*` ====
 
@@ -156,11 +162,31 @@ RESIZES: tuple[type[nn.Module], ...] = (
     nn.ChannelShuffle,
 )
 "Resizing and shuffling, `Upsampling*2d` are subclasses of `Upsample`."
+SAME_SHAPE_LOSSES: tuple[type[nn.Module], ...] = (
+    nn.MSELoss,
+    nn.L1Loss,
+    nn.HuberLoss,
+    nn.SmoothL1Loss,
+    nn.PoissonNLLLoss,
+    nn.KLDivLoss,
+    nn.BCELoss,
+    nn.BCEWithLogitsLoss,
+    nn.SoftMarginLoss,
+    nn.HingeEmbeddingLoss,
+    nn.MultiLabelSoftMarginLoss,
+)
+"Losses of `(float, float)`, same shapes."
+
+CLASS_LOSSES: tuple[type[nn.Module], ...] = (
+    nn.CrossEntropyLoss,
+    nn.NLLLoss,
+    nn.MultiMarginLoss,
+)
+
+"Losses of `(float logits, int classes)`, classes on dim 1."
+
 
 # Base class ====
-
-_SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleOp]] = {}
-"`nn.Module` type -> the `Op` type that supports it, registered by `SUPPORTS`."
 
 
 class SupportedModuleOp(ModuleOp, abc.ABC):
@@ -200,7 +226,8 @@ def wrap_nn_op(module: nn.Module, /, *inputs: Op) -> SupportedModuleOp:
 
     for nn_type in type(module).__mro__:
         if nn_type in _SUPPORT_NN_TO_OP:
-            return _SUPPORT_NN_TO_OP[nn_type](module, *inputs)
+            op_type: typing.Any = _SUPPORT_NN_TO_OP[nn_type]
+            return op_type(module, *inputs)
 
     raise TypeError(f"No `Op` supports {type(module)}.")
 
@@ -341,3 +368,66 @@ class GridLayerOp(_UnaryModuleOpMixin[nn.Module]):
     @typing.override
     def _layer_domain(self, input: TensorDomain) -> TensorDomain:
         return TensorDomain()
+
+
+# Losses ====
+
+
+class _LossOpMixin[M: nn.Module](ScoreOp, SupportedModuleOp, abc.ABC):
+    """
+    A `torch.nn` loss module, applied to the input `Op`s.
+    """
+
+    module: M
+    "The loss module."
+
+    @property
+    @typing.override
+    def net(self) -> M:
+        return self.module
+
+
+class _BinaryLossOpMixin(_LossOpMixin[nn.Module], abc.ABC):
+    """
+    A loss of `(input, target) -> loss`.
+    """
+
+    input: Op[torch.Tensor]
+    "The prediction."
+
+    target: Op[torch.Tensor]
+    "The target."
+
+    @typing.override
+    def execute(self) -> torch.Tensor:
+        return self.module(self.input(), self.target())
+
+
+class SameShapeLossOp(_BinaryLossOpMixin):
+    """
+    `(input: float tensor, target: float tensor) -> loss`, same shapes.
+
+    E.g. `nn.MSELoss`, `nn.L1Loss`, `nn.BCEWithLogitsLoss`.
+    """
+
+    SUPPORTS = SAME_SHAPE_LOSSES
+
+    @property
+    @typing.override
+    def __domain_deps__(self) -> list[Domain]:
+        return [FloatTensorDomain(), FloatTensorDomain()]
+
+
+class ClassLossOp(_BinaryLossOpMixin):
+    """
+    `(input: float [B, C, *d], target: int [B, *d]) -> loss`.
+
+    E.g. `nn.CrossEntropyLoss` (class ids only), `nn.NLLLoss`, `nn.MultiMarginLoss`.
+    """
+
+    SUPPORTS = CLASS_LOSSES
+
+    @property
+    @typing.override
+    def __domain_deps__(self) -> list[Domain]:
+        return [FloatTensorDomain(), IntTensorDomain()]
