@@ -336,11 +336,7 @@ class TestTNode:
                 2,
             ),
             (
-                lambda: NaryTNode(
-                    data=_data(9),
-                    sub_nodes=_sub_nodes(_leaf(0), _leaf(1), _leaf(2)),
-                    batch_size=[4],
-                ),
+                lambda: NaryTNode(_data(9), [_leaf(0), _leaf(1), _leaf(2)]),
                 [0, 1, 2],
                 4,
                 2,
@@ -381,7 +377,7 @@ class TestTree:
         binary = BinaryTNode(
             data=_data(20), left=_leaf(1), right=_leaf(2), batch_size=[4]
         )
-        return NaryTNode(data=_data(30), sub_nodes=_sub_nodes(unary, binary), batch_size=[4])
+        return NaryTNode(_data(30), [unary, binary])
 
     def test_post_order(self, tree):
         assert _values(tree.post_order()) == [0, 10, 1, 2, 20, 30]
@@ -412,11 +408,11 @@ class TestTree:
             assert node.batch_size == (2, 4)
 
     def test_edit_sub_nodes(self, tree):
-        TDictList(tree.sub_nodes).append(_leaf(3))
+        tree.sub_nodes.append(_leaf(3))
 
         assert _values(tree.children()) == [10, 20, 3]
         assert tree.tree_size == 7
-        assert tree.sub_nodes.batch_size == (4,)
+        assert tree.sub_nodes.tdict.batch_size == (4,)
 
 
 # Registry ====

@@ -2,6 +2,7 @@
 
 "Tree nodes of tensordicts."
 
+import dataclasses as dcls
 from collections import abc as cabc
 
 import tensordict as td
@@ -74,14 +75,34 @@ class BinaryTNode(TNode):
 
 
 class NaryTNode(TNode):
-    """
-    A node with any number of children.
+    "A node with any number of children."
 
-    Wrap `sub_nodes` with `TDictList` to edit it as a list, which keeps its batching.
-    """
-
-    sub_nodes: td.TensorDictBase
+    _sub_nodes: td.TensorDictBase = dcls.field(repr=False)
     "The child nodes, keyed by their index."
 
+    # Overwrites `__init__`, `TensorClass` ignores `init=False` in class args.
+    def __init__(self, data: td.TensorDictBase, nodes: cabc.Iterable[TNode]) -> None:
+        self.data = data
+        self._sub_nodes = td.TensorDict(
+            {str(i): node for i, node in enumerate(nodes)},
+            batch_size=data.batch_size,
+            device=data.device,
+        )
+        self.batch_size = data.batch_size
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}("
+            f"data={self.data!r}, "
+            f"sub_nodes={self.sub_nodes!r}, "
+            f"batch_size={list(self.batch_size)})"
+        )
+
+    @property
+    def sub_nodes(self) -> TDictList[TNode]:
+        "The child nodes as a list, edited in place, which keeps the batching."
+
+        return TDictList(self._sub_nodes)
+
     def children(self) -> list[TNode]:
-        return list(TDictList(self.sub_nodes))
+        return list(self.sub_nodes)
