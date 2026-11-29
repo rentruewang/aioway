@@ -53,20 +53,20 @@ def softmax_op() -> SoftmaxOp:
     return SoftmaxOp(nn.Softmax(dim=1), _tensor(8, 4))
 
 
-def test_call(op):
-    tt.assert_close(op(), op.module(op.input()))
+class TestUnary:
+    "Layers of one input."
 
+    def test_call(self, op):
+        tt.assert_close(op(), op.module(op.input()))
 
-def test_nn(op):
-    assert op.net is op.module
+    def test_nn(self, op):
+        assert op.net is op.module
 
+    def test_deps(self, op):
+        assert op.__deps__ == (op.input,)
 
-def test_deps(op):
-    assert op.__deps__ == (op.input,)
-
-
-def test_softmax_dim(softmax_op: SoftmaxOp):
-    assert softmax_op.dim == 1
+    def test_softmax_dim(self, softmax_op: SoftmaxOp):
+        assert softmax_op.dim == 1
 
 
 # Scores ====
@@ -145,38 +145,35 @@ def _replace_first_input(score: ScoreOp, op: Op) -> ScoreOp:
     return dcls.replace(score, **{first: op})
 
 
-def test_score_is_a_number(score: ScoreOp):
-    assert score().shape == ()
+class TestLoss:
+    "Losses (and `AccuracyOp`), scores of an input and a target."
 
+    def test_score_is_a_number(self, score: ScoreOp):
+        assert score().shape == ()
 
-def test_any_input(score: ScoreOp):
-    # `ANY` is a super domain: accepted.
-    _replace_first_input(score, ValueOp(torch.randn(8, 4)))
+    def test_any_input(self, score: ScoreOp):
+        # `ANY` is a super domain: accepted.
+        _replace_first_input(score, ValueOp(torch.randn(8, 4)))
 
+    def test_generic_tensor_input(self, score: ScoreOp):
+        # `TensorDomain` is the fallback: accepted until the domain is inferred.
+        _replace_first_input(score, TensorOp(torch.randn(8, 4)))
 
-def test_generic_tensor_input(score: ScoreOp):
-    # `TensorDomain` is the fallback: accepted until the domain is inferred.
-    _replace_first_input(score, TensorOp(torch.randn(8, 4)))
+    def test_int_input_for_float(self, score: ScoreOp):
+        with pytest.raises(OpDomainMismatch):
+            _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
 
+    def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
+        x = torch.randn(8, 4)
+        op = SameShapeLossOp(regression_loss, _floats(x), _floats(x.clone()))
+        tt.assert_close(op(), torch.tensor(0.0))
 
-def test_int_input_for_float(score: ScoreOp):
-    with pytest.raises(OpDomainMismatch):
-        _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
+    def test_cross_entropy_uniform(self):
+        logits = _floats(torch.zeros(8, 3))
+        op = ClassLossOp(nn.CrossEntropyLoss(), logits, _classes(8, 3))
+        tt.assert_close(op(), torch.tensor(math.log(3)))
 
-
-def test_regression_loss_zero_on_target(regression_loss: nn.Module):
-    x = torch.randn(8, 4)
-    op = SameShapeLossOp(regression_loss, _floats(x), _floats(x.clone()))
-    tt.assert_close(op(), torch.tensor(0.0))
-
-
-def test_cross_entropy_uniform():
-    logits = _floats(torch.zeros(8, 3))
-    op = ClassLossOp(nn.CrossEntropyLoss(), logits, _classes(8, 3))
-    tt.assert_close(op(), torch.tensor(math.log(3)))
-
-
-def test_accuracy_half():
-    logits = _floats(torch.tensor([[1.0, 0.0], [1.0, 0.0]]))
-    target = _ints(torch.tensor([0, 1]))
-    tt.assert_close(AccuracyOp(logits, target)(), torch.tensor(0.5))
+    def test_accuracy_half(self):
+        logits = _floats(torch.tensor([[1.0, 0.0], [1.0, 0.0]]))
+        target = _ints(torch.tensor([0, 1]))
+        tt.assert_close(AccuracyOp(logits, target)(), torch.tensor(0.5))
