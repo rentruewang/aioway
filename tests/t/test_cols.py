@@ -89,12 +89,12 @@ def _ids(tensors) -> list[int]:
 class TestTList:
     @pytest.fixture
     def tlist(self, x, y) -> TList:
-        return TList.from_tensors([x, y])
+        return TList([x, y])
 
     def test_len(self, tlist, x):
         assert len(tlist) == 2
         assert len(TList()) == 0
-        assert len(TList.from_tensors([x, x])) == 2
+        assert len(TList([x, x])) == 2
 
     def test_getitem(self, tlist, x, y):
         assert tlist[0] is x
@@ -165,14 +165,14 @@ class TestTList:
 class TestTSet:
     @pytest.fixture
     def tset(self, x, y) -> TSet:
-        return TSet.from_tensors([x, y])
+        return TSet([x, y])
 
     def test_len(self, tset):
         assert len(tset) == 2
         assert len(TSet()) == 0
 
     def test_dedup_by_identity(self, x, y, z):
-        assert _ids(TSet.from_tensors([z, x, y, x])) == _ids([z, x, y])
+        assert _ids(TSet([z, x, y, x])) == _ids([z, x, y])
 
     def test_contains_by_identity(self, tset, x, z):
         assert x in tset
@@ -206,12 +206,12 @@ class TestTSet:
         assert len(tset) == 0
 
     def test_compare(self, tset, x, y, z):
-        assert tset == TSet.from_tensors([y, x])
-        assert tset != TSet.from_tensors([x, z])
-        assert TSet.from_tensors([x]) <= tset
-        assert not (tset <= TSet.from_tensors([x]))
-        assert tset.isdisjoint(TSet.from_tensors([z]))
-        assert not tset.isdisjoint(TSet.from_tensors([x]))
+        assert tset == TSet([y, x])
+        assert tset != TSet([x, z])
+        assert TSet([x]) <= tset
+        assert not (tset <= TSet([x]))
+        assert tset.isdisjoint(TSet([z]))
+        assert not tset.isdisjoint(TSet([x]))
 
     @pytest.mark.parametrize(
         "op, other, expected",
@@ -226,13 +226,13 @@ class TestTSet:
         "`other` and `expected` index into `[x, y, z]`."
 
         tensors = [x, y, z]
-        out = op(tset, TSet.from_tensors(tensors[i] for i in other))
+        out = op(tset, TSet(tensors[i] for i in other))
         assert isinstance(out, TSet)
         assert _ids(out) == [id(tensors[i]) for i in expected]
 
     def test_inplace_op(self, tset, x, y, z):
-        tset |= TSet.from_tensors([z])
+        tset |= TSet([z])
         assert _ids(tset) == _ids([x, y, z])
 
-        tset -= TSet.from_tensors([x])
+        tset -= TSet([x])
         assert _ids(tset) == _ids([y, z])

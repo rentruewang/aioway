@@ -2,7 +2,6 @@
 
 "A set of tensors."
 
-import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
@@ -12,7 +11,6 @@ import torch
 __all__ = ["TSet"]
 
 
-@dcls.dataclass(eq=False)
 class TSet(cabc.MutableSet[torch.Tensor]):
     """
     Conceptually, a `set[torch.Tensor]`.
@@ -21,39 +19,35 @@ class TSet(cabc.MutableSet[torch.Tensor]):
     Iteration is in insertion order.
     """
 
-    data: td.TensorDict = dcls.field(default_factory=lambda: td.TensorDict())
-    "The tensors, keyed by their id."
+    def __init__(self, tensors: cabc.Iterable[torch.Tensor] = (), /) -> None:
+        self._tdict = td.TensorDict()
+        "The tensors, keyed by their id."
+
+        for tensor in tensors:
+            self.add(tensor)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({list(self)})"
 
     def __len__(self) -> int:
-        return len(self.data.keys())
+        return len(self._tdict.keys())
 
     def __iter__(self) -> cabc.Iterator[torch.Tensor]:
-        values: typing.Any = self.data.values()
+        values: typing.Any = self._tdict.values()
         return iter(values)
 
     def __contains__(self, value: object) -> bool:
         if not isinstance(value, torch.Tensor):
             return False
 
-        return _key(value) in self.data.keys()
+        return _key(value) in self._tdict.keys()
 
     def add(self, value: torch.Tensor) -> None:
-        self.data[_key(value)] = value
+        self._tdict[_key(value)] = value
 
     def discard(self, value: torch.Tensor) -> None:
         if value in self:
-            del self.data[_key(value)]
-
-    @classmethod
-    def from_tensors(cls, tensors: cabc.Iterable[torch.Tensor] = (), /) -> typing.Self:
-        "Deduplicates `tensors` by identity, keeping the first occurrence."
-
-        tset = cls()
-
-        for tensor in tensors:
-            tset.add(tensor)
-
-        return tset
+            del self._tdict[_key(value)]
 
 
 def _key(tensor: torch.Tensor) -> str:

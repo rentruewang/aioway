@@ -448,7 +448,7 @@ class BoundArgs(PyTreeDictMixin):
             for tensor in tree_leaves(self.arguments)
             if isinstance(tensor, torch.Tensor)
         ]
-        return TSet.from_tensors(tensors)
+        return TSet(tensors)
 
     def apply_defaults(self) -> typing.Self:
         copied = copy.copy(self)

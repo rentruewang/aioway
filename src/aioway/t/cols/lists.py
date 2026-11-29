@@ -2,7 +2,6 @@
 
 "A list of tensors."
 
-import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
@@ -12,7 +11,6 @@ import torch
 __all__ = ["TList"]
 
 
-@dcls.dataclass(eq=False)
 class TList(cabc.MutableSequence[torch.Tensor]):
     """
     Conceptually, a `list[torch.Tensor]`.
@@ -22,15 +20,21 @@ class TList(cabc.MutableSequence[torch.Tensor]):
     Lookups (`in`, `index`, `count`, `remove`) are by identity.
     """
 
-    data: td.TensorDict = dcls.field(default_factory=lambda: td.TensorDict())
-    "The tensors, keyed by their index."
+    def __init__(self, tensors: cabc.Iterable[torch.Tensor] = (), /) -> None:
+        self._tdict = td.TensorDict()
+        "The tensors, keyed by their index."
+
+        self.extend(tensors)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({list(self)})"
 
     def __len__(self) -> int:
-        return len(self.data.keys())
+        return len(self._tdict.keys())
 
     def __iter__(self) -> cabc.Iterator[torch.Tensor]:
         for i in range(len(self)):
-            yield self.data[str(i)]
+            yield self._tdict[str(i)]
 
     def __contains__(self, value: object) -> bool:
         return any(tensor is value for tensor in self)
@@ -43,9 +47,9 @@ class TList(cabc.MutableSequence[torch.Tensor]):
 
     def __getitem__(self, i):
         if isinstance(i, slice):
-            return self.from_tensors(list(self)[i])
+            return type(self)(list(self)[i])
 
-        return self.data[self._key(i)]
+        return self._tdict[self._key(i)]
 
     def __setitem__(self, i, value) -> None:
         if isinstance(i, slice):
@@ -54,7 +58,7 @@ class TList(cabc.MutableSequence[torch.Tensor]):
             self._reset(tensors)
             return
 
-        self.data[self._key(i)] = value
+        self._tdict[self._key(i)] = value
 
     def __delitem__(self, i: int | slice) -> None:
         "O(n)."
@@ -73,7 +77,7 @@ class TList(cabc.MutableSequence[torch.Tensor]):
     def append(self, value: torch.Tensor) -> None:
         "O(1), the mixin calls `insert`."
 
-        self.data[str(len(self))] = value
+        self._tdict[str(len(self))] = value
 
     def clear(self) -> None:
         "O(n), the mixin pops one at a time."
@@ -98,13 +102,7 @@ class TList(cabc.MutableSequence[torch.Tensor]):
     def _reset(self, tensors: list[torch.Tensor]) -> None:
         "Renumber the keys to be `tensors`."
 
-        for key in list(self.data.keys()):
-            del self.data[key]
+        for key in list(self._tdict.keys()):
+            del self._tdict[key]
 
         self.extend(tensors)
-
-    @classmethod
-    def from_tensors(cls, tensors: cabc.Iterable[torch.Tensor] = (), /) -> typing.Self:
-        tlist = cls()
-        tlist.extend(tensors)
-        return tlist
