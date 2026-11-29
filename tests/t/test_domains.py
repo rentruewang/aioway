@@ -107,7 +107,7 @@ class TestRealValues:
     @pytest.mark.parametrize(
         "domain, value",
         [
-            (AnyDomain(), "anything"),
+            (AnyDomain(), torch.rand(2)),
             (TensorDomain(), torch.rand(2)),
             (ListDomain(), torch.rand(2)),
             (ListDomain(ListDomain()), torch.rand(2, 3)),
@@ -126,6 +126,7 @@ class TestRealValues:
     @pytest.mark.parametrize(
         "domain, value",
         [
+            (AnyDomain(), "anything"),
             (TensorDomain(), [1, 2]),
             (ListDomain(), torch.tensor(1.0)),
             (grid_of(), torch.rand(4)),

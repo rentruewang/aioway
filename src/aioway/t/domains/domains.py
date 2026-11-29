@@ -7,6 +7,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
+from aioway.t.cols import is_tensor_container
 from aioway.t.overrides import has_real
 
 __all__ = ["Domain", "InvalidValueForDomain", "AnyDomain", "JointDomain"]
@@ -92,6 +93,9 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
 
         Raises `InvalidValueForDomain` if not.
         """
+
+        if not is_tensor_container(obj):
+            raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
         self.check_type(obj)
 
