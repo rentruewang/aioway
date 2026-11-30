@@ -19,7 +19,7 @@ lazy from aioway.t import TorchDispThunk
 __all__ = ["Aten", "find_aten", "all_aten_overrides"]
 
 
-@typing.dataclass_transform(frozen_default=True)
+@typing.dataclass_transform(frozen_default=True, field_specifiers=(dcls.field,))
 class _AtenDclsMixin:
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -44,7 +44,7 @@ class Aten(_AtenDclsMixin, abc.ABC):
 
     @typing.override
     def __repr__(self) -> str:
-        return render_fcall("aten::" + self._name(), **dcls.asdict(self))
+        return render_fcall("aten::" + self._name(), **self._as_dict())
 
     @typing.final
     def __call__(self):
@@ -53,7 +53,11 @@ class Aten(_AtenDclsMixin, abc.ABC):
         return result
 
     def forward(self):
-        return self.KEY(**dcls.asdict(self))
+        return self.KEY(**self._as_dict())
+
+    def _as_dict(self) -> dict[str, typing.Any]:
+        # Not `dcls.asdict`, which deep copies tensors (and fails on fake tensors).
+        return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
 
     @abc.abstractmethod
     def ok(self) -> bool:
