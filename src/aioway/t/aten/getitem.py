@@ -31,11 +31,10 @@ class BooleanMasking(_BaseGetItem):
     KEY = ops.aten.index.Tensor
 
     def ok(self) -> bool:
-        return (
-            True
-            and len(self.indices) == 1
-            and DType.parse(self.indices[0].dtype).family == "bool"
-        )
+        if len(self.indices) != 1:
+            return False
+
+        return str(DType.parse(self.indices[0].dtype)) == "bool"
 
     @typing.override
     def forward(self) -> torch.Tensor:
@@ -47,8 +46,7 @@ class IntSelect(_BaseGetItem):
     KEY = ops.aten.index.Tensor
 
     def ok(self) -> bool:
-        return (
-            True
-            and len(self.indices) == 1
-            and DType.parse(self.indices[0].dtype).family in ["int", "uint"]
-        )
+        if len(self.indices) != 1:
+            return False
+
+        return str(DType.parse(self.indices[0].dtype)) in ["int32", "int64"]
