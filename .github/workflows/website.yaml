@@ -18,13 +18,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: 📚 Build docs
-        run: make setup install docs
+      - name: 📚 Build website
+        run: make setup install website
 
       - name: 📦 Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public/
+          path: site/
 
   publish:
     name: 🚀 Publish
