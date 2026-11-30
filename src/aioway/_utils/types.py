@@ -5,7 +5,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-__all__ = ["track_call_count", "Stack", "AnySet", "AnyDict"]
+__all__ = ["track_call_count", "Stack", "find_common_base"]
 
 
 class _CallCounter[**P, T]:
@@ -46,6 +46,7 @@ class _CallCounter[**P, T]:
             return self
 
         @type(self)
+        @typing.no_type_check
         def bounded_method(*args, **kwargs):
             return self.__func__(instance, *args, **kwargs)
 
@@ -154,109 +155,24 @@ class Stack[T]:
             self.append(item)
 
 
-class AnySet[K = typing.Any]:
+def find_common_base(iterable: cabc.Iterable) -> type | None:
     """
-    `AnySet` allows to store a set of items, using their `id`s to compare equality.
-    """
+    Find the common base type.
 
-    def __init__(self, base: type | tuple[type, ...] = object, /) -> None:
-        self.__keys: dict[int, K] = {}
-        """
-        The keys that has been stored in the `AnyDict`.
-        Using `dict` to avoid actually dereference `id`.
-        """
+    Returns:
+        The common type if found. If sequence is empty return `None`.
 
-        self.__type = base
-        "Store the type for `isinstance` checks."
-
-    def __repr__(self):
-        return "{" + ", ".join(map(repr, self.__keys.values())) + "}"
-
-    def __bool__(self):
-        return bool(len(self))
-
-    def __len__(self) -> int:
-        return len(self.__keys)
-
-    def __contains__(self, key: object, /) -> bool:
-        if isinstance(key, self.__type):
-            key_id = id(key)
-            return key_id in self.__keys
-
-        raise TypeError(f"{type(key)=} is not `{self.__type}`.")
-
-    def __iter__(self) -> cabc.Iterator[K]:
-        yield from self.__keys.values()
-
-    def add(self, key: K) -> None:
-        self.__keys[id(key)] = key
-
-    def discard(self, key: K) -> None:
-        if id(key) in self.__keys:
-            del self.__keys[id(key)]
-
-
-class AnyDict[K = typing.Any, V = typing.Any](AnySet[K]):
-    """
-    `AnyDict` allows you to treat `T` as if it's `Hashable` (it's not).
-    Each item would be compared with `is` rather than `==`.
+    Raises:
+        ValueError: If the input iterable is empty.
     """
 
-    def __init__(self, base: type | tuple[type, ...] = object, /) -> None:
-        super().__init__(base)
+    if not iterable:
+        return None
 
-        self.__vals: dict[int, V] = {}
-        """
-        The values refered to by the `key`, using `id` as key.
-        """
+    first, *rest = [type(e) for e in iterable]
 
-    def __repr__(self):
-        return "{" + ", ".join(f"{k}:{self[k]}" for k in self) + "}"
+    for typ in first.mro():
+        if all(issubclass(other, typ) for other in rest):
+            return typ
 
-    def __getitem__(self, key: K, /) -> V:
-        if key not in self:
-            raise KeyError(f"{key=} is not found in `AnyDict`.")
-
-        return self.__vals[id(key)]
-
-    def __setitem__(self, key: K, val: V, /) -> None:
-        self.__assert_same_length()
-
-        super().add(key)
-        self.__vals[id(key)] = val
-
-    def __delitem__(self, key: K, /) -> None:
-        self.__assert_same_length()
-
-        if key not in self:
-            raise KeyError(f"{key=} is not in `AnyDict`.")
-
-        super().discard(key)
-        del self.__vals[id(key)]
-
-    def keys(self) -> cabc.KeysView[K]:
-        return cabc.KeysView(self)
-
-    def values(self) -> cabc.ValuesView[V]:
-        return cabc.ValuesView(self)
-
-    def items(self) -> cabc.ItemsView[K, V]:
-        return cabc.ItemsView(self)
-
-    @typing.overload
-    def get(self, key: K) -> V | None: ...
-
-    @typing.overload
-    def get[D](self, key: K, default: D) -> V | D: ...
-
-    def get(self, key, default=None):
-        if key in self:
-            return self[key]
-        else:
-            return default
-
-    def __assert_same_length(self):
-        assert super().__len__() == len(self.__vals)
-
-    # Delete these methods.
-    add = discard = typing.cast(typing.Any, None)
+    raise RuntimeError("Unrachable code, since all objects have base type `object`.")

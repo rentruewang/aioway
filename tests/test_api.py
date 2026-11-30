@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pytest
+lazy import fastapi
 
 from aioway import api
 from aioway._api import route_fastapi
@@ -9,9 +10,9 @@ from aioway._api import route_fastapi
 @pytest.fixture(autouse=True)
 def skip_if_no_fastapi():
     try:
-        pass
+        return fastapi
     except ImportError:
-        pytest.xfail()
+        pytest.skip("FastAPI not installed.")
 
 
 def test_register_fastapi():

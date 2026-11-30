@@ -4,25 +4,25 @@ description = "AI on the way"
 authors = [
     {name = "RenChu Wang", email = "patrick1031wang@gmail.com"},
 ]
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.15"
 readme = "README.md"
 license = "Apache-2.0"
 dynamic = ["version"]
 dependencies = [
     "numpy>=2",
     "pandas>=3",
-    "torch==2.10.*",
+    "torch>=2",
     "tensordict>=0.11",
     "torchvision>=0.25",
-    "torchcodec==0.10.*",
     "rich>=14",
     "pillow>=12",
-    "av>=17",
+    "av>=19",
     "transformers>=5",
     "tokenizers>=0.22",
-    "torchrl>=0.13",
-    "gymnasium>=1",
-    "lightning>=2",
+    "datasets>=5",
+    "captum>=0.9",
+    "loguru>=0.7",
+    "optree>=0.20",
 ]
 
 [project.optional-dependencies]
@@ -30,8 +30,8 @@ networkx = [
     "networkx>=3",
     "matplotlib>=3",
 ]
-faiss = [
-    "faiss-cpu>=1",
+gym = [
+    "gymnasium>=1",
 ]
 sklearn = [
     "scikit-learn>=1",
@@ -49,12 +49,10 @@ build-backend = "setuptools.build_meta"
 
 
 [dependency-groups]
-pre-commit = [
-    "autoflake>=2",
+checks = [
     "black>=26",
     "isort>=8",
-    "mypy>=1",
-    "pre-commit>=4",
+    "pyrefly>=1",
 ]
 tests = [
     "pytest>=9",
@@ -64,14 +62,13 @@ tests = [
     "pytest-timeout>=2",
     "pytest-testmon>=2",
     "coverage>=7",
-    "gitpython>=3.1",
+    "gitpython>=3",
 ]
 debugging = [
     "ipython>=9",
     "jupyter>=1",
     "jupyterlab>=4",
     "jupytext>=1.19",
-    "pyinstrument>=5",
     "matplotlib>=3",
 ]
 build = [
@@ -82,39 +79,16 @@ build = [
     "setuptools-scm>=9",
 ]
 docs = [
-    "sphinx>=9.1.0",
+    "sphinx>=9",
     "furo>=2025.12.19",
-    "myst-parser>=5.1.0",
+    "myst-parser>=5",
 ]
-
-[tool.autoflake]
-in-place = true
-recursive = true
-exclude = "__init__.py"
-expand-star-imports = true
-remove-all-unused-imports = true
-remove-duplicate-keys = true
 
 [tool.black]
 line-length = 88
 
 [tool.isort]
 profile = "black"
-
-[tool.mypy]
-show_error_codes = true
-check_untyped_defs = true
-
-# Skipping analysis for some modules because they are not typed.
-[[tool.mypy.overrides]]
-module = [
-    "sklearn.*",
-    "tensordict.*",
-    "torchvision.*",
-    "torchcodec.*",
-    "torchrl.*",
-]
-ignore_missing_imports = true
 
 [tool.pytest]
 addopts = [
@@ -134,3 +108,13 @@ testpaths = [
 [tool.coverage.run]
 parallel = true
 concurrency = ["multiprocessing"]
+
+[tool.pyrefly]
+ignore-missing-imports = [
+    "torchcodec",
+]
+check-unannotated-defs = true
+infer-return-types = "checked" 
+
+[tool.pyrefly.errors]
+unused-import = "error" 

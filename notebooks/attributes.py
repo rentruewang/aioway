@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.3
+#       jupytext_version: 1.19.5
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -19,7 +19,7 @@ import pickle
 import torch
 
 # %%
-from aioway.schemas import Attr
+from aioway.t import parse_attr
 
 # %%
 
@@ -27,7 +27,7 @@ from aioway.schemas import Attr
 t = torch.randn(5, 7, 9).to(torch.float16).requires_grad_()
 
 # %%
-a = Attr.parse(t)
+a = parse_attr(t)
 a
 
 # %%

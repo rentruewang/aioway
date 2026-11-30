@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.3
+#       jupytext_version: 1.19.6
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -13,11 +13,21 @@
 # ---
 
 # %%
-import torch
+import contextlib as ctxl
 
-from aioway._utils import *
-from aioway.modes import *
-from aioway.schemas import *
+# %%
+import torch
+from torch import nn
+
+from aioway.t import PrintTorchDisp, PrintTorchFunc, fake_mode, route_aten_mode
+
+
+# %%
+@ctxl.contextmanager
+def track_torch_fake_thunks():
+    with fake_mode(), route_aten_mode.activate():
+        yield
+
 
 # %%
 dispatch_print = PrintTorchDisp()
@@ -29,33 +39,32 @@ with fake_mode():
     b = torch.randn(3, 4)
 
 # %%
-with fake_fn() as hists, dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     a + b
 
 # %%
-with fake_fn() as hists, dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     c = a + b
     d = a + c
     e = a + d
     f = d + b
     g = e + f
 
-hists.dispatch
 
 # %%
-with fake_fn(), dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     3 - a
 
 # %%
-with fake_fn(), dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     a[a > 0]
 
 # %%
-with fake_fn(), dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     torch.stack([a, a, a])
 
 # %%
-with fake_fn(), dispatch_print.activate():
+with track_torch_fake_thunks(), dispatch_print.activate():
     torch.cat([a, a, a], dim=-1)
 
 # %%
@@ -69,3 +78,13 @@ s = (a + 2 * b).sum()
 # %%
 with dispatch_print.activate(), function_print.activate():
     s.backward()
+
+# %%
+with dispatch_print.activate(), function_print.activate():
+    s.flatten()
+
+# %%
+with fake_mode():
+    input = torch.zeros(100, 100)
+    with dispatch_print.activate(), function_print.activate():
+        nn.Flatten()(input)

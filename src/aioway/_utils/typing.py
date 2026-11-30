@@ -1,11 +1,13 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import dataclasses as dcls
+import inspect
 import typing
 from collections import abc as cabc
 
 import numpy as np
 from numpy import typing as npt
+from torch import nn
 
 __all__ = [
     "IntArray",
@@ -18,7 +20,10 @@ __all__ = [
     "is_list_of",
     "is_tuple_of",
     "is_seq_of",
+    "is_set_of",
+    "is_any_type_hint",
     "is_dict_of_str_to",
+    "is_nn_type",
     "HasLen",
     "SeqKeysView",
     "SetKeysView",
@@ -33,13 +38,15 @@ type BoolArrayLike = tuple[bool, ...] | list[bool] | BoolArray
 type UIntArray = npt.NDArray[np.uint]
 
 
-@typing.no_type_check
-def _seq_check[T](seq: type, typ: type[T]):
-    if not issubclass(seq, cabc.Sequence):
-        raise TypeError(
-            f"The given seq: `{seq}` should be subclass of `cabc.Sequence`."
-        )
+_ANY_TYPE = inspect.Parameter.empty, typing.Any, object
 
+
+def is_any_type_hint(typ) -> bool:
+    "Check if `typ` is no constraint."
+    return isinstance(typ, type) and typ in _ANY_TYPE
+
+
+def _iter_check[T](seq: type, typ: type[T]) -> cabc.Callable:
     if not isinstance(typ, type):
         raise TypeError(f"The given typ: `{typ}` should be a type.")
 
@@ -49,8 +56,7 @@ def _seq_check[T](seq: type, typ: type[T]):
     return check
 
 
-@typing.no_type_check
-def _mapping_check[K, V](mapping: type, key: type[K], val: type[V]):
+def _mapping_check[K, V](mapping: type, key: type[K], val: type[V]) -> cabc.Callable:
     if not issubclass(mapping, cabc.Mapping):
         raise TypeError(
             f"The given mapping: `{mapping}` should be subclass of `cabc.Mapping`."
@@ -72,26 +78,36 @@ def _mapping_check[K, V](mapping: type, key: type[K], val: type[V]):
 
 def is_seq_of[T](
     typ: type[T], /
-) -> cabc.Callable[[typing.Any], typing.TypeGuard[cabc.Sequence[T]]]:
-    return _seq_check(cabc.Sequence, typ)
+) -> cabc.Callable[[typing.Any], typing.TypeIs[cabc.Sequence[T]]]:
+    return _iter_check(cabc.Sequence, typ)
 
 
 def is_list_of[T](
     typ: type[T], /
-) -> cabc.Callable[[typing.Any], typing.TypeGuard[list[T]]]:
-    return _seq_check(list, typ)
+) -> cabc.Callable[[typing.Any], typing.TypeIs[list[T]]]:
+    return _iter_check(list, typ)
 
 
 def is_tuple_of[T](
     typ: type[T], /
-) -> cabc.Callable[[typing.Any], typing.TypeGuard[tuple[T, ...]]]:
-    return _seq_check(tuple, typ)
+) -> cabc.Callable[[typing.Any], typing.TypeIs[tuple[T, ...]]]:
+    return _iter_check(tuple, typ)
+
+
+def is_set_of[T](
+    typ: type[T], /
+) -> cabc.Callable[[typing.Any], typing.TypeGuard[cabc.Set[T]]]:
+    return _iter_check(cabc.Set, typ)
 
 
 def is_dict_of_str_to[T](
     typ: type[T], /
 ) -> cabc.Callable[[typing.Any], typing.TypeGuard[dict[str, T]]]:
     return _mapping_check(dict, str, typ)
+
+
+def is_nn_type(module) -> typing.TypeIs[type[nn.Module]]:
+    return isinstance(module, type) and issubclass(module, nn.Module)
 
 
 @typing.runtime_checkable
