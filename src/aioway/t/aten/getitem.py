@@ -6,9 +6,10 @@ import typing
 import torch
 from torch import ops
 
-from aioway.t.sessions import Cost
 from aioway.t.attrs import DType
 from aioway.t.routes import clone_fake_tensor
+from aioway.t.sessions import Cost
+
 from .aten import Aten
 
 __all__ = ["BooleanMasking", "IntSelect"]
