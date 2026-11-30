@@ -7,7 +7,8 @@ import torch
 from torch import ops
 
 from aioway.t.sessions import Cost
-
+from aioway.t.attrs import DType
+from aioway.t.routes import clone_fake_tensor
 from .aten import Aten
 
 __all__ = ["BooleanMasking", "IntSelect"]
@@ -29,15 +30,24 @@ class BooleanMasking(_BaseGetItem):
     KEY = ops.aten.index.Tensor
 
     def ok(self) -> bool:
-        return len(self.indices) == 1 and self.indices[0].dtype == torch.bool
+        return (
+            True
+            and len(self.indices) == 1
+            and DType.parse(self.indices[0].dtype).family == "bool"
+        )
 
     @typing.override
     def forward(self) -> torch.Tensor:
-        return self.self
+        # Worst case: every element is selected.
+        return clone_fake_tensor(self.self)
 
 
 class IntSelect(_BaseGetItem):
     KEY = ops.aten.index.Tensor
 
-    def ok(self):
-        return len(self.indices) == 1 and self.indices[0].dtype == torch.int
+    def ok(self) -> bool:
+        return (
+            True
+            and len(self.indices) == 1
+            and DType.parse(self.indices[0].dtype).family in ["int", "uint"]
+        )
