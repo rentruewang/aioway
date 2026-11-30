@@ -100,7 +100,6 @@ class _BinaryUFunc(Aten, abc.ABC):
 
     self: torch.Tensor | Scalar
     other: torch.Tensor | Scalar
-    alpha: float = 1
 
     @typing.override
     def ok(self) -> bool:
@@ -109,10 +108,6 @@ class _BinaryUFunc(Aten, abc.ABC):
             or isinstance(self.self, torch.Tensor)
             or isinstance(self.other, torch.Tensor)
         )
-
-    @typing.override
-    def forward(self) -> torch.Tensor:
-        return self.BINARY(self.self, self.other * self.alpha)
 
     def cost(self) -> Cost:
         numel = self._shape.numel()
@@ -135,106 +130,121 @@ class _BinaryUFunc(Aten, abc.ABC):
                 raise RuntimeError("Not happening.")
 
 
-class AddTensor(_BinaryUFunc):
+class _Arith(_BinaryUFunc, abc.ABC):
+    alpha: float = 1
+
+    @typing.override
+    def forward(self) -> torch.Tensor:
+        return self.BINARY(self.self, self.other * self.alpha)
+
+
+class _Compare(_BinaryUFunc, abc.ABC):
+    @typing.override
+    def forward(self) -> torch.Tensor:
+        # No `alpha`, multiplying could turn `bool` into `int` and breaks it.
+        return self.BINARY(self.self, self.other)
+
+
+class AddTensor(_Arith):
     KEY = ops.aten.add.Tensor
     BINARY = operator.add
 
 
-class AddScalar(_BinaryUFunc):
+class AddScalar(_Arith):
     KEY = ops.aten.add.Scalar
     BINARY = operator.add
 
 
-class SubTensor(_BinaryUFunc):
+class SubTensor(_Arith):
     KEY = ops.aten.sub.Tensor
     BINARY = operator.sub
 
 
-class SubScalar(_BinaryUFunc):
+class SubScalar(_Arith):
     KEY = ops.aten.sub.Scalar
     BINARY = operator.sub
 
 
-class MulTensor(_BinaryUFunc):
+class MulTensor(_Arith):
     KEY = ops.aten.mul.Tensor
     BINARY = operator.mul
 
 
-class MulScalar(_BinaryUFunc):
+class MulScalar(_Arith):
     KEY = ops.aten.mul.Scalar
     BINARY = operator.mul
 
 
-class TrueDivTensor(_BinaryUFunc):
+class TrueDivTensor(_Arith):
     KEY = ops.aten.div.Tensor
     BINARY = operator.truediv
 
 
-class TrueDivScalar(_BinaryUFunc):
+class TrueDivScalar(_Arith):
     KEY = ops.aten.div.Scalar
     BINARY = operator.truediv
 
 
-class FloorDiv(_BinaryUFunc):
+class FloorDiv(_Arith):
     KEY = ops.aten.floor_divide.default
     BINARY = operator.floordiv
 
 
-class EqTensor(_BinaryUFunc):
+class EqTensor(_Compare):
     KEY = ops.aten.eq.Tensor
     BINARY = operator.eq
 
 
-class EqScalar(_BinaryUFunc):
+class EqScalar(_Compare):
     KEY = ops.aten.eq.Scalar
     BINARY = operator.eq
 
 
-class NeTensor(_BinaryUFunc):
+class NeTensor(_Compare):
     KEY = ops.aten.ne.Tensor
     BINARY = operator.ne
 
 
-class NeScalar(_BinaryUFunc):
+class NeScalar(_Compare):
     KEY = ops.aten.ne.Scalar
     BINARY = operator.ne
 
 
-class GeTensor(_BinaryUFunc):
+class GeTensor(_Compare):
     KEY = ops.aten.ge.Tensor
     BINARY = operator.ge
 
 
-class GeScalar(_BinaryUFunc):
+class GeScalar(_Compare):
     KEY = ops.aten.ge.Scalar
     BINARY = operator.ge
 
 
-class GtTensor(_BinaryUFunc):
+class GtTensor(_Compare):
     KEY = ops.aten.gt.Tensor
     BINARY = operator.gt
 
 
-class GtScalar(_BinaryUFunc):
+class GtScalar(_Compare):
     KEY = ops.aten.gt.Scalar
     BINARY = operator.gt
 
 
-class LeTensor(_BinaryUFunc):
+class LeTensor(_Compare):
     KEY = ops.aten.le.Tensor
     BINARY = operator.le
 
 
-class LeScalar(_BinaryUFunc):
+class LeScalar(_Compare):
     KEY = ops.aten.le.Scalar
     BINARY = operator.le
 
 
-class LtTensor(_BinaryUFunc):
+class LtTensor(_Compare):
     KEY = ops.aten.lt.Tensor
     BINARY = operator.lt
 
 
-class LtScalar(_BinaryUFunc):
+class LtScalar(_Compare):
     KEY = ops.aten.lt.Scalar
     BINARY = operator.lt
