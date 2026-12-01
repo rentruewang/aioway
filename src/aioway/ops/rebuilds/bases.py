@@ -28,9 +28,9 @@ class Init(_InitDclsMixin, abc.ABC):
     allow_failure: bool = False
 
     @typing.final
-    def __call__(self, tensor: torch.Tensor, /) -> None:
+    def __call__(self, name: str, tensor: torch.Tensor, /) -> None:
         try:
-            self.init(tensor)
+            self.init(name, tensor)
         except Exception as e:
             if self.allow_failure:
                 return
@@ -38,12 +38,12 @@ class Init(_InitDclsMixin, abc.ABC):
                 raise
 
     @abc.abstractmethod
-    def init(self, tensor: torch.Tensor, /) -> None:
+    def init(self, name: str, tensor: torch.Tensor, /) -> None:
         raise NotImplementedError
 
 
 class NoInit(Init):
     "Leave the tensor as allocated (uninitialized memory)."
 
-    def init(self, tensor: torch.Tensor, /) -> None:
+    def init(self, name: str, tensor: torch.Tensor, /) -> None:
         pass

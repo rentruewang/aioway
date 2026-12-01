@@ -67,7 +67,7 @@ class ModuleRebuilder:
                 return new
 
             with self._init_guard(name, tensor):
-                self.init(new)
+                self.init(name, new)
 
             return new
 
