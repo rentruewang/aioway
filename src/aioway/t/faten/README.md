@@ -1,6 +1,7 @@
-# Aten
+# Faten
 
-Each `Aten` correspond to a `torch` core `ATen` IR.
+`Faten` stands for "fake aten".
+Each `Faten` corresponds to a `torch` core `ATen` IR, and is used in fake mode.
 
 The reason for the existence of this class is because:
 

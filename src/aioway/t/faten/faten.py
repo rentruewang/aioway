@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"The module containing `Aten` interface, the implementation for fake aten operations."
+"The module containing `Faten` (fake aten) interface, the implementation for fake aten operations."
 
 import abc
 import dataclasses as dcls
@@ -16,19 +16,19 @@ from aioway.t._utils import camel_to_snake
 from aioway.t.sessions import Cost
 lazy from aioway.t import TorchDispThunk
 
-__all__ = ["Aten", "find_aten", "all_aten_overrides"]
+__all__ = ["Faten", "find_faten", "all_faten_overrides"]
 
 
 @typing.dataclass_transform(frozen_default=True)
-class _AtenDclsMixin:
+class _FatenDclsMixin:
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         _ = dcls.dataclass(repr=False, frozen=True)(cls)
 
 
-class Aten(_AtenDclsMixin, abc.ABC):
+class Faten(_FatenDclsMixin, abc.ABC):
     """
-    `Aten` are a bunch of `torch.ops.aten.*` overrides.
+    `Faten` (fake aten) are a bunch of `torch.ops.aten.*` overrides.
 
     It overrides aten ops in fake mode and compute extra properties,
     such as storage costs and compute costs, as well as patching some operations with worst case.
@@ -37,7 +37,7 @@ class Aten(_AtenDclsMixin, abc.ABC):
 
     KEY: typing.ClassVar[_ops.OpOverload] = NotImplemented
     """
-    The `torch.ops.aten.*` operator that maps to the current `Aten`.
+    The `torch.ops.aten.*` operator that maps to the current `Faten`.
     Roughly 200 in total (we don't support that many yet).
     If `NotImplemented`, this class is considered abstract.
     """
@@ -123,14 +123,14 @@ class Aten(_AtenDclsMixin, abc.ABC):
         return cls.KEY is not NotImplemented and not inspect.isabstract(cls)
 
 
-def find_aten(dispatch: TorchDispThunk, /) -> Aten | None:
+def find_faten(dispatch: TorchDispThunk, /) -> Faten | None:
     """
-    Try finding a `Aten` operator with the thunk, and then wrap into `AtenThunk`.
+    Try finding a `Faten` operator with the thunk, and then wrap into `FatenThunk`.
 
     Returns `None` if a candidate is not found.
     """
 
-    for sub_type in Aten.find(dispatch.func):
+    for sub_type in Faten.find(dispatch.func):
         if not (fate := sub_type(*dispatch.args, **dispatch.kwargs)).ok():
             continue
 
@@ -139,9 +139,9 @@ def find_aten(dispatch: TorchDispThunk, /) -> Aten | None:
         return None
 
 
-def all_aten_overrides():
+def all_faten_overrides():
     """
-    Get the registry for the `Aten` overrides.
+    Get the registry for the `Faten` overrides.
     """
 
-    return list(Aten.impls())
+    return list(Faten.impls())
