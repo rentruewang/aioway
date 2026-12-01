@@ -5,7 +5,7 @@
 import typing
 
 import torch
-from torch import nn
+from torch.nn import init as nn_init
 
 from .bases import Init
 
@@ -24,8 +24,6 @@ __all__ = [
 ]
 
 
-
-
 class ConstantInit(Init):
     "Wraps `torch.nn.init.constant_`."
 
@@ -33,21 +31,21 @@ class ConstantInit(Init):
     "The fill value."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.constant_(tensor, self.val)
+        nn_init.constant_(tensor, self.val)
 
 
 class ZerosInit(Init):
     "Wraps `torch.nn.init.zeros_`."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.zeros_(tensor)
+        nn_init.zeros_(tensor)
 
 
 class OnesInit(Init):
     "Wraps `torch.nn.init.ones_`."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.ones_(tensor)
+        nn_init.ones_(tensor)
 
 
 # Random inits ====
@@ -63,7 +61,7 @@ class UniformInit(Init):
     "Upper bound."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.uniform_(tensor, a=self.a, b=self.b)
+        nn_init.uniform_(tensor, a=self.a, b=self.b)
 
 
 class NormalInit(Init):
@@ -76,7 +74,7 @@ class NormalInit(Init):
     "Standard deviation of the normal distribution."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.normal_(tensor, mean=self.mean, std=self.std)
+        nn_init.normal_(tensor, mean=self.mean, std=self.std)
 
 
 class TruncNormalInit(Init):
@@ -95,7 +93,7 @@ class TruncNormalInit(Init):
     "Upper cutoff, values above are redrawn."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.trunc_normal_(tensor, mean=self.mean, std=self.std, a=self.a, b=self.b)
+        nn_init.trunc_normal_(tensor, mean=self.mean, std=self.std, a=self.a, b=self.b)
 
 
 # Fan-scaled inits (at least 2 dims, so no biases nor norms) ====
@@ -108,7 +106,7 @@ class XavierUniformInit(Init):
     "Scaling factor."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.xavier_uniform_(tensor, gain=self.gain)
+        nn_init.xavier_uniform_(tensor, gain=self.gain)
 
 
 class XavierNormalInit(Init):
@@ -118,7 +116,7 @@ class XavierNormalInit(Init):
     "Scaling factor."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.xavier_normal_(tensor, gain=self.gain)
+        nn_init.xavier_normal_(tensor, gain=self.gain)
 
 
 class KaimingUniformInit(Init):
@@ -135,7 +133,7 @@ class KaimingUniformInit(Init):
 
     def init(self, tensor: torch.Tensor, /) -> None:
         nonlinearity: typing.Any = self.nonlinearity
-        nn.init.kaiming_uniform_(
+        nn_init.kaiming_uniform_(
             tensor, a=self.a, mode=self.mode, nonlinearity=nonlinearity
         )
 
@@ -154,7 +152,7 @@ class KaimingNormalInit(Init):
 
     def init(self, tensor: torch.Tensor, /) -> None:
         nonlinearity: typing.Any = self.nonlinearity
-        nn.init.kaiming_normal_(
+        nn_init.kaiming_normal_(
             tensor, a=self.a, mode=self.mode, nonlinearity=nonlinearity
         )
 
@@ -166,4 +164,4 @@ class OrthogonalInit(Init):
     "Scaling factor."
 
     def init(self, tensor: torch.Tensor, /) -> None:
-        nn.init.orthogonal_(tensor, gain=self.gain)
+        nn_init.orthogonal_(tensor, gain=self.gain)
