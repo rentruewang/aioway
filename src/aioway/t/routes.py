@@ -9,7 +9,7 @@ import typing
 import loguru as L
 import rich
 
-from .aten import AtenThunk
+from .faten import FatenThunk
 from .attrs import replace_tensors_with_attr
 from .overrides import (
     TorchDispMode,
@@ -32,21 +32,21 @@ __all__ = [
 @TorchDispMode.function
 def route_aten_mode(thunk: TorchDispThunk) -> object:
     """
-    Route `torch.aten` calls to `AtenThunk` for some `aioway` specific functionalities.
+    Route `torch.aten` calls to `FatenThunk` for some `aioway` specific functionalities.
     """
 
-    fn: AtenThunk | TorchDispThunk
+    fn: FatenThunk | TorchDispThunk
 
-    if (found := AtenThunk.from_thunk(thunk)) is not None:
+    if (found := FatenThunk.from_thunk(thunk)) is not None:
         fn = found
 
     # Cannot find corresponding operator, set it to the input `thunk`.
     else:
         fn = thunk
 
-    assert isinstance(fn, TorchDispThunk | AtenThunk), type(fn)
+    assert isinstance(fn, TorchDispThunk | FatenThunk), type(fn)
 
-    # Here, `AtenThunk` would do its magic and overwrite functions.
+    # Here, `FatenThunk` would do its magic and overwrite functions.
     try:
         return fn()
     except Exception as e:

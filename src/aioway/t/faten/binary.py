@@ -11,7 +11,7 @@ from torch import ops
 
 from aioway.t.sessions import Cost
 
-from .aten import Aten
+from .faten import Faten
 
 __all__ = [
     "Matmul",
@@ -43,7 +43,7 @@ Scalar = int | float | bool
 
 
 @typing.final
-class Matmul(Aten):
+class Matmul(Faten):
     "`torch.ops` implementation for `torch.mm`."
 
     KEY = ops.aten.mm.default
@@ -69,7 +69,7 @@ class Matmul(Aten):
 
 
 @typing.final
-class BatchMatmul(Aten):
+class BatchMatmul(Faten):
     "`torch.ops` implementation for `torch.bmm`."
 
     KEY = ops.aten.bmm.default
@@ -95,7 +95,7 @@ class BatchMatmul(Aten):
         )
 
 
-class _BinaryUFunc(Aten, abc.ABC):
+class _BinaryUFunc(Faten, abc.ABC):
     BINARY: typing.ClassVar[cabc.Callable[..., typing.Any]]
 
     self: torch.Tensor | Scalar

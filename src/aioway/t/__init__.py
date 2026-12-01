@@ -3,7 +3,7 @@
 "A package of ephermeral, tensor related data."
 
 from ._utils import *
-from .aten import *
+from .faten import *
 from .attrs import *
 from .cols import *
 from .domains import *

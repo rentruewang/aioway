@@ -10,12 +10,12 @@ from aioway.t.attrs import DType
 from aioway.t.sessions import Cost
 lazy from aioway.t import clone_fake_tensor
 
-from .aten import Aten
+from .faten import Faten
 
 __all__ = ["BooleanMasking", "IntSelect"]
 
 
-class _BaseGetItem(Aten, abc.ABC):
+class _BaseGetItem(Faten, abc.ABC):
     self: torch.Tensor
     indices: list[torch.Tensor]
 
