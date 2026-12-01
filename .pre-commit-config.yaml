@@ -3,16 +3,18 @@ repos:
     hooks:
       - id: isort
         name: isort
-        entry: pdm run isort .
+        entry: isort
         language: system
-        pass_filenames: false
+        types: [python]
+
       - id: black
         name: black
-        entry: pdm run black .
+        entry: black
         language: system
-        pass_filenames: false
+        types: [python]
+
       - id: pyrefly
         name: pyrefly
-        entry: pdm run pyrefly check src notebooks tests
+        entry: pyrefly check
         language: system
-        pass_filenames: false
+        types: [python]
