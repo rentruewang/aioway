@@ -5,9 +5,9 @@ OS := $(shell uname -s)
 PYTEST_FLAGS := 
 PYTHON_VERSION :=
 CHECK :=
-CHECK_FLAG := $(if $(CHECK),--check,)
+export CHECK_FLAG := $(if $(CHECK),--check,)
 SUDO := sudo -E
-PYREFLY_ARGS := 
+export PYREFLY_ARGS :=
 
 # Running in GitHub Actions
 ifeq ($(GITHUB_ACTIONS),true)
@@ -54,15 +54,17 @@ sync:
 pytest:
 	@$(SH) pdm run pytest $(PYTEST_FLAGS)
 
+format:
+	@$(SH) pdm run pre-commit run --all-files
+
 black:
-	@$(SH) pdm run black . $(CHECK_FLAG)
+	@$(SH) pdm run pre-commit run black --all-files
 
 isort:
-	@$(SH) pdm run isort . $(CHECK_FLAG)
+	@$(SH) pdm run pre-commit run isort --all-files
 
 pyrefly:
-	@$(SH) pdm run pyrefly check src notebooks tests $(PYREFLY_ARGS)
-
+	@$(SH) pdm run pre-commit run pyrefly --all-files
 
 website:
 	@$(SH) pdm run zensical build --clean

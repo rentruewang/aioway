@@ -53,6 +53,7 @@ checks = [
     "black>=26",
     "isort>=8",
     "pyrefly>=1",
+    "pre-commit>=4",
 ]
 tests = [
     "pytest>=9",
