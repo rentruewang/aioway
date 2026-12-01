@@ -54,6 +54,9 @@ sync:
 pytest:
 	@$(SH) pdm run pytest $(PYTEST_FLAGS)
 
+format:
+	@$(SH) pdm run pre-commit run --all-files
+
 black:
 	@$(SH) pdm run black . $(CHECK_FLAG)
 
@@ -62,7 +65,6 @@ isort:
 
 pyrefly:
 	@$(SH) pdm run pyrefly check src notebooks tests $(PYREFLY_ARGS)
-
 
 website:
 	@$(SH) pdm run zensical build --clean

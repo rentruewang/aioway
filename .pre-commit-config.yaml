@@ -1,0 +1,18 @@
+repos:
+  - repo: local
+    hooks:
+      - id: isort
+        name: isort
+        entry: pdm run isort .
+        language: system
+        pass_filenames: false
+      - id: black
+        name: black
+        entry: pdm run black .
+        language: system
+        pass_filenames: false
+      - id: pyrefly
+        name: pyrefly
+        entry: pdm run pyrefly check src notebooks tests
+        language: system
+        pass_filenames: false
