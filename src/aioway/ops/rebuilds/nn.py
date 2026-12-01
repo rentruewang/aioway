@@ -2,181 +2,123 @@
 
 "`Init`s wrapping `torch.nn.init`."
 
-import abc
 import typing
+from collections import abc as cabc
 
 import torch
 from torch.nn import init as nn_init
 
 from .bases import Init
 
-__all__ = [
-    "NnInit",
-    "ConstantInit",
-    "ZerosInit",
-    "OnesInit",
-    "UniformInit",
-    "NormalInit",
-    "TruncNormalInit",
-    "XavierUniformInit",
-    "XavierNormalInit",
-    "KaimingUniformInit",
-    "KaimingNormalInit",
-    "OrthogonalInit",
-]
+__all__ = ["NnInit"]
 
 
-class NnInit(Init, abc.ABC):
-    "Base for `Init`s wrapping `torch.nn.init`. Ignores the name."
+type _Mode = typing.Literal["fan_in", "fan_out"]
 
-    @typing.final
+
+class NnInit(Init):
+    """
+    Wraps a `torch.nn.init` function. Ignores the name.
+
+    Use the classmethods (e.g. `NnInit.zeros()`) to create.
+    """
+
+    torch_init: cabc.Callable[..., typing.Any]
+    "The `torch.nn.init` function, called as `torch_init(tensor, *args, **kwargs)`."
+
+    args: tuple[typing.Any, ...] = ()
+    "Positional arguments after the tensor."
+
+    kwargs: frozendict[str, typing.Any] = frozendict()
+    "Keyword arguments."
+
     def init(self, name: str, tensor: torch.Tensor, /) -> None:
         _ = name
-        self._torch_nn_init(tensor)
+        self.torch_init(tensor, *self.args, **self.kwargs)
 
-    @abc.abstractmethod
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        raise NotImplementedError
+    # Constant inits ====
 
+    @classmethod
+    def constant(cls, val: float) -> typing.Self:
+        "Wraps `torch.nn.init.constant_`."
 
-class ConstantInit(NnInit):
-    "Wraps `torch.nn.init.constant_`."
+        return cls(torch_init=nn_init.constant_, args=(val,))
 
-    val: float
-    "The fill value."
+    @classmethod
+    def zeros(cls) -> typing.Self:
+        "Wraps `torch.nn.init.zeros_`."
 
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.constant_(tensor, self.val)
+        return cls(torch_init=nn_init.zeros_)
 
+    @classmethod
+    def ones(cls) -> typing.Self:
+        "Wraps `torch.nn.init.ones_`."
 
-class ZerosInit(NnInit):
-    "Wraps `torch.nn.init.zeros_`."
+        return cls(torch_init=nn_init.ones_)
 
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.zeros_(tensor)
+    # Random inits ====
 
+    @classmethod
+    def uniform(cls, a: float = 0.0, b: float = 1.0) -> typing.Self:
+        "Wraps `torch.nn.init.uniform_`, between `a` and `b`."
 
-class OnesInit(NnInit):
-    "Wraps `torch.nn.init.ones_`."
+        return cls(torch_init=nn_init.uniform_, kwargs=frozendict(a=a, b=b))
 
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.ones_(tensor)
+    @classmethod
+    def normal(cls, mean: float = 0.0, std: float = 1.0) -> typing.Self:
+        "Wraps `torch.nn.init.normal_`."
 
+        return cls(torch_init=nn_init.normal_, kwargs=frozendict(mean=mean, std=std))
 
-# Random inits ====
+    @classmethod
+    def trunc_normal(
+        cls, mean: float = 0.0, std: float = 1.0, a: float = -2.0, b: float = 2.0
+    ) -> typing.Self:
+        "Wraps `torch.nn.init.trunc_normal_`, values outside `[a, b]` are redrawn."
 
-
-class UniformInit(NnInit):
-    "Wraps `torch.nn.init.uniform_`."
-
-    a: float = 0.0
-    "Lower bound."
-
-    b: float = 1.0
-    "Upper bound."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.uniform_(tensor, a=self.a, b=self.b)
-
-
-class NormalInit(NnInit):
-    "Wraps `torch.nn.init.normal_`."
-
-    mean: float = 0.0
-    "Mean of the normal distribution."
-
-    std: float = 1.0
-    "Standard deviation of the normal distribution."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.normal_(tensor, mean=self.mean, std=self.std)
-
-
-class TruncNormalInit(NnInit):
-    "Wraps `torch.nn.init.trunc_normal_`."
-
-    mean: float = 0.0
-    "Mean of the normal distribution."
-
-    std: float = 1.0
-    "Standard deviation of the normal distribution."
-
-    a: float = -2.0
-    "Lower cutoff, values below are redrawn."
-
-    b: float = 2.0
-    "Upper cutoff, values above are redrawn."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.trunc_normal_(tensor, mean=self.mean, std=self.std, a=self.a, b=self.b)
-
-
-# Fan-scaled inits (at least 2 dims, so no biases nor norms) ====
-
-
-class XavierUniformInit(NnInit):
-    "Wraps `torch.nn.init.xavier_uniform_`."
-
-    gain: float = 1.0
-    "Scaling factor."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.xavier_uniform_(tensor, gain=self.gain)
-
-
-class XavierNormalInit(NnInit):
-    "Wraps `torch.nn.init.xavier_normal_`."
-
-    gain: float = 1.0
-    "Scaling factor."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.xavier_normal_(tensor, gain=self.gain)
-
-
-class KaimingUniformInit(NnInit):
-    "Wraps `torch.nn.init.kaiming_uniform_`."
-
-    a: float = 0.0
-    "Negative slope of the rectifier after this layer (only for `leaky_relu`)."
-
-    mode: typing.Literal["fan_in", "fan_out"] = "fan_in"
-    "`fan_in` preserves the variance in the forward pass, `fan_out` in the backward."
-
-    nonlinearity: str = "leaky_relu"
-    "The activation after this layer, used to pick the gain."
-
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nonlinearity: typing.Any = self.nonlinearity
-        nn_init.kaiming_uniform_(
-            tensor, a=self.a, mode=self.mode, nonlinearity=nonlinearity
+        return cls(
+            torch_init=nn_init.trunc_normal_,
+            kwargs=frozendict(mean=mean, std=std, a=a, b=b),
         )
 
+    # Fan-scaled inits (at least 2 dims, so no biases nor norms) ====
 
-class KaimingNormalInit(NnInit):
-    "Wraps `torch.nn.init.kaiming_normal_`."
+    @classmethod
+    def xavier_uniform(cls, gain: float = 1.0) -> typing.Self:
+        "Wraps `torch.nn.init.xavier_uniform_`."
 
-    a: float = 0.0
-    "Negative slope of the rectifier after this layer (only for `leaky_relu`)."
+        return cls(torch_init=nn_init.xavier_uniform_, kwargs=frozendict(gain=gain))
 
-    mode: typing.Literal["fan_in", "fan_out"] = "fan_in"
-    "`fan_in` preserves the variance in the forward pass, `fan_out` in the backward."
+    @classmethod
+    def xavier_normal(cls, gain: float = 1.0) -> typing.Self:
+        "Wraps `torch.nn.init.xavier_normal_`."
 
-    nonlinearity: str = "leaky_relu"
-    "The activation after this layer, used to pick the gain."
+        return cls(torch_init=nn_init.xavier_normal_, kwargs=frozendict(gain=gain))
 
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nonlinearity: typing.Any = self.nonlinearity
-        nn_init.kaiming_normal_(
-            tensor, a=self.a, mode=self.mode, nonlinearity=nonlinearity
+    @classmethod
+    def kaiming_uniform(
+        cls, a: float = 0.0, mode: _Mode = "fan_in", nonlinearity: str = "leaky_relu"
+    ) -> typing.Self:
+        "Wraps `torch.nn.init.kaiming_uniform_`."
+
+        return cls(
+            torch_init=nn_init.kaiming_uniform_,
+            kwargs=frozendict(a=a, mode=mode, nonlinearity=nonlinearity),
         )
 
+    @classmethod
+    def kaiming_normal(
+        cls, a: float = 0.0, mode: _Mode = "fan_in", nonlinearity: str = "leaky_relu"
+    ) -> typing.Self:
+        "Wraps `torch.nn.init.kaiming_normal_`."
 
-class OrthogonalInit(NnInit):
-    "Wraps `torch.nn.init.orthogonal_`."
+        return cls(
+            torch_init=nn_init.kaiming_normal_,
+            kwargs=frozendict(a=a, mode=mode, nonlinearity=nonlinearity),
+        )
 
-    gain: float = 1.0
-    "Scaling factor."
+    @classmethod
+    def orthogonal(cls, gain: float = 1.0) -> typing.Self:
+        "Wraps `torch.nn.init.orthogonal_`."
 
-    def _torch_nn_init(self, tensor: torch.Tensor, /) -> None:
-        nn_init.orthogonal_(tensor, gain=self.gain)
+        return cls(torch_init=nn_init.orthogonal_, kwargs=frozendict(gain=gain))
