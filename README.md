@@ -10,7 +10,7 @@
 
 # 🛣️ AioWay
 
-> Developer support: [![](https://dcbadge.limes.pink/api/server/CEsuw3TRN)](https://discord.gg/CEsuw3TRN)
+> Development: [![](https://dcbadge.limes.pink/api/server/CEsuw3TRN)](https://discord.gg/CEsuw3TRN)
 
 > AI on the way,
 > build transparent deep learning pipelines with an optimizing compiler approach.
@@ -18,7 +18,8 @@
 ## 🥅 Our goal
 
 - 🎁 Make deep learning transparent and controllable (white box).
-- 🕵️ Cheap & fast & scalable analysis to augment other tools, including agents.
+- 🕵️ Cheap & fast & scalable analysis to augment agents amongst other tools.
+- 🌉 Works across all architectures in deep learning.
 
 ## [🌟 Give us a star][star]!
 
