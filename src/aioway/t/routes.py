@@ -9,8 +9,8 @@ import typing
 import loguru as L
 import rich
 
-from .faten import FatenThunk
 from .attrs import replace_tensors_with_attr
+from .faten import FatenThunk
 from .overrides import (
     TorchDispMode,
     TorchDispThunk,
