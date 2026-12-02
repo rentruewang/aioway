@@ -8,6 +8,7 @@ from rich import progress
 from torch import nn, optim
 
 from aioway._signs import Param
+from aioway.cmds.metrics import Metric
 from aioway.io import Dset
 from aioway.ops import (
     BackwardOp,
@@ -23,7 +24,6 @@ from aioway.ops import (
 )
 from aioway.t import Pair
 
-from ..metrics import Metric
 from .callbacks import Callback, State
 
 __all__ = ["Train", "Eval"]
