@@ -6,10 +6,9 @@ import typing
 from collections import abc as cabc
 
 import tensordict as td
-import torch
 from torch import nn
 
-from aioway.t import NotNullDomain, TDictDomain, TensorDomain
+from aioway.t import NotNullDomain, TDictDomain
 
 from .ariths import CountMetric, MaxMetric, MeanMetric, MinMetric, StdMetric
 from .metrics import Metric
@@ -17,9 +16,10 @@ from .metrics import Metric
 __all__ = ["ColStatMetric"]
 
 
-class ColStatMetric(Metric[torch.Tensor, td.TensorDict]):
+class ColStatMetric(Metric[typing.Any, td.TensorDict]):
     """
-    Many metrics on the same tensor, the results in a `TensorDict` by name.
+    Many metrics on the same batch, the results in a `TensorDict` by name.
+    Each metric checks the batch against its own input domain.
 
     Defaults to a column of `pd.DataFrame.describe`, without percentiles.
     """
@@ -46,8 +46,8 @@ class ColStatMetric(Metric[torch.Tensor, td.TensorDict]):
         self.metrics: cabc.Mapping[str, Metric] = module
 
     @typing.override
-    def _input_domain(self) -> NotNullDomain[torch.Tensor]:
-        return TensorDomain()
+    def _input_domain(self) -> NotNullDomain:
+        return NotNullDomain()
 
     @typing.override
     def _output_domain(self) -> NotNullDomain[td.TensorDict]:
@@ -56,7 +56,7 @@ class ColStatMetric(Metric[torch.Tensor, td.TensorDict]):
         )
 
     @typing.override
-    def _update(self, batch: torch.Tensor, /) -> None:
+    def _update(self, batch: td.TensorDict, /) -> None:
         for metric in self.metrics.values():
             metric.update(batch)
 
