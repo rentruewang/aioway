@@ -173,7 +173,11 @@ class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
 
 
 class ListDomain(TensorDomain):
-    "`inner` values in order, `[L, ...]`."
+    """
+    `ListDomain` mainly serves as a marker for a dimension of a tensor.
+
+    `inner` values in order, `[L, ...]`.
+    """
 
     inner: Domain = AnyDomain()
     "The type for the elements."
