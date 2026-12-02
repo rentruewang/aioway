@@ -107,6 +107,7 @@ class Eval:
         )
 
         eval_step = self.eval_step(model, loss)
+        metric_update = metric.update if metric is not None else lambda pair: None
 
         losses: list[float] = []
         with _set_training_mode(model, to=False), DagOpExec.enable():
@@ -114,12 +115,9 @@ class Eval:
                 logits, value = eval_step(batch.input, batch.target)
                 losses.append(value.item())
 
-                if metric is not None:
-                    metric.update(
-                        Pair(
-                            input=logits, target=batch.target, batch_size=[len(logits)]
-                        )
-                    )
+                metric_update(
+                    Pair(input=logits, target=batch.target, batch_size=[len(logits)])
+                )
 
         return sum(losses) / len(losses)
 
