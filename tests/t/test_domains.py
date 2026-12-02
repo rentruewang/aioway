@@ -8,23 +8,27 @@ import torch
 
 from aioway.t import (
     AnyDomain,
+    AxisOrdering,
     DTypeFamilyMixin,
     FloatTensorDomain,
     IntTensorDomain,
     InvalidValueForDomain,
-    ListDomain,
+    LeafTNode,
     Pair,
     PairDomain,
     RangeMixin,
     RequiresGradMixin,
     ScoreTensorDomain,
     SizedListDomain,
-    SizedSpatialDomain,
-    SpatialDomain,
     TDictDomain,
-    TemporalDomain,
     TensorDomain,
     TensorItemDomain,
+    TensorListDomain,
+    TList,
+    TListDomain,
+    TNodeDomain,
+    TSet,
+    TSetDomain,
     fake_mode,
     grid_of,
     image,
@@ -33,13 +37,21 @@ from aioway.t import (
     video,
 )
 
+TEMPORAL = AxisOrdering.TEMPORAL
+SPATIAL = AxisOrdering.SPATIAL
+
+
+def _leaf() -> LeafTNode:
+    data = td.TensorDict(x=torch.rand(2, 3), batch_size=[2])
+    return LeafTNode(data=data, batch_size=[2])
+
 
 def _fake(*shape: int) -> torch.Tensor:
     with fake_mode():
         return torch.empty(*shape)
 
 
-class TestHierarchy:
+class TestExtends:
     def test_equal_domains_same_type(self):
         assert SizedListDomain(length=4) == SizedListDomain(length=4)
         assert len({SizedListDomain(length=4), SizedListDomain(length=4)}) == 1
@@ -50,19 +62,27 @@ class TestHierarchy:
         [
             (sized_image(3, 4, 5), sized_image(3, 4, 5)),
             (sized_image(3, 4, 5), image()),
-            (sized_image(3, 4, 5), ListDomain()),
             (sized_image(3, 4, 5), TensorDomain()),
             (sized_video(2, 3, 4, 5), video()),
-            (TemporalDomain(), ListDomain()),
-            (SpatialDomain(), ListDomain()),
-            (SizedSpatialDomain(length=4), SpatialDomain()),
-            (SizedSpatialDomain(length=4), SizedListDomain(length=4)),
-            (ListDomain(SpatialDomain()), ListDomain(ListDomain())),
-            (grid_of(), ListDomain(ListDomain())),
-            (video(), TemporalDomain()),
+            (TensorListDomain(ordering=TEMPORAL), TensorListDomain()),
+            (TensorListDomain(ordering=SPATIAL), TensorListDomain()),
+            (
+                SizedListDomain(ordering=SPATIAL, length=4),
+                TensorListDomain(ordering=SPATIAL),
+            ),
+            (SizedListDomain(ordering=SPATIAL, length=4), SizedListDomain(length=4)),
+            (
+                TensorListDomain(TensorListDomain(ordering=SPATIAL)),
+                TensorListDomain(TensorListDomain()),
+            ),
+            (grid_of(), TensorListDomain(TensorListDomain())),
+            (sized_video(2, 3, 4, 5), video()),
             (video(), AnyDomain()),
             (TensorItemDomain(), TensorDomain()),
-            (ListDomain(PairDomain()), ListDomain()),
+            (TListDomain(FloatTensorDomain()), TListDomain()),
+            (TListDomain(ordering=TEMPORAL), TListDomain()),
+            (TSetDomain(FloatTensorDomain()), TSetDomain()),
+            (TNodeDomain(TDictDomain({"x": FloatTensorDomain()})), TNodeDomain()),
         ],
     )
     def test_sub_domain(self, domain, ancestor):
@@ -74,11 +94,16 @@ class TestHierarchy:
             (image(), sized_image(3, 4, 5)),
             (sized_image(3, 4, 5), sized_image(3, 5, 4)),
             (sized_image(3, 4, 5), video()),
-            (TemporalDomain(), SpatialDomain()),
-            (ListDomain(), TemporalDomain()),
-            (SizedSpatialDomain(length=4), SizedSpatialDomain(length=5)),
-            (ListDomain(ListDomain()), grid_of()),
-            (TensorDomain(), ListDomain()),
+            (TensorListDomain(ordering=TEMPORAL), TensorListDomain(ordering=SPATIAL)),
+            (TensorListDomain(), TensorListDomain(ordering=TEMPORAL)),
+            (
+                SizedListDomain(ordering=SPATIAL, length=4),
+                SizedListDomain(ordering=SPATIAL, length=5),
+            ),
+            (TensorListDomain(TensorListDomain()), grid_of()),
+            (TensorDomain(), TensorListDomain()),
+            (TListDomain(), TensorDomain()),
+            (TListDomain(), TensorListDomain()),
         ],
     )
     def test_not_sub_domain(self, domain, other):
@@ -109,14 +134,17 @@ class TestRealValues:
         [
             (AnyDomain(), torch.rand(2)),
             (TensorDomain(), torch.rand(2)),
-            (ListDomain(), torch.rand(2)),
-            (ListDomain(ListDomain()), torch.rand(2, 3)),
+            (TensorListDomain(), torch.rand(2)),
+            (TensorListDomain(TensorListDomain()), torch.rand(2, 3)),
             (grid_of(), torch.rand(4, 5)),
             (image(), torch.rand(2, 3, 4, 5)),
             (sized_image(3, 4, 5), torch.rand(2, 3, 4, 5)),
             (sized_image(3, 4, 5), torch.rand(3, 4, 5)),
             (sized_image(3, 4, 5), torch.rand(6, 2, 3, 4, 5)),
             (sized_video(2, 3, 4, 5), torch.rand(1, 2, 3, 4, 5)),
+            (TListDomain(FloatTensorDomain()), TList([torch.rand(2), torch.rand(3)])),
+            (TSetDomain(FloatTensorDomain()), TSet([torch.rand(2)])),
+            (TNodeDomain(TDictDomain({"x": TensorDomain()})), _leaf()),
         ],
     )
     def test_accepts(self, domain, value):
@@ -128,12 +156,16 @@ class TestRealValues:
         [
             (AnyDomain(), "anything"),
             (TensorDomain(), [1, 2]),
-            (ListDomain(), torch.tensor(1.0)),
+            (TensorListDomain(), torch.tensor(1.0)),
             (grid_of(), torch.rand(4)),
             (image(), torch.rand(4, 5)),
             (sized_image(3, 4, 5), torch.rand(2, 3, 5, 4)),
             (video(), torch.rand(3, 4, 5)),
             (sized_video(3, 3, 4, 5), torch.rand(1, 2, 3, 4, 5)),
+            (TListDomain(), torch.rand(2)),
+            (TListDomain(IntTensorDomain()), TList([torch.rand(2)])),
+            (TSetDomain(IntTensorDomain()), TSet([torch.rand(2)])),
+            (TNodeDomain(TDictDomain({"y": TensorDomain()})), _leaf()),
         ],
     )
     def test_rejects(self, domain, value):
@@ -159,7 +191,7 @@ class TestFakeValues:
 # Tensor mixins ====
 
 
-class _FloatList(DTypeFamilyMixin, ListDomain):
+class _FloatList(DTypeFamilyMixin, TensorListDomain):
     "A float list, to check the mixin composes with lists."
 
 
@@ -286,6 +318,9 @@ class TestDictDomain:
         lambda: video(),
         lambda: PairDomain(FloatTensorDomain(), IntTensorDomain()),
         lambda: TDictDomain({"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}),
+        lambda: TListDomain(FloatTensorDomain(), TEMPORAL),
+        lambda: TSetDomain(FloatTensorDomain()),
+        lambda: TNodeDomain(TDictDomain({"x": FloatTensorDomain()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:

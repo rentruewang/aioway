@@ -10,13 +10,47 @@ from collections import abc as cabc
 from aioway.t.cols import is_tensor_container
 from aioway.t.overrides import has_real
 
-__all__ = ["Domain", "InvalidValueForDomain", "AnyDomain", "JointDomain"]
+__all__ = ["Extends", "Domain", "InvalidValueForDomain", "AnyDomain", "JointDomain"]
 
 
 class InvalidValueForDomain(ValueError):
     """
     This error is raised if the value is not accepted.
     """
+
+
+class Extends:
+    """
+    Covariant comparison helper. When comparing "is-a" relationship,
+    A search is performed on `__extends__` property, until it yields the RHS or stops.
+    If RHS is yielded, is-a is true, else is false.
+
+    Fields that are `Extends` are compared covariantly in `Domain`s.
+    """
+
+    @property
+    def __extends__(self) -> list[typing.Any]:
+        """
+        The immediate bases that this extends.
+        """
+
+        return []
+
+    def __gt__(self, other: typing.Any, /) -> bool:
+        return other.__lt__(self)
+
+    def __ge__(self, other: typing.Any, /) -> bool:
+        return other.__le__(self)
+
+    def __le__(self, other: typing.Any, /) -> bool:
+        return self == other or self < other
+
+    def __lt__(self, other: typing.Any, /) -> bool:
+        """
+        Check if `self` is strictly under `other`.
+        """
+
+        return self != other and any(base <= other for base in self.__extends__)
 
 
 @typing.dataclass_transform(frozen_default=True, field_specifiers=(dcls.field,))
@@ -26,7 +60,7 @@ class _DomainDclsMixin:
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
+class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
     """
     The base type for `Domain`s.
 
@@ -53,15 +87,6 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
         """
 
         return []
-
-    def __gt__(self, domain: Domain[T]) -> bool:
-        return domain.__lt__(self)
-
-    def __ge__(self, domain: Domain[T]) -> bool:
-        return domain.__le__(self)
-
-    def __le__(self, domain: Domain[T]) -> bool:
-        return self == domain or self < domain
 
     def __lt__(self, domain: Domain[T]) -> bool:
         """
@@ -118,13 +143,13 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
 
 def _field_is_covariant(ours, theirs) -> bool:
     """
-    `Domain` fields must be sub domains, other fields must be equal.
+    `Extends` fields (e.g. `Domain`s) must be under theirs, other fields must be equal.
     """
 
-    if isinstance(ours, Domain) != isinstance(theirs, Domain):
-        raise AssertionError(f"Both must be domains or both not be. {ours=}, {theirs=}")
+    if isinstance(ours, Extends) != isinstance(theirs, Extends):
+        raise AssertionError(f"Both must be extends or both not be. {ours=}, {theirs=}")
 
-    if isinstance(ours, Domain):
+    if isinstance(ours, Extends):
         return ours <= theirs
 
     # For normal field, they must be equal.
