@@ -25,22 +25,26 @@ class ModuleWeights(Init):
     folder: pathlib.Path
     "The folder of this version, a `tensordict` memmap."
 
-    fallback: Init = dcls.field(default_factory=NoInit)
+    default: Init = dcls.field(default_factory=NoInit)
     "For the names not in this version."
 
     def init(self, name: str, tensor: torch.Tensor, /) -> None:
         saved = td.TensorDict.load_memmap(self.folder)
 
-        if name not in saved.keys():
-            self.fallback(name, tensor)
-            return
-
-        tensor.copy_(saved[name])
+        if name in saved.keys():
+            # Copy due to memmap.
+            tensor.copy_(saved[name])
+        else:
+            self.default(name, tensor)
 
 
 @dcls.dataclass(frozen=True)
 class WeightStore:
-    "A list of `Version`s, stored as `<root>/v<index>` folders."
+    """
+    A list of `Version`s, stored as `<root>/v<index>` folders.
+
+    Exposes a `list` like API.
+    """
 
     root: pathlib.Path
 
