@@ -4,7 +4,6 @@
 
 import dataclasses as dcls
 import pathlib
-from collections import abc as cabc
 
 import tensordict as td
 import torch
