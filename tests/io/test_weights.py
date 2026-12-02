@@ -46,7 +46,7 @@ def test_load_some(store, model):
     store.append(saved)
     bigger = nn.Sequential(nn.Linear(3, 4), nn.Linear(4, 4, bias=False))
 
-    init = dcls.replace(store[-1], fallback=NnInit.ones())
+    init = dcls.replace(store[-1], default=NnInit.ones())
     new = ModuleRebuilder(init)(bigger)
 
     assert torch.equal(_cast_tensor(new[0].weight), _cast_tensor(saved[0].weight))
