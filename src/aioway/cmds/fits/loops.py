@@ -2,6 +2,7 @@
 
 import contextlib
 import dataclasses as dcls
+from collections import abc as cabc
 
 import torch
 from rich import progress
@@ -21,7 +22,9 @@ from aioway.ops import (
     OpFunc,
     StepOp,
 )
+from aioway.t import Pair
 
+from ..metrics import Metric
 from .callbacks import Callback, State
 
 __all__ = ["Train", "Eval"]
@@ -81,26 +84,42 @@ class Train:
 
 @dcls.dataclass(frozen=True)
 class Eval:
-    "The loss's mean over a `Dset`'s batches, in eval mode, without gradients: validation and test alike."
+    """The loss's mean over a `Dset`'s batches, in eval mode, without gradients: validation and test alike.
+    `metrics` (e.g. `Accuracy`) are updated in place with `(logits, target)` per batch, read them with `compute()`."""
 
     batch_size: int
 
-    def __call__(self, model: nn.Module, loss, dset: Dset) -> float:
+    def __call__(
+        self,
+        model: nn.Module,
+        loss,
+        dset: Dset,
+        metrics: cabc.Sequence[Metric] = (),
+    ) -> float:
         loader = dset.to_dataloader(
             batch_size=self.batch_size, shuffle=False, collate_fn=dset.collate_fn
         )
 
         eval_step = self.eval_step(model, loss)
 
-        with _set_training_mode(model, to=False), torch.no_grad():
-            losses = [eval_step(batch.input, batch.target).item() for batch in loader]
+        losses: list[float] = []
+        with _set_training_mode(model, to=False), torch.no_grad(), DagOpExec.enable():
+            for batch in loader:
+                logits, value = eval_step(batch.input, batch.target)
+                losses.append(value.item())
+
+                pair = Pair(input=logits, target=batch.target, batch_size=[len(logits)])
+                for metric in metrics:
+                    metric.update(pair)
+
         return sum(losses) / len(losses)
 
     def eval_step(self, model: nn.Module, loss) -> OpFunc:
-        "`(input, target) -> loss`, no effects."
+        "`(input, target) -> (logits, loss)`, no effects."
 
         logits = ModuleThunkOp(model, (_input("input"),), {})
-        return OpFunc(CallOp(loss, (logits, _input("target")), {}))
+        value = CallOp(loss, (logits, _input("target")), {})
+        return OpFunc(GatherOp((logits, value)))
 
 
 # helpers ====

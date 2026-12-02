@@ -9,7 +9,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import AccuracyOp, Op, OpDomainMismatch, ScoreOp, TensorOp, ValueOp
+from aioway.ops import Op, OpDomainMismatch, ScoreOp, TensorOp, ValueOp
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -116,7 +116,6 @@ def _scores():
     yield SameShapeLossOp(nn.MSELoss(), _randn(8, 4), _randn(8, 4))
     yield SameShapeLossOp(nn.BCEWithLogitsLoss(), _randn(8, 4), _bits(8, 4))
     yield ClassLossOp(nn.CrossEntropyLoss(), _randn(8, 3), _classes(8, 3))
-    yield AccuracyOp(_randn(8, 3), _classes(8, 3))
 
 
 @pytest.fixture(params=_scores(), ids=lambda score: type(score).__name__)
@@ -141,7 +140,7 @@ def _replace_first_input(score: ScoreOp, op: Op) -> ScoreOp:
 
 
 class TestLoss:
-    "Losses (and `AccuracyOp`), scores of an input and a target."
+    "Losses, scores of an input and a target."
 
     def test_score_is_a_number(self, score: ScoreOp):
         assert score().shape == ()
@@ -167,8 +166,3 @@ class TestLoss:
         logits = _floats(torch.zeros(8, 3))
         op = ClassLossOp(nn.CrossEntropyLoss(), logits, _classes(8, 3))
         tt.assert_close(op(), torch.tensor(math.log(3)))
-
-    def test_accuracy_half(self):
-        logits = _floats(torch.tensor([[1.0, 0.0], [1.0, 0.0]]))
-        target = _ints(torch.tensor([0, 1]))
-        tt.assert_close(AccuracyOp(logits, target)(), torch.tensor(0.5))

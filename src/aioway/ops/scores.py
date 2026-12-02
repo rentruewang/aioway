@@ -8,19 +8,11 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t import (
-    FloatTensorDomain,
-    IntTensorDomain,
-    NotNullDomain,
-    ScoreTensorDomain,
-)
+from aioway.t import ScoreTensorDomain
 
-from .ops import ExprOp, Op
+from .ops import ExprOp
 
-__all__ = [
-    "ScoreOp",
-    "AccuracyOp",
-]
+__all__ = ["ScoreOp"]
 
 
 class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
@@ -31,27 +23,3 @@ class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
     @typing.override
     def _infer_domain(self) -> ScoreTensorDomain:
         return ScoreTensorDomain()
-
-
-class AccuracyOp(ScoreOp):
-    """
-    `(logits: float tensor, target: classes) -> fraction correct`.
-
-    Reported and selected on, never differentiated: a loss stands in for it in training.
-    """
-
-    logits: Op[torch.Tensor]
-    "The logits, classes on dim 1."
-
-    target: Op[torch.Tensor]
-    "The classes."
-
-    @property
-    @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
-        return [FloatTensorDomain(), IntTensorDomain()]
-
-    @typing.override
-    def execute(self) -> torch.Tensor:
-        correct = self.logits().argmax(dim=1) == self.target()
-        return correct.float().mean()
