@@ -46,18 +46,18 @@ def test_pair_domain_fields():
 class TestDictDomain:
     def test_check(self):
         tdict = td.TensorDict(x=torch.rand(2, 3), y=torch.arange(2), batch_size=[2])
-        TDictDomain({"x": FloatTensorDomain()}).check(tdict)
+        TDictDomain.from_mapping({"x": FloatTensorDomain()}).check(tdict)
 
         with pytest.raises(InvalidValueForDomain):
-            TDictDomain({"x": IntTensorDomain()}).check(tdict)
+            TDictDomain.from_mapping({"x": IntTensorDomain()}).check(tdict)
 
         with pytest.raises(InvalidValueForDomain):
-            TDictDomain({"z": TensorDomain()}).check(tdict)
+            TDictDomain.from_mapping({"z": TensorDomain()}).check(tdict)
 
     def test_hierarchy(self):
-        floats = TDictDomain({"x": FloatTensorDomain()})
-        tensors = TDictDomain({"x": TensorDomain()})
+        floats = TDictDomain.from_mapping({"x": FloatTensorDomain()})
+        tensors = TDictDomain.from_mapping({"x": TensorDomain()})
 
         assert floats <= tensors
         assert not (tensors <= floats)
-        assert not (floats <= TDictDomain({"y": TensorDomain()}))
+        assert not (floats <= TDictDomain.from_mapping({"y": TensorDomain()}))

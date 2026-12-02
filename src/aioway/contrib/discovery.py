@@ -33,7 +33,9 @@ def batch_domain(item: typing.Any, /) -> NotNullDomain:
 
     if td.is_tensor_collection(item):
         tdict = tcol_to_tdict(item)
-        return TDictDomain({key: batch_domain(val) for key, val in tdict.items()})
+        return TDictDomain.from_mapping(
+            {key: batch_domain(val) for key, val in tdict.items()}
+        )
 
     return NotImplemented
 

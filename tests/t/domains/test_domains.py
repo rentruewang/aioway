@@ -32,10 +32,12 @@ from aioway.t import (
         lambda: sized_image(3, 4, 5),
         lambda: video(),
         lambda: PairDomain(FloatTensorDomain(), IntTensorDomain()),
-        lambda: TDictDomain({"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}),
+        lambda: TDictDomain.from_mapping(
+            {"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}
+        ),
         lambda: TListDomain(FloatTensorDomain(), AxisOrdering.TEMPORAL),
         lambda: TSetDomain(FloatTensorDomain()),
-        lambda: TNodeDomain(TDictDomain({"x": FloatTensorDomain()})),
+        lambda: TNodeDomain(TDictDomain.from_mapping({"x": FloatTensorDomain()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:

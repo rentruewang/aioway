@@ -96,6 +96,16 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         return []
 
+    @property
+    def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
+        """
+        The fields used for covariance comparison (type args).
+
+        Default to dataclass fields.
+        """
+
+        return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
+
     def __lt__(self, domain: Domain[T]) -> bool:
         """
         Check if `self` is a strict sub domain of `domain`.
@@ -113,11 +123,14 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         # Type is equal. E.g. `list[Image] <= list[Any]`.
         # Drop the container, compare if `Image <= Any`.
-        # Any field that are non `Domain`s should be equal.
-        return all(
-            _field_is_covariant(getattr(self, f.name), getattr(domain, f.name))
-            for f in dcls.fields(self)
-        )
+        # Same keys, `Extends` fields covariant, other fields equal.
+        ours = self.__domain_fields__
+        theirs = domain.__domain_fields__
+
+        if ours.keys() != theirs.keys():
+            return False
+
+        return all(_field_is_covariant(val, theirs[key]) for key, val in ours.items())
 
     @abc.abstractmethod
     def check(self, obj: T, /) -> None:

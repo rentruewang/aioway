@@ -51,7 +51,9 @@ class ColStatMetric(Metric[torch.Tensor, td.TensorDict]):
 
     @typing.override
     def _output_domain(self) -> NotNullDomain[td.TensorDict]:
-        return TDictDomain({name: m.__domain__ for name, m in self.metrics.items()})
+        return TDictDomain.from_mapping(
+            {name: m.__domain__ for name, m in self.metrics.items()}
+        )
 
     @typing.override
     def _update(self, batch: torch.Tensor, /) -> None:

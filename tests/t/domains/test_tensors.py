@@ -78,7 +78,10 @@ class TestExtends:
             (TListDomain(FloatTensorDomain()), TListDomain()),
             (TListDomain(ordering=TEMPORAL), TListDomain()),
             (TSetDomain(FloatTensorDomain()), TSetDomain()),
-            (TNodeDomain(TDictDomain({"x": FloatTensorDomain()})), TNodeDomain()),
+            (
+                TNodeDomain(TDictDomain.from_mapping({"x": FloatTensorDomain()})),
+                TNodeDomain(),
+            ),
         ],
     )
     def test_sub_domain(self, domain, ancestor):
@@ -140,7 +143,7 @@ class TestRealValues:
             (sized_video(2, 3, 4, 5), torch.rand(1, 2, 3, 4, 5)),
             (TListDomain(FloatTensorDomain()), TList([torch.rand(2), torch.rand(3)])),
             (TSetDomain(FloatTensorDomain()), TSet([torch.rand(2)])),
-            (TNodeDomain(TDictDomain({"x": TensorDomain()})), _leaf()),
+            (TNodeDomain(TDictDomain.from_mapping({"x": TensorDomain()})), _leaf()),
         ],
     )
     def test_accepts(self, domain, value):
@@ -161,7 +164,7 @@ class TestRealValues:
             (TListDomain(), torch.rand(2)),
             (TListDomain(IntTensorDomain()), TList([torch.rand(2)])),
             (TSetDomain(IntTensorDomain()), TSet([torch.rand(2)])),
-            (TNodeDomain(TDictDomain({"y": TensorDomain()})), _leaf()),
+            (TNodeDomain(TDictDomain.from_mapping({"y": TensorDomain()})), _leaf()),
         ],
     )
     def test_rejects(self, domain, value):

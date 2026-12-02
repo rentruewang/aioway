@@ -25,7 +25,7 @@ def test_tensor(tensor, domain):
 
 def test_tensordict():
     tdict = td.TensorDict(x=torch.rand(4, 3), y=torch.arange(4), batch_size=[4])
-    assert batch_domain(tdict) == TDictDomain(
+    assert batch_domain(tdict) == TDictDomain.from_mapping(
         {"x": float_list(3), "y": IntItemDomain()}
     )
 

@@ -46,7 +46,9 @@ class ComposedDset(CompositeDset):
     def __domain__(self) -> TDictDomain:
         "The composed domain, one entry per `Dset`."
 
-        return TDictDomain({key: val.__domain__ for key, val in self.dsets.items()})
+        return TDictDomain.from_mapping(
+            {key: val.__domain__ for key, val in self.dsets.items()}
+        )
 
     @property
     def dsets(self) -> cabc.Mapping[str, Dset]:
@@ -99,7 +101,9 @@ class InputTargetLikeDset(IdxDset, abc.ABC):
 
     @property
     def __domain__(self) -> TDictDomain:
-        return TDictDomain({"input": self.input_domain, "target": self.target_domain})
+        return TDictDomain.from_mapping(
+            {"input": self.input_domain, "target": self.target_domain}
+        )
 
 
 class InputTargetDset(InputTargetLikeDset):
