@@ -7,12 +7,13 @@ from collections import abc as cabc
 
 import torch
 from torch import nn, optim
+from torch.nn import utils as nn_utils
 
 from aioway.t import Domain, TensorDomain, UnitDomain
 
 from .ops import EffectOp, Op
 
-__all__ = ["BackwardOp", "StepOp", "TrainStepOp"]
+__all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]
 
 
 class BackwardOp(EffectOp):
@@ -36,12 +37,37 @@ class BackwardOp(EffectOp):
         _backward(self.loss(), self.module)
 
 
+class ClipGradNormOp(EffectOp):
+    """
+    Clip `module`'s gradient norm to `max_norm`, after `backward`.
+    """
+
+    backward: EffectOp
+    "The backward to run after (explicit edge)."
+
+    module: nn.Module
+    "The module whose grads are clipped."
+
+    max_norm: float
+    "The max gradient norm."
+
+    @property
+    @typing.override
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
+        return [UnitDomain()]
+
+    @typing.override
+    def execute(self) -> None:
+        self.backward()
+        nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
+
+
 class StepOp(EffectOp):
     """
     Step the optimizer, after `backward`.
     """
 
-    backward: Op[None]
+    backward: EffectOp
     "The backward to run after (explicit edge)."
 
     optimizer: optim.Optimizer

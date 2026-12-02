@@ -7,7 +7,20 @@ import torch
 from rich import progress
 from torch import nn, optim
 
+from aioway._signs import Param
 from aioway.io import Dset
+from aioway.ops import (
+    BackwardOp,
+    CallOp,
+    ClipGradNormOp,
+    DagOpExec,
+    EffectOp,
+    FuncInputOp,
+    GatherOp,
+    ModuleThunkOp,
+    OpFunc,
+    StepOp,
+)
 
 from .callbacks import Callback, State
 
@@ -19,7 +32,8 @@ __all__ = ["Train", "Eval"]
 
 @dcls.dataclass(frozen=True)
 class Train:
-    """One pass of supervised training over a `Dset`: per batch, loss(model(input), target), backward, step.
+    """One pass of supervised training over a `Dset`.
+    The step is composed once as an `OpFunc` (forward, loss, backward, step), then run per batch.
     More epochs, validation and early stopping are for whoever calls it again."""
 
     batch_size: int
@@ -38,18 +52,28 @@ class Train:
         if self.progress_bar:
             loader = progress.track(loader)
 
-        with _set_training_mode(model, to=True):
+        train_step = self.train_step(model, optimizer, loss)
+
+        # `DagOpExec`: each `Op` runs once per step, s.t. the forward is shared by step and loss.
+        with _set_training_mode(model, to=True), DagOpExec.enable():
             for step, batch in enumerate(loader, 1):
-                value = loss(model(batch.input), batch.target)
-                optimizer.zero_grad()
-                value.backward()
-                if self.max_grad_norm is not None:
-                    nn.utils.clip_grad_norm_(model.parameters(), self.max_grad_norm)
-                optimizer.step()
+                _, value = train_step(batch.input, batch.target)
 
                 state = State(model, optimizer, step, value.item())
                 for cb in self.callbacks:
                     cb.on_step_end(state)
+
+    def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> OpFunc:
+        "`(input, target) -> (None, loss)`, with the backward and step as effects."
+
+        logits = ModuleThunkOp(model, (_input("input"),), {})
+        value = CallOp(loss, (logits, _input("target")), {})
+
+        backward: EffectOp = BackwardOp(value, model)
+        if self.max_grad_norm is not None:
+            backward = ClipGradNormOp(backward, model, self.max_grad_norm)
+
+        return OpFunc(GatherOp((StepOp(backward, optimizer), value)))
 
 
 # eval ====
@@ -66,9 +90,17 @@ class Eval:
             batch_size=self.batch_size, shuffle=False, collate_fn=dset.collate_fn
         )
 
+        eval_step = self.eval_step(model, loss)
+
         with _set_training_mode(model, to=False), torch.no_grad():
-            losses = [loss(model(batch.input), batch.target).item() for batch in loader]
+            losses = [eval_step(batch.input, batch.target).item() for batch in loader]
         return sum(losses) / len(losses)
+
+    def eval_step(self, model: nn.Module, loss) -> OpFunc:
+        "`(input, target) -> loss`, no effects."
+
+        logits = ModuleThunkOp(model, (_input("input"),), {})
+        return OpFunc(CallOp(loss, (logits, _input("target")), {}))
 
 
 # helpers ====
@@ -83,3 +115,8 @@ def _set_training_mode(model: nn.Module, to: bool):
         yield
     finally:
         model.train(was)
+
+
+def _input(name: str) -> FuncInputOp:
+    "A placeholder for the step function's `name` argument."
+    return FuncInputOp(param=Param.build(name))

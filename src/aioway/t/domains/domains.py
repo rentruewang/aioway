@@ -18,6 +18,7 @@ __all__ = [
     "UnitDomain",
     "AnyDomain",
     "JointDomain",
+    "TupleDomain",
 ]
 
 
@@ -221,6 +222,28 @@ class AnyDomain(Domain):
             return
 
         NotNullDomain().check(obj)
+
+
+class TupleDomain(Domain[tuple]):
+    """
+    A fixed length tuple, each item in its own domain (may be `UnitDomain`).
+    E.g. the output of `GatherOp`.
+    """
+
+    domains: tuple[Domain, ...]
+    "The domain of each item."
+
+    def __str__(self) -> str:
+        return "(" + ", ".join(str(d) for d in self.domains) + ")"
+
+    def check(self, obj, /) -> None:
+        if not isinstance(obj, tuple) or len(obj) != len(self.domains):
+            raise InvalidValueForDomain(
+                f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
+            )
+
+        for domain, item in zip(self.domains, obj):
+            domain.check(item)
 
 
 class JointDomain(NotNullDomain):
