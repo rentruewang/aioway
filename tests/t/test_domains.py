@@ -51,7 +51,7 @@ def _fake(*shape: int) -> torch.Tensor:
         return torch.empty(*shape)
 
 
-class TestHierarchy:
+class TestExtends:
     def test_equal_domains_same_type(self):
         assert SizedListDomain(length=4) == SizedListDomain(length=4)
         assert len({SizedListDomain(length=4), SizedListDomain(length=4)}) == 1
