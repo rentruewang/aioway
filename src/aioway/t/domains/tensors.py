@@ -10,12 +10,13 @@ Batch is implicit: any leading dimensions in front of the ones a domain describe
 
 import abc
 import dataclasses as dcls
+import enum
 
 import torch
 
 from aioway.t.attrs import DTypeFamily, Shape, parse_attr
 
-from .domains import Domain, InvalidValueForDomain, NotNullDomain
+from .domains import Domain, Extends, InvalidValueForDomain, NotNullDomain
 
 __all__ = [
     "TensorDomain",
@@ -27,12 +28,10 @@ __all__ = [
     "FloatTensorDomain",
     "ScoreTensorDomain",
     "SizedMixin",
+    "AxisOrdering",
     "ListDomain",
-    "TemporalDomain",
-    "SpatialDomain",
+    "TensorListDomain",
     "SizedListDomain",
-    "SizedTemporalDomain",
-    "SizedSpatialDomain",
 ]
 
 
@@ -172,21 +171,53 @@ class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
 # Lists ====
 
 
-class ListDomain(TensorDomain):
-    "`inner` values in order, `[L, ...]`."
+class AxisOrdering(Extends, enum.Enum):
+    """
+    The flag to show what type of ordering this axis has.
+    If fields are needed in the future,
+    refactor this field (enum) into subclasses of listdomains.
+    """
+
+    RANDOM = "random"
+    TEMPORAL = "temporal"
+    SPATIAL = "spatial"
+    DISTRIBUTION = "distribution"
+
+    @property
+    def __extends__(self) -> list[AxisOrdering]:
+        # Any ordering is under `RANDOM`.
+        return [] if self is AxisOrdering.RANDOM else [AxisOrdering.RANDOM]
+
+
+class ListDomain(NotNullDomain):
+    """
+    A mixin for `inner` values in order, contiguous or not.
+    """
 
     inner: Domain = NotNullDomain()
     "The type for the elements."
+
+    ordering: AxisOrdering = AxisOrdering.RANDOM
+    "The ordering of this axis."
+
+
+class TensorListDomain(ListDomain, SizedMixin):
+    """
+    `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
+
+    `inner` values in order, `[L, ...]`.
+    """
+
+    inner: SizedMixin = TensorItemDomain()
+    "Tensor lists nest sized domains, ending with an item."
 
     @property
     def __extends__(self) -> list[Domain]:
         return [TensorDomain()]
 
     @property
-    def ndim(self) -> int:
-        "How many trailing dimensions this list and the lists inside take."
-
-        return 1 + (self.inner.ndim if isinstance(self.inner, ListDomain) else 0)
+    def shape(self) -> Shape:
+        return Shape.parse([-1, *self.inner.shape])
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -206,33 +237,11 @@ class ListDomain(TensorDomain):
         self.inner.check_data(obj)
 
 
-# Implementations ====
-
-
-class TemporalDomain(ListDomain):
-    "A list in time, `[T, ...]`."
-
-    @property
-    def __extends__(self) -> list[Domain]:
-        return [ListDomain(self.inner)]
-
-
-class SpatialDomain(ListDomain):
-    "A list in space, `[S, ...]`."
-
-    @property
-    def __extends__(self) -> list[Domain]:
-        return [ListDomain(self.inner)]
-
-
 # Sized lists ====
 
 
-class SizedListDomain(SizedMixin, ListDomain):
+class SizedListDomain(TensorListDomain):
     "A list of this length, `-1` for any length."
-
-    inner: SizedMixin = TensorItemDomain()
-    "Sized lists nest sized domains, ending with an item."
 
     length: int = dcls.field(kw_only=True)
     "The length of the list."
@@ -242,7 +251,7 @@ class SizedListDomain(SizedMixin, ListDomain):
 
     @property
     def __extends__(self) -> list[Domain]:
-        return [ListDomain(self.inner)]
+        return [TensorListDomain(self.inner, self.ordering)]
 
     @property
     def shape(self) -> Shape:
@@ -254,21 +263,3 @@ class SizedListDomain(SizedMixin, ListDomain):
         length = parse_attr(obj).shape[-self.ndim]
         if self.length != -1 and length != self.length:
             raise InvalidValueForDomain(f"length {length}, expected {self.length}")
-
-
-class SizedTemporalDomain(SizedListDomain, TemporalDomain):
-    @property
-    def __extends__(self) -> list[Domain]:
-        return [
-            TemporalDomain(self.inner),
-            SizedListDomain(self.inner, length=self.length),
-        ]
-
-
-class SizedSpatialDomain(SizedListDomain, SpatialDomain):
-    @property
-    def __extends__(self) -> list[Domain]:
-        return [
-            SpatialDomain(self.inner),
-            SizedListDomain(self.inner, length=self.length),
-        ]

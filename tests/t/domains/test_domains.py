@@ -12,6 +12,9 @@ from aioway.t import (
     ScoreTensorDomain,
     TDictDomain,
     TensorDomain,
+    TListDomain,
+    TNodeDomain,
+    TSetDomain,
     sized_image,
     video,
 )
@@ -30,6 +33,9 @@ from aioway.t import (
         lambda: video(),
         lambda: PairDomain(FloatTensorDomain(), IntTensorDomain()),
         lambda: TDictDomain({"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}),
+        lambda: TListDomain(FloatTensorDomain(), TEMPORAL),
+        lambda: TSetDomain(FloatTensorDomain()),
+        lambda: TNodeDomain(TDictDomain({"x": FloatTensorDomain()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:
