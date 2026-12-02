@@ -197,13 +197,15 @@ class ListDomain(Domain):
 
     def __lt__(self, domain: Domain) -> bool:
         # Any ordering is a sub domain of `RANDOM`.
-        if (
-            True
-            and type(self) is type(domain)
-            and self.ordering != domain.ordering
-            and domain.ordering is AxisOrdering.RANDOM
-        ):
-            return dcls.replace(self, ordering=AxisOrdering.RANDOM) <= domain
+        if type(self) is type(domain):
+            assert isinstance(domain, ListDomain)
+
+            if (
+                True
+                and self.ordering != domain.ordering
+                and domain.ordering is AxisOrdering.RANDOM
+            ):
+                return dcls.replace(self, ordering=AxisOrdering.RANDOM) <= domain
 
         return super().__lt__(domain)
 

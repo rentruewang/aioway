@@ -37,7 +37,6 @@ from aioway.t import (
     video,
 )
 
-
 TEMPORAL = AxisOrdering.TEMPORAL
 SPATIAL = AxisOrdering.SPATIAL
 

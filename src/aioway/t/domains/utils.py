@@ -59,9 +59,7 @@ def video() -> TensorListDomain:
     return TensorListDomain(image(), AxisOrdering.TEMPORAL)
 
 
-def sized_video(
-    frames: int, channels: int, height: int, width: int
-) -> SizedListDomain:
+def sized_video(frames: int, channels: int, height: int, width: int) -> SizedListDomain:
     "A video of this many frames, channels, height and width."
 
     image = sized_image(channels, height, width)
