@@ -34,9 +34,12 @@ __all__ = ["Train", "Eval"]
 
 @dcls.dataclass(frozen=True)
 class Train:
-    """One pass of supervised training over a `Dset`.
+    """
+    One epoch of supervised training over a `Dset`.
     The step is composed once as an `OpFunc` (forward, loss, backward, step), then run per batch.
-    More epochs, validation and early stopping are for whoever calls it again."""
+
+    More epochs, validation and early stopping are for whoever calls it again.
+    """
 
     batch_size: int
     callbacks: tuple[Callback, ...] = ()
@@ -71,11 +74,13 @@ class Train:
         logits = ModuleThunkOp(model, (_input("input"),), {})
         value = CallOp(loss, (logits, _input("target")), {})
 
+        # The backward + step part.
         backward: EffectOp = BackwardOp(value, model)
         if self.max_grad_norm is not None:
             backward = ClipGradNormOp(backward, model, self.max_grad_norm)
+        step = StepOp(backward, optimizer)
 
-        return OpFunc(GatherOp((StepOp(backward, optimizer), value)))
+        return OpFunc(GatherOp((step, value)))
 
 
 # eval ====
@@ -89,6 +94,7 @@ class Eval:
 
     batch_size: int
 
+    @torch.no_grad()
     def __call__(
         self,
         model: nn.Module,
@@ -103,7 +109,7 @@ class Eval:
         eval_step = self.eval_step(model, loss)
 
         losses: list[float] = []
-        with _set_training_mode(model, to=False), torch.no_grad(), DagOpExec.enable():
+        with _set_training_mode(model, to=False), DagOpExec.enable():
             for batch in loader:
                 logits, value = eval_step(batch.input, batch.target)
                 losses.append(value.item())
