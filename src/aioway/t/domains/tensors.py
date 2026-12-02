@@ -16,7 +16,7 @@ import torch
 
 from aioway.t.attrs import DTypeFamily, Shape, parse_attr
 
-from .domains import AnyDomain, Domain, InvalidValueForDomain
+from .domains import AnyDomain, Domain, Extends, InvalidValueForDomain
 
 __all__ = [
     "TensorDomain",
@@ -171,7 +171,7 @@ class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
 # Lists ====
 
 
-class AxisOrdering(enum.Enum):
+class AxisOrdering(Extends, enum.Enum):
     """
     The flag to show what type of ordering this axis has.
     If fields are needed in the future,
@@ -182,6 +182,14 @@ class AxisOrdering(enum.Enum):
     TEMPORAL = "temporal"
     SPATIAL = "spatial"
     DISTRIBUTION = "distribution"
+
+    @property
+    def __extends__(self) -> list[AxisOrdering]:
+        # Any ordering is under `RANDOM`.
+        if self is AxisOrdering.RANDOM:
+            return []
+
+        return [AxisOrdering.RANDOM]
 
 
 class ListDomain(Domain):
@@ -194,21 +202,6 @@ class ListDomain(Domain):
 
     ordering: AxisOrdering = AxisOrdering.RANDOM
     "The ordering of this axis."
-
-    def __lt__(self, domain: Domain) -> bool:
-        if type(self) is type(domain):
-            assert isinstance(domain, ListDomain)
-
-            # Any ordering is a sub domain of `RANDOM`.
-            # But base class only compares domain when all non domain values are equal.
-            if (
-                True
-                and self.ordering != domain.ordering
-                and domain.ordering is AxisOrdering.RANDOM
-            ):
-                return dcls.replace(self, ordering=AxisOrdering.RANDOM) <= domain
-
-        return super().__lt__(domain)
 
 
 class TensorListDomain(ListDomain, SizedMixin):
