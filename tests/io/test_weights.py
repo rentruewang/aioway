@@ -21,13 +21,17 @@ def model():
 
 
 def test_append_grows(store, model):
+    "Each `append` adds one version."
+
     assert len(store) == 0
     store.append(model)
     store.append(model)
     assert len(store) == 2
 
 
-def test_round_trip(store, model):
+def test_save_rebuild(store, model):
+    "Rebuilding from a saved version gives back the same weights."
+
     store.append(model)
     new = ModuleRebuilder(store[-1])(model)
 
@@ -35,7 +39,9 @@ def test_round_trip(store, model):
         assert torch.equal(a, b), k
 
 
-def test_fallback(store, model):
+def test_load_some(store, model):
+    "Saved names are loaded, names not in the version use the fallback."
+
     saved = nn.Sequential(nn.Linear(3, 4))
     store.append(saved)
     bigger = nn.Sequential(nn.Linear(3, 4), nn.Linear(4, 4, bias=False))
@@ -53,5 +59,7 @@ def _cast_tensor(item):
 
 
 def test_index_error(store):
+    "Indexing past the saved versions raises `IndexError`."
+
     with pytest.raises(IndexError):
         store[0]
