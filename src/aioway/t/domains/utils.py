@@ -2,7 +2,6 @@
 
 "Utilities to build tensor domains."
 
-from .domains import AnyDomain, Domain
 from .tensors import (
     AxisOrdering,
     SizedListDomain,
@@ -32,7 +31,7 @@ def sized_of(*shape: int) -> SizedMixin:
     return domain
 
 
-def grid_of(inner: Domain = AnyDomain()) -> TensorListDomain:
+def grid_of(inner: SizedMixin = TensorItemDomain()) -> TensorListDomain:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     spatial = AxisOrdering.SPATIAL

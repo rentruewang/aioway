@@ -208,23 +208,23 @@ class ListDomain(Domain):
         return super().__lt__(domain)
 
 
-class TensorListDomain(ListDomain, TensorDomain):
+class TensorListDomain(ListDomain, SizedMixin):
     """
     `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
 
     `inner` values in order, `[L, ...]`.
     """
 
+    inner: SizedMixin = TensorItemDomain()
+    "Tensor lists nest sized domains, ending with an item."
+
     @property
     def __extends__(self) -> list[Domain]:
         return [TensorDomain()]
 
     @property
-    def ndim(self) -> int:
-        "How many trailing dimensions this list and the lists inside take."
-
-        inner_ndim = self.inner.ndim if isinstance(self.inner, TensorListDomain) else 0
-        return 1 + inner_ndim
+    def shape(self) -> Shape:
+        return Shape.parse([-1, *self.inner.shape])
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -247,11 +247,8 @@ class TensorListDomain(ListDomain, TensorDomain):
 # Sized lists ====
 
 
-class SizedListDomain(SizedMixin, TensorListDomain):
+class SizedListDomain(TensorListDomain):
     "A list of this length, `-1` for any length."
-
-    inner: SizedMixin = TensorItemDomain()
-    "Sized lists nest sized domains, ending with an item."
 
     length: int = dcls.field(kw_only=True)
     "The length of the list."
