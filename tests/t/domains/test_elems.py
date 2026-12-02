@@ -16,7 +16,6 @@ from aioway.t import (
     TensorDomain,
 )
 
-
 # Pairs ====
 
 

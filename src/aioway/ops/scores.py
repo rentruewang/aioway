@@ -4,13 +4,14 @@
 
 import abc
 import typing
+from collections import abc as cabc
 
 import torch
 
 from aioway.t import (
-    Domain,
     FloatTensorDomain,
     IntTensorDomain,
+    NotNullDomain,
     ScoreTensorDomain,
 )
 
@@ -47,7 +48,7 @@ class AccuracyOp(ScoreOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [FloatTensorDomain(), IntTensorDomain()]
 
     @typing.override

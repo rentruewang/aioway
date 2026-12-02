@@ -3,6 +3,7 @@
 "Domains of elements: values that cannot be composed, e.g. `Pair` and `TensorDict`."
 
 import dataclasses as dcls
+from collections import abc as cabc
 
 import tensordict as td
 import torch
@@ -35,14 +36,14 @@ class Pair(td.TensorClass):
 class PairDomain(NotNullDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
-    input: Domain = NotNullDomain()
+    input: NotNullDomain = NotNullDomain()
     "The domain of `input`."
 
-    target: Domain = NotNullDomain()
+    target: NotNullDomain = NotNullDomain()
     "The domain of `target`."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain()]
 
     def check_type(self, obj: Pair, /) -> None:
@@ -62,14 +63,14 @@ class PairDomain(NotNullDomain[Pair]):
 class TDictDomain(NotNullDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
-    domains: dict[str, Domain] = dcls.field(default_factory=dict)
+    domains: dict[str, NotNullDomain] = dcls.field(default_factory=dict)
     "The domain of each key."
 
     def __hash__(self) -> int:
         return hash(frozenset(self.domains.items()))
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain()]
 
     def __lt__(self, domain: Domain) -> bool:

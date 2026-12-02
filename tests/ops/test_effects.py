@@ -54,7 +54,10 @@ def test_step_updates_weights(model):
 def test_train_step_updates_weights(model):
     before = params_of(model)
 
-    assert TrainStepOp(loss_of(model), model, optim.SGD(model.parameters(), lr=0.1))() is None
+    assert (
+        TrainStepOp(loss_of(model), model, optim.SGD(model.parameters(), lr=0.1))()
+        is None
+    )
 
     for b, a in zip(before, params_of(model)):
         assert not torch.equal(b, a)

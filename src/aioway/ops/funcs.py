@@ -3,12 +3,13 @@
 import dataclasses as dcls
 import inspect
 import typing
+from collections import abc as cabc
 
 from torch import nn
 
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
-from aioway.t import Domain, NotNullDomain
+from aioway.t import NotNullDomain
 
 from .execs import OpExec, executor, set_executor
 from .ops import ExprOp, Op
@@ -190,16 +191,16 @@ class FuncInputOp[T](ExprOp[T]):
     param: Param
     "The parameter that is associated with the input."
 
-    domain: Domain = dcls.field(default_factory=NotNullDomain)
+    domain: NotNullDomain = dcls.field(default_factory=NotNullDomain)
     "The domain field."
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> Domain:
+    def _infer_domain(self) -> NotNullDomain:
         return self.domain
 
     @property

@@ -2,9 +2,11 @@
 
 "Domains of tensor containers: lists, sets, trees."
 
+from collections import abc as cabc
+
 from aioway.t.cols import TList, TNode, TSet
 
-from .domains import Domain, InvalidValueForDomain, NotNullDomain
+from .domains import InvalidValueForDomain, NotNullDomain
 from .tensors import ListDomain
 
 __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]
@@ -14,7 +16,7 @@ class TListDomain(ListDomain):
     "A `TList` whose items are all in `inner`, each its own tensor."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain()]
 
     def check_type(self, obj: TList, /) -> None:
@@ -34,11 +36,11 @@ class TListDomain(ListDomain):
 class TSetDomain(NotNullDomain[TSet]):
     "A `TSet` whose items are all in `inner`."
 
-    inner: Domain = NotNullDomain()
+    inner: NotNullDomain = NotNullDomain()
     "The type for the elements."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain()]
 
     def check_type(self, obj: TSet, /) -> None:
@@ -58,11 +60,11 @@ class TSetDomain(NotNullDomain[TSet]):
 class TNodeDomain(NotNullDomain[TNode]):
     "A `TNode` tree whose every node's `data` is in `data`."
 
-    data: Domain = NotNullDomain()
+    data: NotNullDomain = NotNullDomain()
     "The domain of each node's `data`, usually a `TDictDomain`."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain()]
 
     def check_type(self, obj: TNode, /) -> None:

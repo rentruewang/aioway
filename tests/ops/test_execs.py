@@ -3,6 +3,7 @@
 import dataclasses as dcls
 import inspect
 import typing
+from collections import abc as cabc
 
 import pytest
 import torch
@@ -39,7 +40,7 @@ class SumCountOp(Op):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [AnyDomain() for _ in self.__deps__]
 
     @typing.override

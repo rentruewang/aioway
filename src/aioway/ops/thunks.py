@@ -7,7 +7,7 @@ from collections import abc as cabc
 from torch import nn
 
 from aioway._signs import Sign
-from aioway.t import Domain, NotNullDomain
+from aioway.t import NotNullDomain
 
 from ._utils import exec_nested_ops
 from .ops import ExprOp
@@ -37,11 +37,11 @@ class CallOp[F: cabc.Callable](ExprOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [NotNullDomain() for _ in self.__deps__]
 
     @typing.override
-    def _infer_domain(self) -> Domain:
+    def _infer_domain(self) -> NotNullDomain:
         return NotNullDomain()
 
     @typing.override

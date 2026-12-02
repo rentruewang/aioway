@@ -37,7 +37,7 @@ class Extends:
     """
 
     @property
-    def __extends__(self) -> list[typing.Any]:
+    def __extends__(self) -> cabc.Sequence[typing.Any]:
         """
         The immediate bases that this extends.
         """
@@ -87,7 +87,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
             return True
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[Domain]:
         """
         The immediate base types that this base `Domain` extends.
 
@@ -225,7 +225,7 @@ class JointDomain(NotNullDomain):
     "The domains that this `JointDomain` can take."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[Domain]:
         return list(self.domains)
 
     def __str__(self) -> str:

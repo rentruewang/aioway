@@ -1,10 +1,11 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import typing
+from collections import abc as cabc
 
 import torch
 
-from aioway.t import Domain, NotNullDomain, TensorDomain
+from aioway.t import NotNullDomain, TensorDomain
 
 from .ops import ExprOp
 
@@ -21,7 +22,7 @@ class ValueOp[T](ExprOp[T]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return []
 
     @typing.override
@@ -50,7 +51,7 @@ class TensorOp(ExprOp[torch.Tensor]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return []
 
     @typing.override

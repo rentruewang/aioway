@@ -3,6 +3,7 @@
 "`EffectOp`s for training: backward and optimizer step."
 
 import typing
+from collections import abc as cabc
 
 import torch
 from torch import nn, optim
@@ -27,7 +28,7 @@ class BackwardOp(EffectOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [TensorDomain()]
 
     @typing.override
@@ -48,7 +49,7 @@ class StepOp(EffectOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [UnitDomain()]
 
     @typing.override
@@ -73,7 +74,7 @@ class TrainStepOp(EffectOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [TensorDomain()]
 
     @typing.override

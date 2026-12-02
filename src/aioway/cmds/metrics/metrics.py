@@ -4,7 +4,7 @@ import abc
 
 from torch import nn
 
-from aioway.t import Domain
+from aioway.t import NotNullDomain
 
 __all__ = ["Metric"]
 
@@ -26,7 +26,7 @@ class Metric[I, O](nn.Module, abc.ABC):
         super().__init__()
 
     @property
-    def __domain__(self) -> Domain[O]:
+    def __domain__(self) -> NotNullDomain[O]:
         "The domain of the computed result."
 
         return self._output_domain()
@@ -51,13 +51,13 @@ class Metric[I, O](nn.Module, abc.ABC):
         self._update(batch)
 
     @abc.abstractmethod
-    def _output_domain(self) -> Domain[O]:
+    def _output_domain(self) -> NotNullDomain[O]:
         "The domain of what `compute` returns."
 
         raise NotImplementedError
 
     @abc.abstractmethod
-    def _input_domain(self) -> Domain[I]:
+    def _input_domain(self) -> NotNullDomain[I]:
         "The domain of the batches `update` takes."
 
         raise NotImplementedError

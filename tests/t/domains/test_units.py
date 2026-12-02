@@ -1,5 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import typing
+
 import torch
 
 from aioway.t import AnyDomain, NotNullDomain, TensorDomain, UnitDomain
@@ -7,7 +9,7 @@ from aioway.t import AnyDomain, NotNullDomain, TensorDomain, UnitDomain
 
 def test_unit_accepts_only_none():
     assert None in UnitDomain()
-    assert torch.rand(2) not in UnitDomain()
+    assert typing.cast(typing.Any, torch.rand(2)) not in UnitDomain()
 
 
 def test_not_null_rejects_none():

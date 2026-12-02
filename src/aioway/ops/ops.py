@@ -54,7 +54,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     @property
     @abc.abstractmethod
-    def __required_domains__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         """
         The domains required of `__deps__`, the same length and order.
         """
