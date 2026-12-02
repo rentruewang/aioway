@@ -1,8 +1,8 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pathlib
-import typing
 
+import tensordict as td
 from torchvision import datasets as tvdsets
 from torchvision.transforms import v2 as tvt
 
@@ -29,7 +29,6 @@ class MnistDataset(InputTargetLikeDset):
         x = tvt.ToTensor()(x)
         return InputTarget(x, y)
 
-    @typing.no_type_check
     def __getitems__(self, idx):
         return td.stack([self[i] for i in idx])
 

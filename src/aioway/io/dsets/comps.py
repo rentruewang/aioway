@@ -90,6 +90,12 @@ class InputTarget(td.TensorClass):
 
 class InputTargetLikeDset(IdxDset, abc.ABC):
     @property
+    def __domain__(self) -> TDictDomain:
+        return TDictDomain.from_mapping(
+            {"input": self.input_domain, "target": self.target_domain}
+        )
+
+    @property
     @abc.abstractmethod
     def input_domain(self) -> NotNullDomain:
         raise NotImplementedError
@@ -98,12 +104,6 @@ class InputTargetLikeDset(IdxDset, abc.ABC):
     @abc.abstractmethod
     def target_domain(self) -> NotNullDomain:
         raise NotImplementedError
-
-    @property
-    def __domain__(self) -> TDictDomain:
-        return TDictDomain.from_mapping(
-            {"input": self.input_domain, "target": self.target_domain}
-        )
 
 
 class InputTargetDset(InputTargetLikeDset):
