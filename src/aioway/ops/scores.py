@@ -4,17 +4,18 @@
 
 import abc
 import typing
+from collections import abc as cabc
 
 import torch
 
 from aioway.t import (
-    Domain,
     FloatTensorDomain,
     IntTensorDomain,
+    NotNullDomain,
     ScoreTensorDomain,
 )
 
-from .ops import Op
+from .ops import ExprOp, Op
 
 __all__ = [
     "ScoreOp",
@@ -22,7 +23,7 @@ __all__ = [
 ]
 
 
-class ScoreOp(Op[torch.Tensor], abc.ABC):
+class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
     """
     How bad a prediction is (a loss), or how good (a metric): tensors in, a number out.
     """
@@ -47,7 +48,7 @@ class AccuracyOp(ScoreOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [FloatTensorDomain(), IntTensorDomain()]
 
     @typing.override

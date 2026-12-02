@@ -25,7 +25,7 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 
 # Domain checks
 
-Each `Op` declares `__domain_deps__`, the `Domain` it requires of each of `__deps__`.
+Each `Op` declares `__required_domains__`, the `Domain` it requires of each of `__deps__`.
 
 On creation, `_static_check_domain` compares each dependency's `__domain__` to the requirement:
 

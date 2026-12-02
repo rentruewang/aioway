@@ -9,7 +9,7 @@ import tensordict as td
 import torch
 from torch import nn
 
-from aioway.t import Domain, TDictDomain, TensorDomain
+from aioway.t import NotNullDomain, TDictDomain, TensorDomain
 
 from .ariths import CountMetric, MaxMetric, MeanMetric, MinMetric, StdMetric
 from .metrics import Metric
@@ -46,12 +46,14 @@ class ColStatMetric(Metric[torch.Tensor, td.TensorDict]):
         self.metrics: cabc.Mapping[str, Metric] = module
 
     @typing.override
-    def _input_domain(self) -> Domain[torch.Tensor]:
+    def _input_domain(self) -> NotNullDomain[torch.Tensor]:
         return TensorDomain()
 
     @typing.override
-    def _output_domain(self) -> Domain[td.TensorDict]:
-        return TDictDomain({name: m.__domain__ for name, m in self.metrics.items()})
+    def _output_domain(self) -> NotNullDomain[td.TensorDict]:
+        return TDictDomain.from_mapping(
+            {name: m.__domain__ for name, m in self.metrics.items()}
+        )
 
     @typing.override
     def _update(self, batch: torch.Tensor, /) -> None:

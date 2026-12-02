@@ -18,11 +18,13 @@ def test_dset_domain():
 
 def test_composed_domain():
     dset = IdxComposedDset(x=_dset(float_list(3), 3), y=_dset(float_list(2), 2))
-    assert dset.__domain__ == TDictDomain({"x": float_list(3), "y": float_list(2)})
+    assert dset.__domain__ == TDictDomain.from_mapping(
+        {"x": float_list(3), "y": float_list(2)}
+    )
 
 
 def test_input_target_domain():
     dset = InputTargetDset(_dset(float_list(3), 3), _dset(int_range_item(0, 9)))
-    assert dset.__domain__ == TDictDomain(
+    assert dset.__domain__ == TDictDomain.from_mapping(
         {"input": float_list(3), "target": int_range_item(0, 9)}
     )

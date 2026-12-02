@@ -75,7 +75,7 @@ class _TypedTensorOp(Op[torch.Tensor]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list:
+    def __required_domains__(self) -> list:
         return []
 
     @typing.override

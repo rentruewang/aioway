@@ -4,13 +4,14 @@
 
 import abc
 import typing
+from collections import abc as cabc
 
 import torch
 from torch import nn
 
-from aioway.t import Domain, FloatTensorDomain, IntTensorDomain, TensorDomain
+from aioway.t import FloatTensorDomain, IntTensorDomain, NotNullDomain, TensorDomain
 
-from .ops import Op
+from .ops import ExprOp, Op
 from .scores import ScoreOp
 from .thunks import ModuleOp
 
@@ -226,7 +227,9 @@ def wrap_nn_op(module: nn.Module, /, *inputs: Op) -> SupportedModuleOp:
 # Unary ====
 
 
-class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, Op[torch.Tensor], abc.ABC):
+class _UnaryModuleOpMixin[M: nn.Module](
+    SupportedModuleOp, ExprOp[torch.Tensor], abc.ABC
+):
     """
     A `nn.Module` applied to one input: `(input: tensor) -> tensor`.
     """
@@ -239,7 +242,7 @@ class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, Op[torch.Tensor], abc
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [TensorDomain()]
 
     @typing.override
@@ -319,7 +322,7 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [IntTensorDomain()]
 
     @typing.override
@@ -405,7 +408,7 @@ class SameShapeLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [FloatTensorDomain(), FloatTensorDomain()]
 
 
@@ -420,5 +423,5 @@ class ClassLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
         return [FloatTensorDomain(), IntTensorDomain()]

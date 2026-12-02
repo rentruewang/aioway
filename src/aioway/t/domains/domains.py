@@ -10,7 +10,15 @@ from collections import abc as cabc
 from aioway.t.cols import is_tensor_container
 from aioway.t.overrides import has_real
 
-__all__ = ["Extends", "Domain", "InvalidValueForDomain", "AnyDomain", "JointDomain"]
+__all__ = [
+    "Extends",
+    "Domain",
+    "InvalidValueForDomain",
+    "NotNullDomain",
+    "UnitDomain",
+    "AnyDomain",
+    "JointDomain",
+]
 
 
 class InvalidValueForDomain(ValueError):
@@ -29,7 +37,7 @@ class Extends:
     """
 
     @property
-    def __extends__(self) -> list[typing.Any]:
+    def __extends__(self) -> cabc.Sequence[typing.Any]:
         """
         The immediate bases that this extends.
         """
@@ -79,7 +87,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
             return True
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[Domain]:
         """
         The immediate base types that this base `Domain` extends.
 
@@ -87,6 +95,16 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
 
         return []
+
+    @property
+    def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
+        """
+        The fields used for covariance comparison (type args).
+
+        Default to dataclass fields.
+        """
+
+        return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
 
     def __lt__(self, domain: Domain[T]) -> bool:
         """
@@ -105,13 +123,16 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         # Type is equal. E.g. `list[Image] <= list[Any]`.
         # Drop the container, compare if `Image <= Any`.
-        # Any field that are non `Domain`s should be equal.
-        return all(
-            _field_is_covariant(getattr(self, f.name), getattr(domain, f.name))
-            for f in dcls.fields(self)
-        )
+        # Same keys, `Extends` fields covariant, other fields equal.
+        ours = self.__domain_fields__
+        theirs = domain.__domain_fields__
 
-    @typing.final
+        if ours.keys() != theirs.keys():
+            return False
+
+        return all(_field_is_covariant(val, theirs[key]) for key, val in ours.items())
+
+    @abc.abstractmethod
     def check(self, obj: T, /) -> None:
         """
         Check if `obj` is valid.
@@ -119,6 +140,20 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         Raises `InvalidValueForDomain` if not.
         """
 
+        raise NotImplementedError
+
+
+class NotNullDomain[T = typing.Any](Domain[T]):
+    """
+    Any non null value, i.e. a tensor container.
+    The base of the data domains.
+    """
+
+    def __str__(self) -> str:
+        return "NOT_NULL"
+
+    @typing.final
+    def check(self, obj: T, /) -> None:
         if not is_tensor_container(obj):
             raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
@@ -136,6 +171,19 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
         Checks that should be run on real values.
         """
+
+
+class UnitDomain(Domain[None]):
+    """
+    Only `None`. The domain of `EffectOp`s, which only have effects.
+    """
+
+    def __str__(self) -> str:
+        return "UNIT"
+
+    def check(self, obj: None, /) -> None:
+        if obj is not None:
+            raise InvalidValueForDomain(f"Expected None, got {type(obj)=}.")
 
 
 # Util function ====
@@ -162,13 +210,20 @@ def _field_is_covariant(ours, theirs) -> bool:
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
+    Either `NotNullDomain` or `UnitDomain`.
     """
 
     def __str__(self) -> str:
         return "ANY"
 
+    def check(self, obj, /) -> None:
+        if obj is None:
+            return
 
-class JointDomain(Domain):
+        NotNullDomain().check(obj)
+
+
+class JointDomain(NotNullDomain):
     """
     Accepts any of those domain that is valid.
     """
@@ -177,7 +232,7 @@ class JointDomain(Domain):
     "The domains that this `JointDomain` can take."
 
     @property
-    def __extends__(self) -> list[Domain]:
+    def __extends__(self) -> cabc.Sequence[Domain]:
         return list(self.domains)
 
     def __str__(self) -> str:

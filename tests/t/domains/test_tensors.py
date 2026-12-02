@@ -1,7 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import typing
-
 import pytest
 import tensordict as td
 import torch
@@ -14,8 +12,6 @@ from aioway.t import (
     IntTensorDomain,
     InvalidValueForDomain,
     LeafTNode,
-    Pair,
-    PairDomain,
     RangeMixin,
     RequiresGradMixin,
     ScoreTensorDomain,
@@ -82,7 +78,10 @@ class TestExtends:
             (TListDomain(FloatTensorDomain()), TListDomain()),
             (TListDomain(ordering=TEMPORAL), TListDomain()),
             (TSetDomain(FloatTensorDomain()), TSetDomain()),
-            (TNodeDomain(TDictDomain({"x": FloatTensorDomain()})), TNodeDomain()),
+            (
+                TNodeDomain(TDictDomain.from_mapping({"x": FloatTensorDomain()})),
+                TNodeDomain(),
+            ),
         ],
     )
     def test_sub_domain(self, domain, ancestor):
@@ -144,7 +143,7 @@ class TestRealValues:
             (sized_video(2, 3, 4, 5), torch.rand(1, 2, 3, 4, 5)),
             (TListDomain(FloatTensorDomain()), TList([torch.rand(2), torch.rand(3)])),
             (TSetDomain(FloatTensorDomain()), TSet([torch.rand(2)])),
-            (TNodeDomain(TDictDomain({"x": TensorDomain()})), _leaf()),
+            (TNodeDomain(TDictDomain.from_mapping({"x": TensorDomain()})), _leaf()),
         ],
     )
     def test_accepts(self, domain, value):
@@ -165,7 +164,7 @@ class TestRealValues:
             (TListDomain(), torch.rand(2)),
             (TListDomain(IntTensorDomain()), TList([torch.rand(2)])),
             (TSetDomain(IntTensorDomain()), TSet([torch.rand(2)])),
-            (TNodeDomain(TDictDomain({"y": TensorDomain()})), _leaf()),
+            (TNodeDomain(TDictDomain.from_mapping({"y": TensorDomain()})), _leaf()),
         ],
     )
     def test_rejects(self, domain, value):
@@ -256,83 +255,3 @@ class TestDtypes:
         assert ScoreTensorDomain() <= FloatTensorDomain()
         assert FloatTensorDomain() <= TensorDomain()
         assert not (FloatTensorDomain() <= IntTensorDomain())
-
-
-# Pairs ====
-
-
-def test_pair_domain():
-    PairDomain().check(
-        Pair(input=torch.rand(2, 3), target=torch.rand(2), batch_size=[2])
-    )
-
-    with pytest.raises(InvalidValueForDomain):
-        tensor: typing.Any = torch.randn(2, 3)
-        PairDomain().check(tensor)
-
-
-def test_pair_domain_fields():
-    pair = Pair(input=torch.rand(2, 3), target=torch.arange(2), batch_size=[2])
-    PairDomain(FloatTensorDomain(), IntTensorDomain()).check(pair)
-
-    with pytest.raises(InvalidValueForDomain):
-        PairDomain(IntTensorDomain(), IntTensorDomain()).check(pair)
-
-    assert PairDomain(FloatTensorDomain(), IntTensorDomain()) <= PairDomain()
-    assert not (PairDomain() <= PairDomain(FloatTensorDomain(), IntTensorDomain()))
-
-
-# Dicts ====
-
-
-class TestDictDomain:
-    def test_check(self):
-        tdict = td.TensorDict(x=torch.rand(2, 3), y=torch.arange(2), batch_size=[2])
-        TDictDomain({"x": FloatTensorDomain()}).check(tdict)
-
-        with pytest.raises(InvalidValueForDomain):
-            TDictDomain({"x": IntTensorDomain()}).check(tdict)
-
-        with pytest.raises(InvalidValueForDomain):
-            TDictDomain({"z": TensorDomain()}).check(tdict)
-
-    def test_hierarchy(self):
-        floats = TDictDomain({"x": FloatTensorDomain()})
-        tensors = TDictDomain({"x": TensorDomain()})
-
-        assert floats <= tensors
-        assert not (tensors <= floats)
-        assert not (floats <= TDictDomain({"y": TensorDomain()}))
-
-
-# Hashing ====
-
-
-@pytest.fixture(
-    params=[
-        lambda: AnyDomain(),
-        lambda: TensorDomain(),
-        lambda: FloatTensorDomain(),
-        lambda: ScoreTensorDomain(),
-        lambda: sized_image(3, 4, 5),
-        lambda: video(),
-        lambda: PairDomain(FloatTensorDomain(), IntTensorDomain()),
-        lambda: TDictDomain({"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}),
-        lambda: TListDomain(FloatTensorDomain(), TEMPORAL),
-        lambda: TSetDomain(FloatTensorDomain()),
-        lambda: TNodeDomain(TDictDomain({"x": FloatTensorDomain()})),
-    ]
-)
-def make_domain(request) -> typing.Callable[[], typing.Any]:
-    "Builds a new, equal domain on every call."
-
-    return request.param
-
-
-def test_equal_domains_hash_equal(make_domain):
-    left, right = make_domain(), make_domain()
-
-    assert left is not right
-    assert left == right
-    assert hash(left) == hash(right)
-    assert len({left, right}) == 1

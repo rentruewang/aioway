@@ -7,15 +7,15 @@ from collections import abc as cabc
 from torch import nn
 
 from aioway._signs import Sign
-from aioway.t import AnyDomain, Domain
+from aioway.t import NotNullDomain
 
 from ._utils import exec_nested_ops
-from .ops import Op
+from .ops import ExprOp
 
 __all__ = ["CallOp", "ModuleThunkOp", "ModuleOp"]
 
 
-class CallOp[F: cabc.Callable](Op):
+class CallOp[F: cabc.Callable](ExprOp):
     """
     The base class denoting a function call.
     """
@@ -37,12 +37,12 @@ class CallOp[F: cabc.Callable](Op):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
-        return [AnyDomain() for _ in self.__deps__]
+    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+        return [NotNullDomain() for _ in self.__deps__]
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return AnyDomain()
+    def _infer_domain(self) -> NotNullDomain:
+        return NotNullDomain()
 
     @typing.override
     def execute(self):
@@ -56,7 +56,7 @@ class CallOp[F: cabc.Callable](Op):
         return Sign.from_callable(self.func)
 
 
-class ModuleOp(Op[typing.Any], abc.ABC):
+class ModuleOp(ExprOp[typing.Any], abc.ABC):
     """
     A marker that the `Op` is an `nn.Module`.
     """
