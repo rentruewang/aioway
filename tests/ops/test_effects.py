@@ -28,7 +28,7 @@ def test_backward_sets_grads(model):
     assert all(p.grad is not None for p in model.parameters())
 
 
-def test_backward_does_not_accumulate(model):
+def test_backward_no_accumulate(model):
     loss = loss_of(model)
 
     BackwardOp(loss, model)()
@@ -41,7 +41,7 @@ def test_backward_does_not_accumulate(model):
         tt.assert_close(f, s)
 
 
-def test_step_updates_weights(model):
+def test_step_updates(model):
     before = params_of(model)
     backward = BackwardOp(loss_of(model), model)
 
@@ -51,7 +51,7 @@ def test_step_updates_weights(model):
         assert not torch.equal(b, a)
 
 
-def test_train_step_updates_weights(model):
+def test_train_step_updates(model):
     before = params_of(model)
 
     assert (
