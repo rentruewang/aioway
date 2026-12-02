@@ -136,12 +136,6 @@ class NotNullDomain[T = typing.Any](Domain[T]):
     The base of the data domains.
     """
 
-    def __lt__(self, domain: Domain) -> bool:
-        if self != domain and type(domain) is NotNullDomain:
-            return True
-
-        return super().__lt__(domain)
-
     def __str__(self) -> str:
         return "NOT_NULL"
 
