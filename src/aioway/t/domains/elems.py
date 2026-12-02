@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Domains of tensorclasses: pairs."
+"Domains of elements: values that cannot be composed, e.g. `Pair` and `TensorDict`."
 
 import dataclasses as dcls
 
