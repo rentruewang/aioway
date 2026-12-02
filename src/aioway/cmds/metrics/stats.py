@@ -56,7 +56,7 @@ class ColStatMetric(Metric[typing.Any, td.TensorDict]):
         )
 
     @typing.override
-    def _update(self, batch, /) -> None:
+    def _update(self, batch: td.TensorDict, /) -> None:
         for metric in self.metrics.values():
             metric.update(batch)
 
