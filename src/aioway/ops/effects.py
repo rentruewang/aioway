@@ -27,7 +27,7 @@ class BackwardOp(EffectOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [TensorDomain()]
 
     @typing.override
@@ -48,7 +48,7 @@ class StepOp(EffectOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [UnitDomain()]
 
     @typing.override
@@ -73,7 +73,7 @@ class TrainStepOp(EffectOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [TensorDomain()]
 
     @typing.override

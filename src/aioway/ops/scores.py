@@ -47,7 +47,7 @@ class AccuracyOp(ScoreOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [FloatTensorDomain(), IntTensorDomain()]
 
     @typing.override

@@ -39,7 +39,7 @@ class SumCountOp(Op):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [AnyDomain() for _ in self.__deps__]
 
     @typing.override

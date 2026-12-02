@@ -195,7 +195,7 @@ class FuncInputOp[T](ExprOp[T]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return []
 
     @typing.override

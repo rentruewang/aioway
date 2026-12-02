@@ -34,7 +34,7 @@ class DomainReqs:
 
             seen_consumers.add(consumer)
 
-            for producer, req in zip(consumer.__deps__, consumer.__domain_deps__):
+            for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
                 # `>` case: too broad for the static check.
                 if not producer.__domain__ > req:
                     continue

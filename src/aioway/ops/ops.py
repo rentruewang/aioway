@@ -54,7 +54,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     @property
     @abc.abstractmethod
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         """
         The domains required of `__deps__`, the same length and order.
         """
@@ -63,7 +63,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     def _static_check_domain(self) -> None:
         """
-        Check the domains of `__deps__` against `__domain_deps__`.
+        Check the domains of `__deps__` against `__required_domains__`.
 
         A sub domain is a match.
         A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
@@ -72,7 +72,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             OpDomainMismatch: if neither a sub domain nor a super domain.
         """
 
-        deps, required = self.__deps__, self.__domain_deps__
+        deps, required = self.__deps__, self.__required_domains__
 
         if len(deps) != len(required):
             raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")

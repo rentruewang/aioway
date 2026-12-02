@@ -226,7 +226,9 @@ def wrap_nn_op(module: nn.Module, /, *inputs: Op) -> SupportedModuleOp:
 # Unary ====
 
 
-class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, ExprOp[torch.Tensor], abc.ABC):
+class _UnaryModuleOpMixin[M: nn.Module](
+    SupportedModuleOp, ExprOp[torch.Tensor], abc.ABC
+):
     """
     A `nn.Module` applied to one input: `(input: tensor) -> tensor`.
     """
@@ -239,7 +241,7 @@ class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, ExprOp[torch.Tensor],
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [TensorDomain()]
 
     @typing.override
@@ -319,7 +321,7 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [IntTensorDomain()]
 
     @typing.override
@@ -405,7 +407,7 @@ class SameShapeLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [FloatTensorDomain(), FloatTensorDomain()]
 
 
@@ -420,5 +422,5 @@ class ClassLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [FloatTensorDomain(), IntTensorDomain()]

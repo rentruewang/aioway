@@ -37,7 +37,7 @@ class CallOp[F: cabc.Callable](ExprOp):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> list[Domain]:
         return [NotNullDomain() for _ in self.__deps__]
 
     @typing.override
