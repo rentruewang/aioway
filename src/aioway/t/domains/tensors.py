@@ -186,10 +186,7 @@ class AxisOrdering(Extends, enum.Enum):
     @property
     def __extends__(self) -> list[AxisOrdering]:
         # Any ordering is under `RANDOM`.
-        if self is AxisOrdering.RANDOM:
-            return []
-
-        return [AxisOrdering.RANDOM]
+        return [] if self is AxisOrdering.RANDOM else [AxisOrdering.RANDOM]
 
 
 class ListDomain(Domain):

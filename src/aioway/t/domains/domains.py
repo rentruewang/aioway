@@ -36,16 +36,16 @@ class Extends:
 
         return []
 
-    def __gt__(self, other) -> bool:
+    def __gt__(self, other: typing.Any, /) -> bool:
         return other.__lt__(self)
 
-    def __ge__(self, other) -> bool:
+    def __ge__(self, other: typing.Any, /) -> bool:
         return other.__le__(self)
 
-    def __le__(self, other) -> bool:
+    def __le__(self, other: typing.Any, /) -> bool:
         return self == other or self < other
 
-    def __lt__(self, other) -> bool:
+    def __lt__(self, other: typing.Any, /) -> bool:
         """
         Check if `self` is strictly under `other`.
         """
