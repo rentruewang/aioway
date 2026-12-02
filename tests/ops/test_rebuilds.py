@@ -1,26 +1,13 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import dataclasses as dcls
+
 import pytest
 import torch
 from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode, is_fake
 
-from aioway.ops import (
-    ConstantInit,
-    InitError,
-    KaimingNormalInit,
-    KaimingUniformInit,
-    ModuleRebuilder,
-    NoInit,
-    NormalInit,
-    OnesInit,
-    OrthogonalInit,
-    TruncNormalInit,
-    UniformInit,
-    XavierNormalInit,
-    XavierUniformInit,
-    ZerosInit,
-)
+from aioway.ops import InitError, ModuleRebuilder, NnInit, NoInit
 
 
 class Tied(nn.Module):
@@ -47,12 +34,12 @@ def model():
 @pytest.fixture(
     params=[
         NoInit(),
-        ZerosInit(),
-        OnesInit(),
-        ConstantInit(val=3.5),
-        UniformInit(a=-0.5, b=0.5),
-        NormalInit(std=0.02),
-        TruncNormalInit(a=-0.1, b=0.1),
+        NnInit.zeros(),
+        NnInit.ones(),
+        NnInit.constant(3.5),
+        NnInit.uniform(a=-0.5, b=0.5),
+        NnInit.normal(std=0.02),
+        NnInit.trunc_normal(a=-0.1, b=0.1),
     ],
     ids=repr,
 )
@@ -63,11 +50,11 @@ def init(request):
 
 @pytest.fixture(
     params=[
-        XavierUniformInit(),
-        XavierNormalInit(),
-        KaimingUniformInit(),
-        KaimingNormalInit(),
-        OrthogonalInit(),
+        NnInit.xavier_uniform(),
+        NnInit.xavier_normal(),
+        NnInit.kaiming_uniform(),
+        NnInit.kaiming_normal(),
+        NnInit.orthogonal(),
     ],
     ids=repr,
 )
@@ -115,19 +102,20 @@ def test_fake_to_real(model):
     with FakeTensorMode():
         fake = ModuleRebuilder()(model)
 
-    real = ModuleRebuilder(OnesInit())(fake)
+    real = ModuleRebuilder(NnInit.ones())(fake)
     assert all(torch.all(t == 1) for t in _tensors(real))
 
 
 def test_init_error_names_the_tensor():
     with pytest.raises(InitError, match="'bias'") as e:
-        ModuleRebuilder(XavierUniformInit())(nn.Linear(4, 4))
+        ModuleRebuilder(NnInit.xavier_uniform())(nn.Linear(4, 4))
 
     assert isinstance(e.value.__cause__, ValueError)
 
 
 def test_allow_failure():
-    new = ModuleRebuilder(XavierUniformInit(allow_failure=True))(nn.Linear(4, 4))
+    init = dcls.replace(NnInit.xavier_uniform(), allow_failure=True)
+    new = ModuleRebuilder(init)(nn.Linear(4, 4))
 
     # The 2-D weight is initialized, the 1-D bias fails and is skipped.
     assert torch.isfinite(new.weight).all()

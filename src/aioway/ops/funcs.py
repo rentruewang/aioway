@@ -117,7 +117,7 @@ class OpFunc:
         return self._output
 
     @property
-    def module(self) -> "OpFuncModule":
+    def module(self) -> OpFuncModule:
         "The `nn.Module` view, built from the current graph."
         return OpFuncModule(self)
 
