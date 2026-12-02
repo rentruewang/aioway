@@ -14,7 +14,7 @@ from aioway.t import (
     ScoreTensorDomain,
 )
 
-from .ops import Op
+from .ops import ExprOp, Op
 
 __all__ = [
     "ScoreOp",
@@ -22,7 +22,7 @@ __all__ = [
 ]
 
 
-class ScoreOp(Op[torch.Tensor], abc.ABC):
+class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
     """
     How bad a prediction is (a loss), or how good (a metric): tensors in, a number out.
     """

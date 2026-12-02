@@ -4,14 +4,14 @@ import typing
 
 import torch
 
-from aioway.t import AnyDomain, Domain, TensorDomain
+from aioway.t import Domain, NotNullDomain, TensorDomain
 
-from .ops import Op
+from .ops import ExprOp
 
 __all__ = ["ValueOp", "TensorOp"]
 
 
-class ValueOp[T](Op[T]):
+class ValueOp[T](ExprOp[T]):
     """
     The `Op` that wraps any value.
     """
@@ -25,8 +25,8 @@ class ValueOp[T](Op[T]):
         return []
 
     @typing.override
-    def _infer_domain(self) -> AnyDomain:
-        return AnyDomain()
+    def _infer_domain(self) -> NotNullDomain:
+        return NotNullDomain()
 
     @typing.override
     def execute(self) -> T:
@@ -38,7 +38,7 @@ class ValueOp[T](Op[T]):
         return ()
 
 
-class TensorOp(Op[torch.Tensor]):
+class TensorOp(ExprOp[torch.Tensor]):
     """
     The `Op` that just holds a `torch.Tensor`.
     """

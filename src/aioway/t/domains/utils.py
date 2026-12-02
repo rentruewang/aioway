@@ -2,7 +2,7 @@
 
 "Utilities to build tensor domains."
 
-from .domains import AnyDomain, Domain
+from .domains import Domain, NotNullDomain
 from .tensors import (
     ListDomain,
     SizedListDomain,
@@ -35,7 +35,7 @@ def sized_of(*shape: int) -> SizedMixin:
     return domain
 
 
-def grid_of(inner: Domain = AnyDomain()) -> SpatialDomain:
+def grid_of(inner: Domain = NotNullDomain()) -> SpatialDomain:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     return SpatialDomain(SpatialDomain(inner))

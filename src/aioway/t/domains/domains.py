@@ -10,7 +10,14 @@ from collections import abc as cabc
 from aioway.t.cols import is_tensor_container
 from aioway.t.overrides import has_real
 
-__all__ = ["Domain", "InvalidValueForDomain", "AnyDomain", "JointDomain"]
+__all__ = [
+    "Domain",
+    "InvalidValueForDomain",
+    "NotNullDomain",
+    "UnitDomain",
+    "AnyDomain",
+    "JointDomain",
+]
 
 
 class InvalidValueForDomain(ValueError):
@@ -86,7 +93,7 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
             for f in dcls.fields(self)
         )
 
-    @typing.final
+    @abc.abstractmethod
     def check(self, obj: T, /) -> None:
         """
         Check if `obj` is valid.
@@ -94,6 +101,26 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
         Raises `InvalidValueForDomain` if not.
         """
 
+        raise NotImplementedError
+
+
+class NotNullDomain[T = typing.Any](Domain[T]):
+    """
+    Any non null value, i.e. a tensor container.
+    The base of the data domains.
+    """
+
+    def __lt__(self, domain: Domain) -> bool:
+        if self != domain and type(domain) is NotNullDomain:
+            return True
+
+        return super().__lt__(domain)
+
+    def __str__(self) -> str:
+        return "NOT_NULL"
+
+    @typing.final
+    def check(self, obj: T, /) -> None:
         if not is_tensor_container(obj):
             raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
@@ -111,6 +138,19 @@ class Domain[T = typing.Any](_DomainDclsMixin, abc.ABC):
         """
         Checks that should be run on real values.
         """
+
+
+class UnitDomain(Domain[None]):
+    """
+    Only `None`. The domain of `EffectOp`s, which only have effects.
+    """
+
+    def __str__(self) -> str:
+        return "UNIT"
+
+    def check(self, obj: None, /) -> None:
+        if obj is not None:
+            raise InvalidValueForDomain(f"Expected None, got {type(obj)=}.")
 
 
 # Util function ====
@@ -137,13 +177,20 @@ def _field_is_covariant(ours, theirs) -> bool:
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
+    Either `NotNullDomain` or `UnitDomain`.
     """
 
     def __str__(self) -> str:
         return "ANY"
 
+    def check(self, obj, /) -> None:
+        if obj is None:
+            return
 
-class JointDomain(Domain):
+        NotNullDomain().check(obj)
+
+
+class JointDomain(NotNullDomain):
     """
     Accepts any of those domain that is valid.
     """

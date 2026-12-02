@@ -7,11 +7,11 @@ from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
-from aioway.t import Domain
+from aioway.t import Domain, UnitDomain
 
 lazy from .execs import executor
 
-__all__ = ["Op", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "ExprOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -128,6 +128,31 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             yield from dep.post_order()
 
         yield self
+
+
+class ExprOp[T = typing.Any](Op[T], abc.ABC):
+    """
+    An `Op` that computes a (non null) value.
+    """
+
+
+class EffectOp(Op[None], abc.ABC):
+    """
+    An `Op` that only has effects, e.g. a backward or an optimizer step.
+
+    The effects must only touch the `Op`'s own deps.
+    Its output is `None` (`UnitDomain`), depend on it to run after it.
+    """
+
+    @typing.final
+    @typing.override
+    def _infer_domain(self) -> UnitDomain:
+        return UnitDomain()
+
+    @abc.abstractmethod
+    @typing.override
+    def execute(self) -> None:
+        raise NotImplementedError
 
 
 @dcls.dataclass(frozen=True)

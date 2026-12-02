@@ -9,7 +9,7 @@ import torch
 
 from aioway.t import tcol_to_tdict
 
-from .domains import AnyDomain, Domain, InvalidValueForDomain
+from .domains import Domain, InvalidValueForDomain, NotNullDomain
 
 __all__ = [
     "Pair",
@@ -32,18 +32,18 @@ class Pair(td.TensorClass):
     """
 
 
-class PairDomain(Domain[Pair]):
+class PairDomain(NotNullDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
-    input: Domain = AnyDomain()
+    input: Domain = NotNullDomain()
     "The domain of `input`."
 
-    target: Domain = AnyDomain()
+    target: Domain = NotNullDomain()
     "The domain of `target`."
 
     @property
     def __extends__(self) -> list[Domain]:
-        return [AnyDomain()]
+        return [NotNullDomain()]
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -59,7 +59,7 @@ class PairDomain(Domain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(Domain[td.TensorDictBase]):
+class TDictDomain(NotNullDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
     domains: dict[str, Domain] = dcls.field(default_factory=dict)
@@ -70,7 +70,7 @@ class TDictDomain(Domain[td.TensorDictBase]):
 
     @property
     def __extends__(self) -> list[Domain]:
-        return [AnyDomain()]
+        return [NotNullDomain()]
 
     def __lt__(self, domain: Domain) -> bool:
         # Same keys, each entry a sub domain.

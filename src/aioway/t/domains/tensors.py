@@ -15,7 +15,7 @@ import torch
 
 from aioway.t.attrs import DTypeFamily, Shape, parse_attr
 
-from .domains import AnyDomain, Domain, InvalidValueForDomain
+from .domains import Domain, InvalidValueForDomain, NotNullDomain
 
 __all__ = [
     "TensorDomain",
@@ -39,12 +39,12 @@ __all__ = [
 # Tensors ====
 
 
-class TensorDomain(Domain[torch.Tensor]):
+class TensorDomain(NotNullDomain[torch.Tensor]):
     "Any tensor."
 
     @property
     def __extends__(self) -> list[Domain]:
-        return [AnyDomain()]
+        return [NotNullDomain()]
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         if not isinstance(obj, torch.Tensor):
@@ -175,7 +175,7 @@ class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
 class ListDomain(TensorDomain):
     "`inner` values in order, `[L, ...]`."
 
-    inner: Domain = AnyDomain()
+    inner: Domain = NotNullDomain()
     "The type for the elements."
 
     @property
