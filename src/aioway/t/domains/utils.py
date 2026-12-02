@@ -4,14 +4,11 @@
 
 from .domains import AnyDomain, Domain
 from .tensors import (
-    ListDomain,
+    AxisOrdering,
     SizedListDomain,
     SizedMixin,
-    SizedSpatialDomain,
-    SizedTemporalDomain,
-    SpatialDomain,
-    TemporalDomain,
     TensorItemDomain,
+    TensorListDomain,
 )
 
 __all__ = [
@@ -35,34 +32,38 @@ def sized_of(*shape: int) -> SizedMixin:
     return domain
 
 
-def grid_of(inner: Domain = AnyDomain()) -> SpatialDomain:
+def grid_of(inner: Domain = AnyDomain()) -> TensorListDomain:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
-    return SpatialDomain(SpatialDomain(inner))
+    spatial = AxisOrdering.SPATIAL
+    return TensorListDomain(TensorListDomain(inner, spatial), spatial)
 
 
-def image() -> ListDomain:
+def image() -> TensorListDomain:
     "`List[Spatial[Spatial]]`, `[C, H, W]`."
 
-    return ListDomain(grid_of())
+    return TensorListDomain(grid_of())
 
 
 def sized_image(channels: int, height: int, width: int) -> SizedListDomain:
     "An image of this many channels, height and width."
 
-    grid = SizedSpatialDomain(SizedSpatialDomain(length=width), length=height)
+    spatial = AxisOrdering.SPATIAL
+    row = SizedListDomain(ordering=spatial, length=width)
+    grid = SizedListDomain(row, spatial, length=height)
     return SizedListDomain(grid, length=channels)
 
 
-def video() -> TemporalDomain:
+def video() -> TensorListDomain:
     "`Temporal[List[Spatial[Spatial]]]`, `[T, C, H, W]`."
 
-    return TemporalDomain(image())
+    return TensorListDomain(image(), AxisOrdering.TEMPORAL)
 
 
 def sized_video(
     frames: int, channels: int, height: int, width: int
-) -> SizedTemporalDomain:
+) -> SizedListDomain:
     "A video of this many frames, channels, height and width."
 
-    return SizedTemporalDomain(sized_image(channels, height, width), length=frames)
+    image = sized_image(channels, height, width)
+    return SizedListDomain(image, AxisOrdering.TEMPORAL, length=frames)
