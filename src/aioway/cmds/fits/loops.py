@@ -2,7 +2,6 @@
 
 import contextlib
 import dataclasses as dcls
-from collections import abc as cabc
 
 import torch
 from rich import progress
@@ -85,7 +84,8 @@ class Train:
 @dcls.dataclass(frozen=True)
 class Eval:
     """The loss's mean over a `Dset`'s batches, in eval mode, without gradients: validation and test alike.
-    `metrics` (e.g. `Accuracy`) are updated in place with `(logits, target)` per batch, read them with `compute()`."""
+    `metric` (e.g. a `ColStatMetric` of `Accuracy`, `F1Score`, ...) is updated in place with `Pair(logits, target)` per batch,
+    read it with `compute()`."""
 
     batch_size: int
 
@@ -94,7 +94,7 @@ class Eval:
         model: nn.Module,
         loss,
         dset: Dset,
-        metrics: cabc.Sequence[Metric] = (),
+        metric: Metric | None = None,
     ) -> float:
         loader = dset.to_dataloader(
             batch_size=self.batch_size, shuffle=False, collate_fn=dset.collate_fn
@@ -108,9 +108,12 @@ class Eval:
                 logits, value = eval_step(batch.input, batch.target)
                 losses.append(value.item())
 
-                pair = Pair(input=logits, target=batch.target, batch_size=[len(logits)])
-                for metric in metrics:
-                    metric.update(pair)
+                if metric is not None:
+                    metric.update(
+                        Pair(
+                            input=logits, target=batch.target, batch_size=[len(logits)]
+                        )
+                    )
 
         return sum(losses) / len(losses)
 

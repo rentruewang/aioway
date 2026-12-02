@@ -4,7 +4,6 @@
 
 import abc
 import typing
-from collections import abc as cabc
 
 import torch
 
