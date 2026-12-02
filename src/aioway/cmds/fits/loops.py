@@ -88,9 +88,9 @@ class Train:
 
 @dcls.dataclass(frozen=True)
 class Eval:
-    """The loss's mean over a `Dset`'s batches, in eval mode, without gradients: validation and test alike.
-    `metric` (e.g. a `ColStatMetric` of `Accuracy`, `F1Score`, ...) is updated in place with `Pair(logits, target)` per batch,
-    read it with `compute()`."""
+    """
+    Evaluate. This is part of Train.
+    """
 
     batch_size: int
 
