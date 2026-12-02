@@ -196,10 +196,11 @@ class ListDomain(Domain):
     "The ordering of this axis."
 
     def __lt__(self, domain: Domain) -> bool:
-        # Any ordering is a sub domain of `RANDOM`.
         if type(self) is type(domain):
             assert isinstance(domain, ListDomain)
 
+            # Any ordering is a sub domain of `RANDOM`.
+            # But base class only compares domain when all non domain values are equal.
             if (
                 True
                 and self.ordering != domain.ordering
