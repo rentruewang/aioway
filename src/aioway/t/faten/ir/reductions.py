@@ -9,7 +9,14 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
-from ._bases import ArgReduce, DimReduce, DimsDtypeReduce, DtypeReduce, ExtremumReduce, Unary
+from ._bases import (
+    ArgReduce,
+    DimReduce,
+    DimsDtypeReduce,
+    DtypeReduce,
+    ExtremumReduce,
+    Unary,
+)
 
 __all__ = [
     "FatenAnyDim",

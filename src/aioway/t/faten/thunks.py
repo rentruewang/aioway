@@ -6,7 +6,6 @@ import dataclasses as dcls
 import typing
 
 import loguru as L
-
 import torch
 
 from aioway._pytrees import find_nested_tensors
