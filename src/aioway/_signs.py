@@ -2,6 +2,7 @@
 
 "The utilities for signatures."
 
+import abc
 import collections
 import copy
 import dataclasses as dcls
@@ -19,7 +20,16 @@ from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint, is_nn_type
 from aioway.t import TSet, is_torch_function
 
-__all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
+__all__ = [
+    "Param",
+    "ParamKind",
+    "Sign",
+    "SignRule",
+    "AdHocSignRule",
+    "SIGN_RULES",
+    "register_adhoc_signatures",
+    "BoundArgs",
+]
 
 
 class ParamKind(enum.Enum):
@@ -316,38 +326,13 @@ class Sign:
 
     @classmethod
     def from_callable(cls, func: cabc.Callable) -> typing.Self:
-        "Create the signature from a method."
+        "Create the signature from a callable, with the first of `SIGN_RULES` that handles it."
 
-        # Torch builtins are not inspectable, so we need dummies.
-        if (
-            True
-            and is_torch_function(func)
-            and func in (cpp_funcs := overrides.get_testing_overrides())
-        ):
-            func = cpp_funcs[func]
-
-        if isinstance(func, nn.Module):
-            return cls.from_nn_forward(func)
-
-        # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
-        if isinstance(func, _ops.OpOverload):
-            return cls.from_op_overload(func)
+        for rule in SIGN_RULES:
+            if rule.handles(func):
+                return cls(rule(func))
 
         return cls(inspect.signature(func))
-
-    @classmethod
-    def from_op_overload(cls, op: _ops.OpOverload) -> typing.Self:
-        "Create the signature from the schema of an op overload, e.g. `ops.aten.mm.default`."
-
-        signs = operator_schemas.get_signature_for_torch_op(op)
-        assert isinstance(signs, list), signs
-        sign = cls(signs[0])
-
-        # `torch.fx` renames `self` to `input`, undo it.
-        if any(arg.name == "self" for arg in op._schema.arguments):
-            sign = sign.rename(input="self")
-
-        return sign
 
     @classmethod
     def from_params(cls, params: cabc.Iterable[Param]) -> typing.Self:
@@ -368,6 +353,104 @@ class Sign:
                 ]
             )
         )
+
+
+class SignRule(typing.Protocol):
+    "Builds the signature of the callables it handles, see `Sign.from_callable`."
+
+    def __call__(self, func: cabc.Callable, /) -> inspect.Signature: ...
+
+    def handles(self, func: cabc.Callable, /) -> bool: ...
+
+
+@typing.final
+@dcls.dataclass(frozen=True)
+class AdHocSignRule(SignRule):
+    "A `SignRule` from 2 functions, e.g. `AdHocSignRule(lambda f: ..., lambda f: isinstance(f, ...))`."
+
+    sign: cabc.Callable[[cabc.Callable], inspect.Signature]
+    "Builds the signature, used by `__call__`."
+
+    predicate: cabc.Callable[[cabc.Callable], bool]
+    "Whether this rule handles the callable, used by `handles`."
+
+    @typing.override
+    def __call__(self, func: cabc.Callable, /) -> inspect.Signature:
+        return self.sign(func)
+
+    @typing.override
+    def handles(self, func: cabc.Callable, /) -> bool:
+        return self.predicate(func)
+
+
+@typing.final
+class _TorchBuiltinRule(SignRule):
+    "Torch builtins are not inspectable, so we use the dummies."
+
+    @typing.override
+    def __call__(self, func: cabc.Callable, /) -> inspect.Signature:
+        return inspect.signature(overrides.get_testing_overrides()[func])
+
+    @typing.override
+    def handles(self, func: cabc.Callable, /) -> bool:
+        return is_torch_function(func) and func in overrides.get_testing_overrides()
+
+
+@typing.final
+class _NnModuleRule(SignRule):
+    "`nn.Module` uses the signature of `.forward`."
+
+    @typing.override
+    def __call__(self, func: cabc.Callable, /) -> inspect.Signature:
+        assert isinstance(func, nn.Module)
+        return Sign.from_nn_forward(func).to_inspect()
+
+    @typing.override
+    def handles(self, func: cabc.Callable, /) -> bool:
+        return isinstance(func, nn.Module)
+
+
+@typing.final
+class _OpOverloadRule(SignRule):
+    "`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
+
+    @typing.override
+    def __call__(self, func: cabc.Callable, /) -> inspect.Signature:
+        assert isinstance(func, _ops.OpOverload)
+        signs = operator_schemas.get_signature_for_torch_op(func)
+        assert isinstance(signs, list), signs
+        sign = Sign(signs[0])
+
+        # `torch.fx` renames `self` to `input`, undo it.
+        if any(arg.name == "self" for arg in func._schema.arguments):
+            sign = sign.rename(input="self")
+
+        return sign.to_inspect()
+
+    @typing.override
+    def handles(self, func: cabc.Callable, /) -> bool:
+        return isinstance(func, _ops.OpOverload)
+
+
+SIGN_RULES: list[SignRule] = [_TorchBuiltinRule(), _NnModuleRule(), _OpOverloadRule()]
+"The rules `Sign.from_callable` tries in order, before `inspect.signature`."
+
+
+def register_adhoc_signatures(
+    handles: cabc.Callable[[cabc.Callable], bool], /
+) -> cabc.Callable[
+    [cabc.Callable[[cabc.Callable], inspect.Signature]],
+    cabc.Callable[[cabc.Callable], inspect.Signature],
+]:
+    "Register the decorated function as an `AdHocSignRule` for the callables that `handles` accepts."
+
+    def deco(
+        sign: cabc.Callable[[cabc.Callable], inspect.Signature],
+    ) -> cabc.Callable[[cabc.Callable], inspect.Signature]:
+        SIGN_RULES.append(AdHocSignRule(sign, handles))
+        return sign
+
+    return deco
 
 
 def _prefix_t(idx: int) -> str:
