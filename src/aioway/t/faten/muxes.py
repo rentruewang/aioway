@@ -41,6 +41,7 @@ class FatenMux[R]:
             )
             return fn(faten)
 
+        # Default
         if (fn := self.mux.get(_FatenMissing)) is not None:
             L.logger.trace(
                 "`{}` mux: using default for `{}`.", self.name, type(faten).__name__
