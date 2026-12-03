@@ -52,7 +52,7 @@ class FatenMux[R]:
                 if cls in self._handlers:
                     raise KeyError(f"{self.name}: {cls.__name__} already registered.")
 
-                L.logger.debug(
+                L.logger.trace(
                     "`{}` mux: registering handler for `{}`.", self.name, cls.__name__
                 )
                 self._handlers[cls] = fn
@@ -69,7 +69,7 @@ class FatenMux[R]:
         if self._default is not None:
             raise KeyError(f"{self.name}: default already registered.")
 
-        L.logger.debug("`{}` mux: registering default handler.", self.name)
+        L.logger.trace("`{}` mux: registering default handler.", self.name)
         self._default = fn
         return fn
 

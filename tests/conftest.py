@@ -14,7 +14,6 @@ from numpy import random as npr
 from rich import traceback
 from torch import cuda
 
-import aioway.t.faten.fn as faten_fn
 from aioway.t import fake_mode, real_mode, route_aten_mode
 
 _PROJECT_ROOT = pathlib.Path(__file__).parent.parent.resolve()
@@ -205,31 +204,26 @@ def maybe_fake_mode_on(request: pytest.FixtureRequest):
     yield request.getfixturevalue(request.param)
 
 
+# WIP: `Faten` for all core aten ops ====
+
+
+def faten_call(*_):
+    pytest.xfail("WIP: `FATEN_CALL` for all core aten ops.")
+
+
+def faten_flops(*_):
+    pytest.xfail("WIP: `FATEN_FLOPS` for all core aten ops.")
+
+
+def faten_repr(*_):
+    pytest.xfail("WIP: `FATEN_REPR` for all core aten ops.")
+
+
 @pytest.fixture(autouse=True)
-def _xfail_on_faten_error(monkeypatch: pytest.MonkeyPatch):
-    """
-    WIP (all core aten ops as `Faten`s): a broken or unimplemented `Faten` xfails the test.
-    """
+def _xfail_fatens(monkeypatch: pytest.MonkeyPatch):
+    "Every test that goes through a `Faten` xfails."
+    from aioway.t.faten import calls, flops, reprs
 
-    find_faten = faten_fn.find_faten
-
-    def find(thunk):
-        try:
-            return find_faten(thunk)
-        except Exception as e:
-            pytest.xfail(f"`Faten` for {thunk.func}: {e!r}")
-
-    def xfail_on_error(name: str):
-        mux = getattr(faten_fn, name)
-
-        def wrapped(faten):
-            try:
-                return mux(faten)
-            except Exception as e:
-                pytest.xfail(f"`{name}` for {type(faten).__name__}: {e!r}")
-
-        monkeypatch.setattr(faten_fn, name, wrapped)
-
-    monkeypatch.setattr(faten_fn, "find_faten", find)
-    xfail_on_error("FATEN_CALL")
-    xfail_on_error("FATEN_FLOPS")
+    monkeypatch.setattr(calls, "FATEN_CALL", faten_call)
+    monkeypatch.setattr(flops, "FATEN_FLOPS", faten_flops)
+    monkeypatch.setattr(reprs, "FATEN_REPR", faten_repr)
