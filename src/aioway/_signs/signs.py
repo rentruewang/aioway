@@ -2,7 +2,6 @@
 
 "The utilities for signatures."
 
-import abc
 import collections
 import copy
 import dataclasses as dcls
@@ -18,16 +17,12 @@ from torch import nn
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint, is_nn_type
 from aioway.t import TSet
+lazy from ._rules import sign_rules
 
 __all__ = [
     "Param",
     "ParamKind",
     "Sign",
-    "SignRule",
-    "AdHocSignRule",
-    "sign_rules",
-    "register_custom_signature",
-    "register_adhoc_signatures",
     "BoundArgs",
 ]
 
@@ -328,9 +323,9 @@ class Sign:
     def from_callable(cls, func: cabc.Callable) -> typing.Self:
         "Create the signature from a callable, with the first of `sign_rules()` that handles it."
 
-        for rule in _SIGN_RULES:
+        for rule in sign_rules():
             if rule.handles(func):
-                return cls(rule(func))
+                return cls(rule(func).to_inspect())
 
         return cls(inspect.signature(func))
 
@@ -353,68 +348,6 @@ class Sign:
                 ]
             )
         )
-
-
-class SignRule(typing.Protocol):
-    "Builds the signature of the callables it handles, see `Sign.from_callable`."
-
-    def __call__(self, func: cabc.Callable, /) -> inspect.Signature: ...
-
-    def handles(self, func: cabc.Callable, /) -> bool: ...
-
-
-@typing.final
-@dcls.dataclass(frozen=True)
-class AdHocSignRule(SignRule):
-    "A `SignRule` from 2 functions, e.g. `AdHocSignRule(lambda f: ..., lambda f: isinstance(f, ...))`."
-
-    sign: cabc.Callable[[cabc.Callable], inspect.Signature]
-    "Builds the signature, used by `__call__`."
-
-    predicate: cabc.Callable[[cabc.Callable], bool]
-    "Whether this rule handles the callable, used by `handles`."
-
-    @typing.override
-    def __call__(self, func: cabc.Callable, /) -> inspect.Signature:
-        return self.sign(func)
-
-    @typing.override
-    def handles(self, func: cabc.Callable, /) -> bool:
-        return self.predicate(func)
-
-
-_SIGN_RULES: list[SignRule] = []
-"The rules `Sign.from_callable` tries in order, before `inspect.signature`."
-
-
-def sign_rules() -> cabc.Sequence[SignRule]:
-    "The rules `Sign.from_callable` tries in order, read only. Use `register_custom_signature` to add."
-
-    return _SIGN_RULES
-
-
-def register_custom_signature[R: SignRule](rule: R, /) -> R:
-    "Register `rule` for `Sign.from_callable`, after the existing rules."
-
-    _SIGN_RULES.append(rule)
-    return rule
-
-
-def register_adhoc_signatures(
-    handles: cabc.Callable[[cabc.Callable], bool], /
-) -> cabc.Callable[
-    [cabc.Callable[[cabc.Callable], inspect.Signature]],
-    cabc.Callable[[cabc.Callable], inspect.Signature],
-]:
-    "Register the decorated function as an `AdHocSignRule` for the callables that `handles` accepts."
-
-    def deco(
-        sign: cabc.Callable[[cabc.Callable], inspect.Signature],
-    ) -> cabc.Callable[[cabc.Callable], inspect.Signature]:
-        register_custom_signature(AdHocSignRule(sign, handles))
-        return sign
-
-    return deco
 
 
 def _prefix_t(idx: int) -> str:
