@@ -8,14 +8,21 @@ import inspect
 import typing
 from collections import abc as cabc
 
-from torch import _ops, nn, overrides
+from torch import _ops, overrides
 from torch.fx import operator_schemas
 
 from aioway.t import is_torch_function
 
 from .signs import Sign
 
-__all__ = ["SignRule", "AdHocSignRule", "sign_rules", "register_adhoc_signatures"]
+__all__ = [
+    "SignRule",
+    "AdHocSignRule",
+    "TorchBuiltinRule",
+    "OpOverloadRule",
+    "sign_rules",
+    "register_adhoc_signatures",
+]
 
 
 class SignRule(abc.ABC):
@@ -82,7 +89,7 @@ def register_adhoc_signatures(
 
 
 @typing.final
-class _TorchBuiltinRule(SignRule):
+class TorchBuiltinRule(SignRule):
     "Torch builtins are not inspectable, so we use the dummies."
 
     @typing.override
@@ -95,21 +102,7 @@ class _TorchBuiltinRule(SignRule):
 
 
 @typing.final
-class _NnModuleRule(SignRule):
-    "`nn.Module` uses the signature of `.forward`."
-
-    @typing.override
-    def __call__(self, func: cabc.Callable, /) -> Sign:
-        assert isinstance(func, nn.Module)
-        return Sign.from_nn_forward(func)
-
-    @typing.override
-    def handles(self, func: cabc.Callable, /) -> bool:
-        return isinstance(func, nn.Module)
-
-
-@typing.final
-class _OpOverloadRule(SignRule):
+class OpOverloadRule(SignRule):
     "`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
 
     @typing.override
@@ -130,6 +123,5 @@ class _OpOverloadRule(SignRule):
         return isinstance(func, _ops.OpOverload)
 
 
-_TorchBuiltinRule().register()
-_NnModuleRule().register()
-_OpOverloadRule().register()
+TorchBuiltinRule().register()
+OpOverloadRule().register()

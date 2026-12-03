@@ -12,10 +12,9 @@ import typing
 from collections import abc as cabc
 
 import torch
-from torch import nn
 
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
-from aioway._utils import is_any_type_hint, is_nn_type
+from aioway._utils import is_any_type_hint
 from aioway.t import TSet
 
 lazy from ._rules import sign_rules
@@ -294,31 +293,6 @@ class Sign:
     def to_inspect(self) -> inspect.Signature:
         "Get the `inspect.Signature` representation."
         return self._sign
-
-    @classmethod
-    def from_nn_forward(cls, module: nn.Module | type[nn.Module]) -> typing.Self:
-        """
-        Get the signature of `.forward` function, excluding `self`,
-        from type or instance of `nn.Module`.
-        """
-
-        if isinstance(module, nn.Module):
-            module = type(module)
-
-        if not is_nn_type(module):
-            raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
-
-        return cls.from_callable(module.forward).drop_first()
-
-    @classmethod
-    def from_nn_forward_untyped(cls, module: type[nn.Module]) -> Sign:
-        """
-        Parse the `nn.Module.forward` without `self` or type.
-
-        Caches the signature into `nn.Module` registry automatically.
-        """
-
-        return cls.from_nn_forward(module).strip_type()
 
     @classmethod
     def from_callable(cls, func: cabc.Callable) -> typing.Self:
