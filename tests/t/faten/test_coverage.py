@@ -29,6 +29,4 @@ def test_faten_fields_match_schema(faten: type[Faten]):
     schema = Sign.from_callable(faten.OP)
     fields = Sign(inspect.signature(faten))
 
-    assert [(p.name, p.kind) for p in fields.param_list] == [
-        (p.name, p.kind) for p in schema.param_list
-    ]
+    assert list(fields.params) == list(schema.params)
