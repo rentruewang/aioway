@@ -27,7 +27,7 @@ class SignRule(abc.ABC):
     @abc.abstractmethod
     def handles(self, func: cabc.Callable, /) -> bool: ...
 
-    def register_custom_signature(self) -> typing.Self:
+    def register(self) -> typing.Self:
         "Register this rule for `Sign.from_callable`, after the existing rules."
 
         _SIGN_RULES.append(self)
@@ -75,11 +75,10 @@ def register_adhoc_signatures(
     def deco(
         sign: cabc.Callable[[cabc.Callable], Sign],
     ) -> cabc.Callable[[cabc.Callable], Sign]:
-        AdHocSignRule(sign, handles).register_custom_signature()
+        AdHocSignRule(sign, handles).register()
         return sign
 
     return deco
-
 
 
 @typing.final
@@ -131,6 +130,6 @@ class _OpOverloadRule(SignRule):
         return isinstance(func, _ops.OpOverload)
 
 
-_TorchBuiltinRule().register_custom_signature()
-_NnModuleRule().register_custom_signature()
-_OpOverloadRule().register_custom_signature()
+_TorchBuiltinRule().register()
+_NnModuleRule().register()
+_OpOverloadRule().register()

@@ -17,6 +17,7 @@ from torch import nn
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint, is_nn_type
 from aioway.t import TSet
+
 lazy from ._rules import sign_rules
 
 __all__ = [
