@@ -30,7 +30,7 @@ class _FatenDclsMixin:
         if typing.TYPE_CHECKING:
             assert issubclass(cls, Faten)
 
-        # This is treated as abstract.
+        # `OP is NotImplemented` => treated as abstract.
         if cls.OP is NotImplemented:
             return
 
