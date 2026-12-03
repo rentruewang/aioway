@@ -4,7 +4,8 @@
 
 import torch
 
-from .binary import (
+from .faten import Faten
+from .ir import (
     FatenAddScalar,
     FatenAddTensor,
     FatenBmmDefault,
@@ -16,6 +17,7 @@ from .binary import (
     FatenGeTensor,
     FatenGtScalar,
     FatenGtTensor,
+    FatenIndexTensor,
     FatenLeScalar,
     FatenLeTensor,
     FatenLtScalar,
@@ -27,10 +29,8 @@ from .binary import (
     FatenNeTensor,
     FatenSubScalar,
     FatenSubTensor,
-    _Binary,
 )
-from .faten import Faten
-from .getitem import FatenIndexTensor
+from .ir.binary import _Binary
 from .muxes import FatenMux
 
 __all__ = ["FATEN_FLOPS"]

@@ -10,8 +10,12 @@ from aioway.t.attrs import DType
 lazy from aioway.t import clone_fake_tensor
 
 from .faten import Faten, unpack_faten
-from .getitem import FatenIndexTensor, FatenMaskedScatterDefault, FatenNonzeroDefault
-from .misc import FatenLocalScalarDenseDefault
+from .ir import (
+    FatenIndexTensor,
+    FatenLocalScalarDenseDefault,
+    FatenMaskedScatterDefault,
+    FatenNonzeroDefault,
+)
 from .muxes import FatenMux
 
 __all__ = ["FATEN_CALL"]

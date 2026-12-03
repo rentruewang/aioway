@@ -5,7 +5,7 @@ import dataclasses as dcls
 import torch
 from torch import ops
 
-from .faten import Faten, Scalar
+from aioway.t.faten.faten import Faten, Scalar
 
 __all__ = [
     "FatenMmDefault",

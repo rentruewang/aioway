@@ -7,7 +7,7 @@ import dataclasses as dcls
 import torch
 from torch import ops
 
-from .faten import Faten
+from aioway.t.faten.faten import Faten
 
 __all__ = [
     "FatenCdistForwardDefault",
