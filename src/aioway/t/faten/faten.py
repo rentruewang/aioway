@@ -61,6 +61,7 @@ class Faten(_FatenDclsMixin):
     which gives typing support and validates that `torch` hasn't changed the schema.
 
     Behavior (repr, call, cost) lives in `FatenMux`es, keyed by the exact subclass.
+    This mimics the visitor pattern of implementing 1 method at a time.
     """
 
     OP: typing.ClassVar[_ops.OpOverload] = NotImplemented
