@@ -6,14 +6,13 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import Sign, SignRule
-from aioway._utils import is_nn_type
+from aioway._signs import Sign
 from aioway.t import NotNullDomain
 
 from ._utils import exec_nested_ops
 from .ops import ExprOp
 
-__all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "NnModuleRule"]
+__all__ = ["CallOp", "ModuleThunkOp", "ModuleOp"]
 
 
 class CallOp[F: cabc.Callable](ExprOp):
@@ -81,50 +80,8 @@ class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
 
     @property
     def sign(self) -> Sign:
-        return NnModuleRule.from_nn_forward(self.func)
+        return Sign.from_nn_forward(self.func)
 
     @property
     def net(self) -> nn.Module:
         return self.func
-
-
-@typing.final
-class NnModuleRule(SignRule):
-    "`nn.Module` uses the signature of `.forward`."
-
-    @typing.override
-    def __call__(self, func: cabc.Callable, /) -> Sign:
-        assert isinstance(func, nn.Module)
-        return self.from_nn_forward(func)
-
-    @typing.override
-    def handles(self, func: cabc.Callable, /) -> bool:
-        return isinstance(func, nn.Module)
-
-    @classmethod
-    def from_nn_forward(cls, module: nn.Module | type[nn.Module]) -> Sign:
-        """
-        Get the signature of `.forward` function, excluding `self`,
-        from type or instance of `nn.Module`.
-        """
-
-        if isinstance(module, nn.Module):
-            module = type(module)
-
-        if not is_nn_type(module):
-            raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
-
-        return Sign.from_callable(module.forward).drop_first()
-
-    @classmethod
-    def from_nn_forward_untyped(cls, module: type[nn.Module]) -> Sign:
-        """
-        Parse the `nn.Module.forward` without `self` or type.
-
-        Caches the signature into `nn.Module` registry automatically.
-        """
-
-        return cls.from_nn_forward(module).strip_type()
-
-
-NnModuleRule().register()

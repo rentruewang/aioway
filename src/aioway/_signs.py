@@ -12,19 +12,14 @@ import typing
 from collections import abc as cabc
 
 import torch
+from torch import _ops, nn, overrides
+from torch.fx import operator_schemas
 
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
-from aioway._utils import is_any_type_hint
-from aioway.t import TSet
+from aioway._utils import is_any_type_hint, is_nn_type
+from aioway.t import TSet, is_torch_function
 
-lazy from ._rules import sign_rules
-
-__all__ = [
-    "Param",
-    "ParamKind",
-    "Sign",
-    "BoundArgs",
-]
+__all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
 
 
 class ParamKind(enum.Enum):
@@ -295,14 +290,64 @@ class Sign:
         return self._sign
 
     @classmethod
-    def from_callable(cls, func: cabc.Callable) -> typing.Self:
-        "Create the signature from a callable, with the first of `sign_rules()` that handles it."
+    def from_nn_forward(cls, module: nn.Module | type[nn.Module]) -> typing.Self:
+        """
+        Get the signature of `.forward` function, excluding `self`,
+        from type or instance of `nn.Module`.
+        """
 
-        for rule in sign_rules():
-            if rule.handles(func):
-                return cls(rule(func).to_inspect())
+        if isinstance(module, nn.Module):
+            module = type(module)
+
+        if not is_nn_type(module):
+            raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
+
+        return cls.from_callable(module.forward).drop_first()
+
+    @classmethod
+    def from_nn_forward_untyped(cls, module: type[nn.Module]) -> Sign:
+        """
+        Parse the `nn.Module.forward` without `self` or type.
+
+        Caches the signature into `nn.Module` registry automatically.
+        """
+
+        return cls.from_nn_forward(module).strip_type()
+
+    @classmethod
+    def from_callable(cls, func: cabc.Callable) -> typing.Self:
+        "Create the signature from a method."
+
+        # Torch builtins are not inspectable, so we need dummies.
+        if (
+            True
+            and is_torch_function(func)
+            and func in (cpp_funcs := overrides.get_testing_overrides())
+        ):
+            func = cpp_funcs[func]
+
+        if isinstance(func, nn.Module):
+            return cls.from_nn_forward(func)
+
+        # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
+        if isinstance(func, _ops.OpOverload):
+            return cls.from_op_overload(func)
 
         return cls(inspect.signature(func))
+
+    @classmethod
+    def from_op_overload(cls, op: _ops.OpOverload) -> typing.Self:
+        "Create the signature from the schema of an op overload, e.g. `ops.aten.mm.default`."
+
+        signs = operator_schemas.get_signature_for_torch_op(op)
+        assert isinstance(signs, list), signs
+        sign = cls(signs[0])
+
+        # `torch.fx` renames `self` to `input`, undo it.
+        if any(arg.name == "self" for arg in op._schema.arguments):
+            sign = sign.rename(input="self")
+
+        return sign
 
     @classmethod
     def from_params(cls, params: cabc.Iterable[Param]) -> typing.Self:
