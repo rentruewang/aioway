@@ -29,6 +29,8 @@ __all__ = [
 
 
 class FatenIndexTensor(Faten):
+    "`Tensor[indices]`"
+
     OP = ops.aten.index.Tensor
 
     self: torch.Tensor

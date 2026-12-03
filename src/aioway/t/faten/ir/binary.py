@@ -62,10 +62,14 @@ __all__ = [
 
 
 class FatenMmDefault(Matmul):
+    "`Tensor @ Tensor`, 2D."
+
     OP = ops.aten.mm.default
 
 
 class FatenBmmDefault(Matmul):
+    "`Tensor @ Tensor`, batched 3D."
+
     OP = ops.aten.bmm.default
 
 
@@ -86,82 +90,122 @@ class FatenAddmmDefault(Faten):
 
 
 class FatenAddTensor(BinaryAlpha):
+    "`Tensor + Tensor`"
+
     OP = ops.aten.add.Tensor
 
 
 class FatenAddScalar(BinaryAlpha):
+    "`Tensor + Scalar`"
+
     OP = ops.aten.add.Scalar
 
 
 class FatenSubTensor(BinaryAlpha):
+    "`Tensor - Tensor`"
+
     OP = ops.aten.sub.Tensor
 
 
 class FatenSubScalar(BinaryAlpha):
+    "`Tensor - Scalar`"
+
     OP = ops.aten.sub.Scalar
 
 
 class FatenMulTensor(Binary):
+    "`Tensor * Tensor`"
+
     OP = ops.aten.mul.Tensor
 
 
 class FatenMulScalar(Binary):
+    "`Tensor * Scalar`"
+
     OP = ops.aten.mul.Scalar
 
 
 class FatenDivTensor(Binary):
+    "`Tensor / Tensor`"
+
     OP = ops.aten.div.Tensor
 
 
 class FatenDivScalar(Binary):
+    "`Tensor / Scalar`"
+
     OP = ops.aten.div.Scalar
 
 
 class FatenEqTensor(Binary):
+    "`Tensor == Tensor`"
+
     OP = ops.aten.eq.Tensor
 
 
 class FatenEqScalar(Binary):
+    "`Tensor == Scalar`"
+
     OP = ops.aten.eq.Scalar
 
 
 class FatenNeTensor(Binary):
+    "`Tensor != Tensor`"
+
     OP = ops.aten.ne.Tensor
 
 
 class FatenNeScalar(Binary):
+    "`Tensor != Scalar`"
+
     OP = ops.aten.ne.Scalar
 
 
 class FatenGeTensor(Binary):
+    "`Tensor >= Tensor`"
+
     OP = ops.aten.ge.Tensor
 
 
 class FatenGeScalar(Binary):
+    "`Tensor >= Scalar`"
+
     OP = ops.aten.ge.Scalar
 
 
 class FatenGtTensor(Binary):
+    "`Tensor > Tensor`"
+
     OP = ops.aten.gt.Tensor
 
 
 class FatenGtScalar(Binary):
+    "`Tensor > Scalar`"
+
     OP = ops.aten.gt.Scalar
 
 
 class FatenLeTensor(Binary):
+    "`Tensor <= Tensor`"
+
     OP = ops.aten.le.Tensor
 
 
 class FatenLeScalar(Binary):
+    "`Tensor <= Scalar`"
+
     OP = ops.aten.le.Scalar
 
 
 class FatenLtTensor(Binary):
+    "`Tensor < Tensor`"
+
     OP = ops.aten.lt.Tensor
 
 
 class FatenLtScalar(Binary):
+    "`Tensor < Scalar`"
+
     OP = ops.aten.lt.Scalar
 
 
