@@ -8,7 +8,7 @@ from collections import abc as cabc
 
 import loguru as L
 
-from .faten import Faten, _FatenMissing
+from .faten import Faten
 
 __all__ = ["FatenMux"]
 
@@ -20,8 +20,7 @@ class FatenMux[R]:
     A mux over `Faten` classes. One instance per concern (and per backend).
 
     Handlers are looked up by the exact class of the `Faten`.
-    Ops without a `Faten` class use the missing handler.
-    If not found, the default is used if registered, else raise.
+    If not found (including ops without a `Faten` class), the default is used if registered, else raise.
     """
 
     name: str
@@ -31,7 +30,6 @@ class FatenMux[R]:
         default_factory=dict
     )
     _default: cabc.Callable[[Faten], R] | None = None
-    _missing: cabc.Callable[[_FatenMissing], R] | None = None
 
     def register[F: Faten](
         self, *classes: type[F]
@@ -40,7 +38,7 @@ class FatenMux[R]:
         Register the decorated function as the handler for `classes`.
 
         Only `Faten` classes with an `OP` can be registered, once each.
-        Ops without a `Faten` class go to `missing`.
+        Ops without a `Faten` class go to the default.
         """
 
         def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
@@ -74,27 +72,7 @@ class FatenMux[R]:
         self._default = fn
         return fn
 
-    def missing(
-        self, fn: cabc.Callable[[_FatenMissing], R]
-    ) -> cabc.Callable[[_FatenMissing], R]:
-        """
-        Register the decorated function as the handler for ops without a `Faten` class.
-        """
-
-        if self._missing is not None:
-            raise KeyError(f"{self.name}: missing already registered.")
-
-        L.logger.debug("`{}` mux: registering missing handler.", self.name)
-        self._missing = fn
-        return fn
-
     def __call__(self, faten: Faten, /) -> R:
-        if isinstance(faten, _FatenMissing) and self._missing is not None:
-            L.logger.trace(
-                "`{}` mux: using missing handler for {}.", self.name, faten.op
-            )
-            return self._missing(faten)
-
         if (fn := self._handlers.get(type(faten))) is not None:
             L.logger.trace(
                 "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__

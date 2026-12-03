@@ -36,7 +36,9 @@ class _FatenDclsMixin:
         # Identity `eq` / `hash`: fields can be lists (unhashable).
         _ = dcls.dataclass(repr=False, frozen=True, eq=False)(cls)
 
-        assert issubclass(cls, Faten)
+        # We know that cls must be `Faten`.
+        if typing.TYPE_CHECKING:
+            assert issubclass(cls, Faten)
 
         # This is treated as abstract.
         if cls.OP is NotImplemented:
