@@ -1,250 +1,146 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import abc
-import functools
-import operator
-import typing
-from collections import abc as cabc
-
 import torch
 from torch import ops
 
-from aioway.t.sessions import Cost
-
-from .faten import Faten
+from .faten import Faten, Scalar
 
 __all__ = [
-    "Matmul",
-    "BatchMatmul",
-    "AddTensor",
-    "AddScalar",
-    "SubTensor",
-    "SubScalar",
-    "MulTensor",
-    "MulScalar",
-    "TrueDivTensor",
-    "TrueDivScalar",
-    "FloorDiv",
-    "EqTensor",
-    "EqScalar",
-    "NeTensor",
-    "NeScalar",
-    "GeTensor",
-    "GeScalar",
-    "GtTensor",
-    "GtScalar",
-    "LeTensor",
-    "LeScalar",
-    "LtTensor",
-    "LtScalar",
+    "FatenMmDefault",
+    "FatenBmmDefault",
+    "FatenAddTensor",
+    "FatenAddScalar",
+    "FatenSubTensor",
+    "FatenSubScalar",
+    "FatenMulTensor",
+    "FatenMulScalar",
+    "FatenDivTensor",
+    "FatenDivScalar",
+    "FatenFloorDivideDefault",
+    "FatenEqTensor",
+    "FatenEqScalar",
+    "FatenNeTensor",
+    "FatenNeScalar",
+    "FatenGeTensor",
+    "FatenGeScalar",
+    "FatenGtTensor",
+    "FatenGtScalar",
+    "FatenLeTensor",
+    "FatenLeScalar",
+    "FatenLtTensor",
+    "FatenLtScalar",
 ]
 
-Scalar = int | float | bool
+# Linear algebra ====
 
 
-@typing.final
-class Matmul(Faten):
-    "`torch.ops` implementation for `torch.mm`."
-
-    KEY = ops.aten.mm.default
+class FatenMmDefault(Faten):
+    OP = ops.aten.mm.default
 
     self: torch.Tensor
     mat2: torch.Tensor
 
-    def ok(self) -> bool:
-        return (
-            True
-            and self.self.ndim == self.mat2.ndim == 2
-            and self.self.shape[1] == self.mat2.shape[0]
-        )
 
-    def forward(self):
-        return torch.mm(self.self, self.mat2)
-
-    def cost(self) -> Cost:
-        return Cost(
-            time=self.self.numel() * self.mat2.shape[-1],
-            memory=self.self.numel() + self.mat2.numel(),
-        )
-
-
-@typing.final
-class BatchMatmul(Faten):
-    "`torch.ops` implementation for `torch.bmm`."
-
-    KEY = ops.aten.bmm.default
+class FatenBmmDefault(Faten):
+    OP = ops.aten.bmm.default
 
     self: torch.Tensor
     mat2: torch.Tensor
 
-    def ok(self) -> bool:
-        return (
-            True
-            and self.self.ndim == self.mat2.ndim == 3
-            and self.self.shape[0] == self.mat2.shape[0]
-            and self.self.shape[2] == self.mat2.shape[1]
-        )
 
-    def forward(self):
-        return torch.bmm(self.self, self.mat2)
-
-    def cost(self) -> Cost:
-        return Cost(
-            time=self.self.numel() * self.mat2.shape[-1],
-            memory=self.self.numel() + self.mat2.numel(),
-        )
+# Binary ====
 
 
-class _BinaryUFunc(Faten, abc.ABC):
-    BINARY: typing.ClassVar[cabc.Callable[..., typing.Any]]
-
+class _Binary(Faten):
     self: torch.Tensor | Scalar
     other: torch.Tensor | Scalar
 
-    @typing.override
-    def ok(self) -> bool:
-        return (
-            False
-            or isinstance(self.self, torch.Tensor)
-            or isinstance(self.other, torch.Tensor)
-        )
 
-    def cost(self) -> Cost:
-        numel = self._shape.numel()
-        return Cost(time=numel, memory=numel * 2)
+class _BinaryAlpha(_Binary):
+    "`add` and `sub` have `alpha`, the other binary ops do not."
 
-    @functools.cached_property
-    @typing.no_type_check
-    def _shape(self) -> torch.Size:
-        self_is_tensor = isinstance(self.self, torch.Tensor)
-        other_is_tensor = isinstance(self.other, torch.Tensor)
-
-        match self_is_tensor, other_is_tensor:
-            case True, True:
-                return torch.broadcast_shapes(self.self.shape, self.other.shape)
-            case True, False:
-                return self.self.shape
-            case False, True:
-                return self.other.shape
-            case _, _:
-                raise RuntimeError("Not happening.")
+    alpha: Scalar = 1
 
 
-class _Arith(_BinaryUFunc, abc.ABC):
-    alpha: float = 1
-
-    @typing.override
-    def forward(self) -> torch.Tensor:
-        return self.BINARY(self.self, self.other * self.alpha)
+class FatenAddTensor(_BinaryAlpha):
+    OP = ops.aten.add.Tensor
 
 
-class _Compare(_BinaryUFunc, abc.ABC):
-    @typing.override
-    def forward(self) -> torch.Tensor:
-        # No `alpha`, multiplying could turn `bool` into `int` and breaks it.
-        return self.BINARY(self.self, self.other)
+class FatenAddScalar(_BinaryAlpha):
+    OP = ops.aten.add.Scalar
 
 
-class AddTensor(_Arith):
-    KEY = ops.aten.add.Tensor
-    BINARY = operator.add
+class FatenSubTensor(_BinaryAlpha):
+    OP = ops.aten.sub.Tensor
 
 
-class AddScalar(_Arith):
-    KEY = ops.aten.add.Scalar
-    BINARY = operator.add
+class FatenSubScalar(_BinaryAlpha):
+    OP = ops.aten.sub.Scalar
 
 
-class SubTensor(_Arith):
-    KEY = ops.aten.sub.Tensor
-    BINARY = operator.sub
+class FatenMulTensor(_Binary):
+    OP = ops.aten.mul.Tensor
 
 
-class SubScalar(_Arith):
-    KEY = ops.aten.sub.Scalar
-    BINARY = operator.sub
+class FatenMulScalar(_Binary):
+    OP = ops.aten.mul.Scalar
 
 
-class MulTensor(_Arith):
-    KEY = ops.aten.mul.Tensor
-    BINARY = operator.mul
+class FatenDivTensor(_Binary):
+    OP = ops.aten.div.Tensor
 
 
-class MulScalar(_Arith):
-    KEY = ops.aten.mul.Scalar
-    BINARY = operator.mul
+class FatenDivScalar(_Binary):
+    OP = ops.aten.div.Scalar
 
 
-class TrueDivTensor(_Arith):
-    KEY = ops.aten.div.Tensor
-    BINARY = operator.truediv
+class FatenFloorDivideDefault(_Binary):
+    OP = ops.aten.floor_divide.default
 
 
-class TrueDivScalar(_Arith):
-    KEY = ops.aten.div.Scalar
-    BINARY = operator.truediv
+class FatenEqTensor(_Binary):
+    OP = ops.aten.eq.Tensor
 
 
-class FloorDiv(_Arith):
-    KEY = ops.aten.floor_divide.default
-    BINARY = operator.floordiv
+class FatenEqScalar(_Binary):
+    OP = ops.aten.eq.Scalar
 
 
-class EqTensor(_Compare):
-    KEY = ops.aten.eq.Tensor
-    BINARY = operator.eq
+class FatenNeTensor(_Binary):
+    OP = ops.aten.ne.Tensor
 
 
-class EqScalar(_Compare):
-    KEY = ops.aten.eq.Scalar
-    BINARY = operator.eq
+class FatenNeScalar(_Binary):
+    OP = ops.aten.ne.Scalar
 
 
-class NeTensor(_Compare):
-    KEY = ops.aten.ne.Tensor
-    BINARY = operator.ne
+class FatenGeTensor(_Binary):
+    OP = ops.aten.ge.Tensor
 
 
-class NeScalar(_Compare):
-    KEY = ops.aten.ne.Scalar
-    BINARY = operator.ne
+class FatenGeScalar(_Binary):
+    OP = ops.aten.ge.Scalar
 
 
-class GeTensor(_Compare):
-    KEY = ops.aten.ge.Tensor
-    BINARY = operator.ge
+class FatenGtTensor(_Binary):
+    OP = ops.aten.gt.Tensor
 
 
-class GeScalar(_Compare):
-    KEY = ops.aten.ge.Scalar
-    BINARY = operator.ge
+class FatenGtScalar(_Binary):
+    OP = ops.aten.gt.Scalar
 
 
-class GtTensor(_Compare):
-    KEY = ops.aten.gt.Tensor
-    BINARY = operator.gt
+class FatenLeTensor(_Binary):
+    OP = ops.aten.le.Tensor
 
 
-class GtScalar(_Compare):
-    KEY = ops.aten.gt.Scalar
-    BINARY = operator.gt
+class FatenLeScalar(_Binary):
+    OP = ops.aten.le.Scalar
 
 
-class LeTensor(_Compare):
-    KEY = ops.aten.le.Tensor
-    BINARY = operator.le
+class FatenLtTensor(_Binary):
+    OP = ops.aten.lt.Tensor
 
 
-class LeScalar(_Compare):
-    KEY = ops.aten.le.Scalar
-    BINARY = operator.le
-
-
-class LtTensor(_Compare):
-    KEY = ops.aten.lt.Tensor
-    BINARY = operator.lt
-
-
-class LtScalar(_Compare):
-    KEY = ops.aten.lt.Scalar
-    BINARY = operator.lt
+class FatenLtScalar(_Binary):
+    OP = ops.aten.lt.Scalar

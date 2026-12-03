@@ -7,10 +7,15 @@ import typing
 
 import loguru as L
 
+from aioway._pytrees import find_nested_tensors
 from aioway.t.guards import is_aten_op
-lazy from aioway.t import TorchDispThunk
+from aioway.t.sessions import Cost
+lazy from aioway.t import TorchDispThunk, clone_fake_tensor
 
-from .faten import Faten, find_faten
+from .calls import FATEN_CALL
+from .faten import Faten, find_faten, unpack_faten
+from .flops import FATEN_FLOPS
+from .reprs import FATEN_REPR
 
 __all__ = ["FatenThunk"]
 
@@ -21,8 +26,7 @@ class FatenThunk:
     """
     `FatenThunk` wraps a `Faten` object, which is split out so as to declutter subclasses for `Thunk`.
 
-    Each `Faten` is an implementation of an IR, and each IR can have multiple `Faten`s,
-    each handling a subset of parameters (if `Faten.ok` is `False`, it's discarded.)
+    `Faten` is a typed argument record of an aten op, the behavior lives in the `AtenMux`es.
     """
 
     faten: Faten
@@ -34,13 +38,18 @@ class FatenThunk:
     "The original `TorchDispThunk` from which the `Faten` is translated."
 
     def __repr__(self) -> str:
-        return repr(self.faten)
+        return FATEN_REPR(self.faten)
 
     def __call__(self):
-        return self.faten()
+        # Clone to ensure output is a unique object (in fake mode).
+        result = clone_fake_tensor(FATEN_CALL(self.faten))
+        # TODO: Memory.
+        Cost(time=FATEN_FLOPS(self.faten), memory=0).commit()
+        return result
 
     def inputs(self):
-        yield from self.faten.inputs()
+        _, args, kwargs = unpack_faten(self.faten)
+        yield from find_nested_tensors((args, kwargs))
 
     @property
     def func(self):
@@ -68,11 +77,5 @@ class FatenThunk:
             return None
 
         faten = find_faten(thunk)
-
-        if faten is None:
-            L.logger.trace("`Faten` for {} not found.", thunk)
-            return None
-
-        else:
-            L.logger.trace("`Faten` for {} found: {}.", thunk, faten)
-            return cls(faten=faten, original=thunk)
+        L.logger.trace("`Faten` for {} found: {}.", thunk, faten)
+        return cls(faten=faten, original=thunk)
