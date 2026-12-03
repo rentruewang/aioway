@@ -63,6 +63,10 @@ class FatenThunk:
     def kwargs(self):
         return self.original.kwargs
 
+    @property
+    def ir(self):
+        return self.faten.OP
+
     @classmethod
     def from_thunk(cls, thunk: TorchDispThunk) -> typing.Self | None:
         L.logger.trace("Resolving `Faten` object for {}", thunk)
