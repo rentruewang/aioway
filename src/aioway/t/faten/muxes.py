@@ -77,11 +77,11 @@ class FatenMux[R]:
             for cls in classes:
                 assert cls is not FatenDefault, "Register the default alone."
 
-                # Does not support inheritance, which complicates things.
+                # Skip OP that is not a `torch.ops.aten.*`.
+                # This allows users to do `since` to disable implementation
+                # on selective torch versions.
                 if cls.OP is NotImplemented:
-                    raise TypeError(
-                        f"{self.name}: `{cls.__name__}` is not a `Faten` class with an `OP`."
-                    )
+                    continue
 
                 # Does not allow repeated registering.
                 if cls in self.mux:
