@@ -71,14 +71,17 @@ class FatenMux[R]:
                 self.mux[_FatenMissing] = fn
                 return fn
 
+            # Normal registering. Cannot contain the internal `_FatenMissing`.
             for cls in classes:
                 assert cls is not _FatenMissing, "Register the default alone."
 
+                # Does not support inheritance, which complicates things.
                 if cls.OP is NotImplemented:
                     raise TypeError(
                         f"{self.name}: `{cls.__name__}` is not a `Faten` class with an `OP`."
                     )
 
+                # Does not allow repeated registering.
                 if cls in self.mux:
                     raise KeyError(f"{self.name}: {cls.__name__} already registered.")
 
