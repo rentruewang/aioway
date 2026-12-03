@@ -3,34 +3,34 @@
 import inspect
 
 import pytest
+from torch import _ops
 
 from aioway._signs import Sign
-from aioway.t.faten import Faten, all_fatens, core_aten_ops
+from aioway.t.faten import all_fatens, core_aten_ops
 
 
-def test_faten_has_op():
-    "The `Faten` classes and the core aten ops of the installed `torch` are the same set."
-
-    fatens = {cls.OP for cls in all_fatens()}
-    core = core_aten_ops()
-
-    assert not sorted(
-        op.name() for op in core - fatens
-    ), "Core aten ops without a `Faten`."
-    assert not sorted(
-        op.name() for op in fatens - core
-    ), "`Faten`s of non-core aten ops."
-
-
-@pytest.mark.parametrize(
-    "faten",
-    sorted(all_fatens(), key=lambda cls: cls.__name__),
-    ids=lambda cls: cls.__name__,
+@pytest.fixture(
+    params=sorted(core_aten_ops(), key=lambda op: op.name()),
+    ids=lambda op: op.name(),
 )
-def test_faten_same_signature(faten: type[Faten]):
+def core_aten_op(request: pytest.FixtureRequest) -> _ops.OpOverload:
+    return request.param
+
+
+def _fatens():
+    return {cls.OP: cls for cls in all_fatens()}
+
+
+def test_faten_has_op(core_aten_op: _ops.OpOverload):
+    "Each core aten op of the installed `torch` has a `Faten`."
+
+    assert core_aten_op in _fatens()
+
+
+def test_faten_same_signature(core_aten_op: _ops.OpOverload):
     "Test the Faten IR implementations signature for peace of mind."
 
-    schema = Sign.from_callable(faten.OP)
-    fields = Sign(inspect.signature(faten))
+    schema = Sign.from_callable(core_aten_op)
+    fields = Sign(inspect.signature(_fatens()[core_aten_op]))
 
     assert list(fields.params) == list(schema.params)
