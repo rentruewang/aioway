@@ -1,147 +1,98 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"The module containing `Faten` (fake aten) interface, the implementation for fake aten operations."
+"The module containing `Faten` (fake aten), typed argument records of aten ops."
 
-import abc
 import dataclasses as dcls
-import inspect
 import typing
 from collections import abc as cabc
 
+import torch
 from torch import _ops
+from torch.torch_version import TorchVersion
 
-from aioway._pytrees import find_nested_tensors
-from aioway._utils import render_fcall
-from aioway.t._utils import camel_to_snake
-from aioway.t.sessions import Cost
-lazy from aioway.t import TorchDispThunk
+__all__ = ["Faten", "all_fatens", "since"]
 
-__all__ = ["Faten", "find_faten", "all_faten_overrides"]
+Scalar = int | float | bool
+
+
+_OP_TO_FATEN: dict[_ops.OpOverload, type[Faten]] = {}
+"Each op maps to at most one `Faten` class."
 
 
 @typing.dataclass_transform(frozen_default=True)
 class _FatenDclsMixin:
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
-        _ = dcls.dataclass(repr=False, frozen=True)(cls)
+        # Identity `eq` / `hash`: fields can be lists (unhashable).
+        _ = dcls.dataclass(repr=False, frozen=True, eq=False)(cls)
+
+        # We know that cls must be `Faten`.
+        if typing.TYPE_CHECKING:
+            assert issubclass(cls, Faten)
+
+        # `OP is NotImplemented` => treated as abstract.
+        if cls.OP is NotImplemented:
+            return
+
+        if (existing := _OP_TO_FATEN.setdefault(cls.OP, cls)) is not cls:
+            raise TypeError(
+                f"{cls.OP} already has `Faten` class `{existing.__name__}`, "
+                f"cannot add `{cls.__name__}`."
+            )
 
 
-class Faten(_FatenDclsMixin, abc.ABC):
+class Faten(_FatenDclsMixin):
     """
-    `Faten` (fake aten) are a bunch of `torch.ops.aten.*` overrides.
+    `Faten` (fake aten) are typed argument records of `torch.ops.aten.*` operators.
 
-    It overrides aten ops in fake mode and compute extra properties,
-    such as storage costs and compute costs, as well as patching some operations with worst case.
-    For example, boolean masking is data dependent, and is thus not supported by fake mode.
+    Each subclass mirrors the schema of `OP` with dataclass fields (in schema order),
+    which gives typing support and validates that `torch` hasn't changed the schema.
+
+    Behavior (repr, call, cost) lives in `FatenMux`es, keyed by the exact subclass.
+    This mimics the visitor pattern of implementing 1 method at a time.
     """
 
-    KEY: typing.ClassVar[_ops.OpOverload] = NotImplemented
+    OP: typing.ClassVar[_ops.OpOverload] = NotImplemented
     """
     The `torch.ops.aten.*` operator that maps to the current `Faten`.
-    Roughly 200 in total (we don't support that many yet).
-    If `NotImplemented`, this class is considered abstract.
+    If `NotImplemented`, this class is not registered for any op.
     """
 
-    @typing.override
-    def __repr__(self) -> str:
-        return render_fcall("aten::" + self._name(), **dcls.asdict(self))
-
-    @typing.final
-    def __call__(self):
-        result = self.forward()
-        self.cost().commit()
-        return result
-
-    def forward(self):
-        return self.KEY(**dcls.asdict(self))
-
-    @abc.abstractmethod
-    def ok(self) -> bool:
+    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
         """
-        Whether or not the arguments are valid.
+        The `(op, args, kwargs)` that calls the aten op. No deepcopy.
         """
 
-        raise NotImplementedError
-
-    @abc.abstractmethod
-    def cost(self) -> Cost:
-        """
-        Return the cost of each operation.
-        """
-
-        raise NotImplementedError
-
-    def inputs(self):
-        yield from find_nested_tensors(self)
-
-    @classmethod
-    def find(cls, key: _ops.OpOverload) -> cabc.Generator[type[typing.Self]]:
-        """
-        Recursively find the class tagged `key` in the subclass.
-
-        This function iterates over the subclass by doing a DFS traversal.
-        This has the benefit of being able to query new classes on the fly,
-        while not maintaining a global dictionary.
-
-        If this ends up being too slow, we'll change to a mapping-based method.
-
-        Yields:
-            All the subclasses with the `key` as key.
-            Only concrete classes are considered.
-        """
-
-        for sub in cls.impls():
-            if sub.KEY == key:
-                yield sub
-
-    @classmethod
-    def impls(cls) -> cabc.Generator[type[typing.Self]]:
-        """
-        Walk the subclass tree, and get all the concrete subclasses that `Op` has.
-
-        Yields:
-            Subclasses if they are concrete (has `cls.is_concrete()` is `True`).
-        """
-
-        for sub in cls.__subclasses__():
-            if sub.is_concrete():
-                yield sub
-
-            yield from sub.impls()
-
-    @classmethod
-    def _name(cls):
-        return camel_to_snake(cls.__qualname__)
-
-    @classmethod
-    def is_concrete(cls) -> bool:
-        """
-        Check if the class can be initialized and found in registry.
-        """
-
-        # Concrete in class var and concrete in methods.
-        return cls.KEY is not NotImplemented and not inspect.isabstract(cls)
+        # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
+        kwargs = {f.name: getattr(self, f.name) for f in dcls.fields(self)}
+        return type(self).OP, (), kwargs
 
 
-def find_faten(dispatch: TorchDispThunk, /) -> Faten | None:
+def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:
     """
-    Try finding a `Faten` operator with the thunk, and then wrap into `FatenThunk`.
-
-    Returns `None` if a candidate is not found.
+    Walk the subclass tree, yielding the subclasses with an `OP`.
     """
 
-    for sub_type in Faten.find(dispatch.func):
-        if not (fate := sub_type(*dispatch.args, **dispatch.kwargs)).ok():
-            continue
+    for sub in cls.__subclasses__():
+        if sub.OP is not NotImplemented:
+            yield sub
 
-        return fate
-    else:
-        return None
+        yield from all_fatens(sub)
 
 
-def all_faten_overrides():
+def since(
+    version: TorchVersion, op: cabc.Callable[[], _ops.OpOverload], /
+) -> _ops.OpOverload:
     """
-    Get the registry for the `Faten` overrides.
+    The `OP` of a `Faten` added in torch `version`.
+    On older torch, `NotImplemented`, so the class is treated as abstract.
+
+    `op` is lazy, because the op does not exist on older torch.
+
+    Example: `OP = since(TorchVersion("2.15"), lambda: ops.aten.foo.default)`.
     """
 
-    return list(Faten.impls())
+    if torch.__version__ < version:
+        return NotImplemented
+
+    return op()

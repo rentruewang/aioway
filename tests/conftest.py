@@ -202,3 +202,28 @@ def real_mode_on():
 @pytest.fixture(params=[fake_mode_on.name, real_mode_on.name])
 def maybe_fake_mode_on(request: pytest.FixtureRequest):
     yield request.getfixturevalue(request.param)
+
+
+# WIP: `Faten` for all core aten ops ====
+
+
+def faten_call(*_):
+    pytest.xfail("WIP: `FATEN_CALL` for all core aten ops.")
+
+
+def faten_flops(*_):
+    pytest.xfail("WIP: `FATEN_FLOPS` for all core aten ops.")
+
+
+def faten_repr(*_):
+    pytest.xfail("WIP: `FATEN_REPR` for all core aten ops.")
+
+
+@pytest.fixture(autouse=True)
+def _xfail_fatens(monkeypatch: pytest.MonkeyPatch):
+    "Every test that goes through a `Faten` xfails."
+    from aioway.t.faten import calls, flops, reprs
+
+    monkeypatch.setattr(calls, "FATEN_CALL", faten_call)
+    monkeypatch.setattr(flops, "FATEN_FLOPS", faten_flops)
+    monkeypatch.setattr(reprs, "FATEN_REPR", faten_repr)

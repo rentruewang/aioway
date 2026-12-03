@@ -12,7 +12,8 @@ import typing
 from collections import abc as cabc
 
 import torch
-from torch import nn, overrides
+from torch import _ops, nn, overrides
+from torch.fx import operator_schemas
 
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint, is_nn_type
@@ -328,7 +329,25 @@ class Sign:
         if isinstance(func, nn.Module):
             return cls.from_nn_forward(func)
 
+        # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
+        if isinstance(func, _ops.OpOverload):
+            return cls.from_op_overload(func)
+
         return cls(inspect.signature(func))
+
+    @classmethod
+    def from_op_overload(cls, op: _ops.OpOverload) -> typing.Self:
+        "Create the signature from the schema of an op overload, e.g. `ops.aten.mm.default`."
+
+        signs = operator_schemas.get_signature_for_torch_op(op)
+        assert isinstance(signs, list), signs
+        sign = cls(signs[0])
+
+        # `torch.fx` renames `self` to `input`, undo it.
+        if any(arg.name == "self" for arg in op._schema.arguments):
+            sign = sign.rename(input="self")
+
+        return sign
 
     @classmethod
     def from_params(cls, params: cabc.Iterable[Param]) -> typing.Self:

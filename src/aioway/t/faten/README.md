@@ -1,14 +1,41 @@
 # Faten
 
-`Faten` stands for "fake aten".
-Each `Faten` corresponds to a `torch` core `ATen` IR, and is used in fake mode.
+`Faten` stands for "fake aten": a typed argument record of a `torch` core `ATen` op, used in fake mode.
 
-The reason for the existence of this class is because:
+Why:
 
-1. We want to provide some additional properties, like storage costs and compute costs,
-   but do not want to manage the tensor class ourselves, so by using the `__torch_dispatch__` API,
-   we can reuse a lot of what `torch` did with `FakeTensorMode`.
-2. Some of the operations, like boolean masking, is data dependent.
-   This means that it is unsupported `FakeTensorMode`.
+1. Extra properties (e.g. compute cost) without managing our own tensor class:
+   `__torch_dispatch__` reuses `FakeTensorMode`.
+2. Data dependent ops (e.g. boolean masking) are unsupported by `FakeTensorMode`,
+   so we replace them with the worst case.
 
-For case 2, we replace it with the worst case scenario.
+How:
+
+- `faten.py`: `Faten`, one subclass per op, fields = the op's schema. `since` gates ops by `torch` version.
+- `ir/`: the subclasses, one per core op.
+- `muxes.py`: `FatenMux`, see below.
+- `calls.py` (`FATEN_CALL`, `FatenThunk`), `flops.py` (`FATEN_FLOPS`), `reprs.py` (`FATEN_REPR`): the muxes.
+
+## `FatenMux`
+
+A `Faten` has no methods. Each "method" is a `FatenMux`, one handler per `Faten` class (visitor pattern),
+so a new concern or backend is a new mux, not changes to 193 classes (or more).
+
+- `mux(faten)`: the handler of `type(faten)`, else the default, else raise.
+- `@mux.register(*classes)`: handler for exact classes (with an `OP`, once each).
+- `@mux.default`: same as `register(FatenDefault)`, for ops without a class and classes without a handler.
+- `mux.implements_defaults`, `mux.default_ops`: whether a default exists, which ops still use it.
+
+Extra method, e.g. memory:
+
+```python
+FATEN_MEMORY: FatenMux[int] = FatenMux("memory")
+
+@FATEN_MEMORY.default
+def _(faten: Faten) -> int:
+    return 0
+
+@FATEN_MEMORY.register(FatenMmDefault, FatenBmmDefault)
+def _(f: FatenMmDefault | FatenBmmDefault) -> int:
+    return f.self.shape[0] * f.mat2.shape[-1]
+```

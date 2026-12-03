@@ -1,0 +1,169 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+"`FatenMux`, dispatching a `Faten` to the handler registered for its exact class, and core aten op coverage."
+
+import dataclasses as dcls
+import functools
+import typing
+from collections import abc as cabc
+
+import loguru as L
+import torch
+from torch import _ops
+
+from .faten import Faten, all_fatens
+
+__all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
+
+type _FatenHandler[R] = cabc.Callable[[typing.Any], R]
+
+
+@typing.final
+@dcls.dataclass
+class FatenMux[R]:
+    """
+    A mux over `Faten` classes. One instance per concern (and per backend).
+
+    This makes it easy to add new backends (IR change slower than backends).
+
+    Handlers are looked up by the exact class of the `Faten`.
+    If not found, the handler of `_FatenMissing` (the default) is used if registered, else raise.
+    """
+
+    name: str
+    "The name of the mux, for error messages."
+
+    mux: dict[type[Faten], _FatenHandler[R]] = dcls.field(default_factory=dict)
+
+    def __call__(self, faten: Faten, /) -> R:
+        assert isinstance(faten, Faten)
+
+        # Implemented = key in self.
+        if (key := type(faten)) in self.mux:
+            L.logger.trace(
+                "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
+            )
+        # Uses defaults.
+        elif self.implements_defaults:
+            key = FatenDefault
+        else:
+            raise NotImplementedError(
+                f"{self.name}: no handler for {type(faten).__name__}, and no default."
+            )
+
+        fn = self.mux[key]
+        return fn(faten)
+
+    def register[F: Faten](
+        self, *classes: type[F]
+    ) -> cabc.Callable[[cabc.Callable[[F], R]], cabc.Callable[[F], R]]:
+        """
+        Register the decorated function as the handler for `classes`.
+
+        Only `Faten` classes with an `OP`, or `_FatenMissing` alone (see `default`), can be registered, once each.
+        """
+
+        def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
+            # The default.
+            if classes == (FatenDefault,):
+                if self.implements_defaults:
+                    raise KeyError(f"{self.name}: default already registered.")
+
+                L.logger.trace("`{}` mux: registering default handler.", self.name)
+                self.mux[FatenDefault] = fn
+                return fn
+
+            # Normal registering. Cannot contain the internal `_FatenMissing`.
+            for cls in classes:
+                assert cls is not FatenDefault, "Register the default alone."
+
+                # Skip OP that is not a `torch.ops.aten.*`.
+                # This allows disabling implementation on torch versions.
+                if cls.OP is NotImplemented:
+                    continue
+
+                # Does not allow repeated registering.
+                if cls in self.mux:
+                    raise KeyError(f"{self.name}: {cls.__name__} already registered.")
+
+                L.logger.trace(
+                    "`{}` mux: registering handler for `{}`.", self.name, cls.__name__
+                )
+                self.mux[cls] = fn
+
+            return fn
+
+        return deco
+
+    def default(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
+        "Same as `register(_FatenMissing)`, also used for the classes without a handler."
+
+        self.register(FatenDefault)(fn)
+        return fn
+
+    @property
+    def implements_defaults(self) -> bool:
+        "Whether the default (the handler of `_FatenMissing`) is registered."
+
+        return FatenDefault in self.mux
+
+    @property
+    def default_ops(self) -> list[_ops.OpOverload]:
+        """
+        The `OP`s of the `Faten` classes without a handler, which use the default.
+        """
+
+        return sorted(
+            (cls.OP for cls in all_fatens() if cls not in self.mux),
+            key=lambda op: op.name(),
+        )
+
+
+@typing.final
+class FatenDefault(Faten):
+    """
+    The `Faten` for aten ops without a dedicated `Faten` subclass.
+
+    Not exported in `__all__`.
+    """
+
+    op: _ops.OpOverload
+    "The aten op, per instance as it varies."
+
+    args: tuple
+    kwargs: dict
+
+    @typing.override
+    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
+        return self.op, self.args, self.kwargs
+
+
+@functools.cache
+def core_aten_ops() -> frozenset[_ops.OpOverload]:
+    """
+    All the core aten overloads (tagged `torch.Tag.core`) in the installed `torch`.
+    """
+
+    result: set[_ops.OpOverload] = set()
+
+    for qualname in torch._C._dispatch_get_all_op_names():
+        namespace, _, name = qualname.partition("::")
+
+        if namespace != "aten":
+            continue
+
+        packet, _, overload = name.partition(".")
+        op = getattr(getattr(torch.ops.aten, packet), overload or "default")
+
+        if torch.Tag.core in op.tags:
+            result.add(op)
+
+    return frozenset(result)
+
+
+def uncovered_core_ops() -> frozenset[_ops.OpOverload]:
+    """
+    The core aten overloads without a `Faten` class.
+    """
+
+    return core_aten_ops() - {sub.OP for sub in all_fatens()}
