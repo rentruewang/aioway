@@ -60,7 +60,7 @@ class Faten(_FatenDclsMixin):
 
     def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
         """
-        The `(op, args, kwargs)` that calls the aten op.
+        The `(op, args, kwargs)` that calls the aten op. No deepcopy.
         """
 
         # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
