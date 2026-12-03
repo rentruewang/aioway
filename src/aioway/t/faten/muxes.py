@@ -78,8 +78,7 @@ class FatenMux[R]:
                 assert cls is not FatenDefault, "Register the default alone."
 
                 # Skip OP that is not a `torch.ops.aten.*`.
-                # This allows users to do `since` to disable implementation
-                # on selective torch versions.
+                # This allows disabling implementation on torch versions.
                 if cls.OP is NotImplemented:
                     continue
 
