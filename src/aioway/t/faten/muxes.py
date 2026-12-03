@@ -11,9 +11,11 @@ import loguru as L
 import torch
 from torch import _ops
 
-from .faten import Faten, all_fatens
+from .faten import Faten, _FatenMissing, all_fatens
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
+
+type _FatenHandler[R] = cabc.Callable[[typing.Any], R]
 
 
 @typing.final
@@ -23,16 +25,31 @@ class FatenMux[R]:
     A mux over `Faten` classes. One instance per concern (and per backend).
 
     Handlers are looked up by the exact class of the `Faten`.
-    If not found (including ops without a `Faten` class), the default is used if registered, else raise.
+    If not found, the handler of `_FatenMissing` (the default) is used if registered, else raise.
     """
 
     name: str
     "The name of the mux, for error messages."
 
-    _handlers: dict[type[Faten], cabc.Callable[[typing.Any], R]] = dcls.field(
-        default_factory=dict
-    )
-    _default: cabc.Callable[[Faten], R] | None = None
+    mux: dict[type[Faten], _FatenHandler[R]] = dcls.field(default_factory=dict)
+
+    def __call__(self, faten: Faten, /) -> R:
+        # Is implemented.
+        if (fn := self.mux.get(type(faten))) is not None:
+            L.logger.trace(
+                "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
+            )
+            return fn(faten)
+
+        if (fn := self.mux.get(_FatenMissing)) is not None:
+            L.logger.trace(
+                "`{}` mux: using default for `{}`.", self.name, type(faten).__name__
+            )
+            return fn(faten)
+
+        raise NotImplementedError(
+            f"{self.name}: no handler for {type(faten).__name__}, and no default."
+        )
 
     def register[F: Faten](
         self, *classes: type[F]
@@ -40,66 +57,60 @@ class FatenMux[R]:
         """
         Register the decorated function as the handler for `classes`.
 
-        Only `Faten` classes with an `OP` can be registered, once each.
-        Ops without a `Faten` class go to the default.
+        Only `Faten` classes with an `OP`, or `_FatenMissing` alone (see `default`), can be registered, once each.
         """
 
         def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
+            # The default.
+            if classes == (_FatenMissing,):
+                if self.implements_defaults:
+                    raise KeyError(f"{self.name}: default already registered.")
+
+                L.logger.trace("`{}` mux: registering default handler.", self.name)
+                self.mux[_FatenMissing] = fn
+                return fn
+
             for cls in classes:
+                assert cls is not _FatenMissing, "Register the default alone."
+
                 if cls.OP is NotImplemented:
                     raise TypeError(
                         f"{self.name}: `{cls.__name__}` is not a `Faten` class with an `OP`."
                     )
 
-                if cls in self._handlers:
+                if cls in self.mux:
                     raise KeyError(f"{self.name}: {cls.__name__} already registered.")
 
                 L.logger.trace(
                     "`{}` mux: registering handler for `{}`.", self.name, cls.__name__
                 )
-                self._handlers[cls] = fn
+                self.mux[cls] = fn
 
             return fn
 
         return deco
 
     def default(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
-        """
-        Register the decorated function as the default handler.
-        """
+        "Same as `register(_FatenMissing)`, also used for the classes without a handler."
 
-        if self._default is not None:
-            raise KeyError(f"{self.name}: default already registered.")
-
-        L.logger.trace("`{}` mux: registering default handler.", self.name)
-        self._default = fn
+        self.register(_FatenMissing)(fn)
         return fn
 
-    def uses_default(self) -> list[_ops.OpOverload]:
+    @property
+    def implements_defaults(self) -> bool:
+        "Whether the default (the handler of `_FatenMissing`) is registered."
+
+        return _FatenMissing in self.mux
+
+    @property
+    def default_ops(self) -> list[_ops.OpOverload]:
         """
         The `OP`s of the `Faten` classes without a handler, which use the default.
         """
 
         return sorted(
-            (cls.OP for cls in all_fatens() if cls not in self._handlers),
+            (cls.OP for cls in all_fatens() if cls not in self.mux),
             key=lambda op: op.name(),
-        )
-
-    def __call__(self, faten: Faten, /) -> R:
-        if (fn := self._handlers.get(type(faten))) is not None:
-            L.logger.trace(
-                "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
-            )
-            return fn(faten)
-
-        if self._default is not None:
-            L.logger.trace(
-                "`{}` mux: using default for `{}`.", self.name, type(faten).__name__
-            )
-            return self._default(faten)
-
-        raise NotImplementedError(
-            f"{self.name}: no handler for {type(faten).__name__}, and no default."
         )
 
 
