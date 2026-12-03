@@ -43,13 +43,17 @@ __all__ = [
 
 
 class FatenAnyDim(DimReduce):
-    "`aten::any.dim(Tensor self, int dim, bool keepdim=False) -> Tensor`"
+    """
+    aten::any.dim(Tensor self, int dim, bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.any.dim
 
 
 class FatenAnyDims(Faten):
-    "`aten::any.dims(Tensor self, int[]? dim=None, bool keepdim=False) -> Tensor`"
+    """
+    aten::any.dims(Tensor self, int[]? dim=None, bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.any.dims
 
@@ -59,19 +63,25 @@ class FatenAnyDims(Faten):
 
 
 class FatenArgmaxDefault(ArgReduce):
-    "`aten::argmax(Tensor self, int? dim=None, bool keepdim=False) -> Tensor`"
+    """
+    aten::argmax(Tensor self, int? dim=None, bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.argmax.default
 
 
 class FatenArgminDefault(ArgReduce):
-    "`aten::argmin(Tensor self, int? dim=None, bool keepdim=False) -> Tensor`"
+    """
+    aten::argmin(Tensor self, int? dim=None, bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.argmin.default
 
 
 class FatenCumsumDefault(Faten):
-    "`aten::cumsum(Tensor self, int dim, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::cumsum(Tensor self, int dim, *, ScalarType? dtype=None) -> Tensor
+    """
 
     OP = ops.aten.cumsum.default
 
@@ -82,55 +92,83 @@ class FatenCumsumDefault(Faten):
 
 
 class FatenMaxDim(DimReduce):
-    "`aten::max.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)`"
+    """
+    aten::max.dim(
+        Tensor self, int dim, bool keepdim=False
+    ) -> (Tensor values, Tensor indices)
+    """
 
     OP = ops.aten.max.dim
 
 
 class FatenAmaxDefault(ExtremumReduce):
-    "`aten::amax(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor`"
+    """
+    aten::amax(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.amax.default
 
 
 class FatenMeanDefault(DtypeReduce):
-    "`aten::mean(Tensor self, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::mean(Tensor self, *, ScalarType? dtype=None) -> Tensor
+    """
 
     OP = ops.aten.mean.default
 
 
 class FatenMeanDim(DimsDtypeReduce):
-    "`aten::mean.dim(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::mean.dim(
+        Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None
+    ) -> Tensor
+    """
 
     OP = ops.aten.mean.dim
 
 
 class FatenMinDim(DimReduce):
-    "`aten::min.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)`"
+    """
+    aten::min.dim(
+        Tensor self, int dim, bool keepdim=False
+    ) -> (Tensor values, Tensor indices)
+    """
 
     OP = ops.aten.min.dim
 
 
 class FatenAminDefault(ExtremumReduce):
-    "`aten::amin(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor`"
+    """
+    aten::amin(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor
+    """
 
     OP = ops.aten.amin.default
 
 
 class FatenSumDimIntList(DimsDtypeReduce):
-    "`aten::sum.dim_IntList(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::sum.dim_IntList(
+        Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None
+    ) -> Tensor
+    """
 
     OP = ops.aten.sum.dim_IntList
 
 
 class FatenProdDefault(DtypeReduce):
-    "`aten::prod(Tensor self, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::prod(Tensor self, *, ScalarType? dtype=None) -> Tensor
+    """
 
     OP = ops.aten.prod.default
 
 
 class FatenProdDimInt(Faten):
-    "`aten::prod.dim_int(Tensor self, int dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor`"
+    """
+    aten::prod.dim_int(
+        Tensor self, int dim, bool keepdim=False, *, ScalarType? dtype=None
+    ) -> Tensor
+    """
 
     OP = ops.aten.prod.dim_int
 
@@ -142,7 +180,11 @@ class FatenProdDimInt(Faten):
 
 
 class FatenVarDim(Faten):
-    "`aten::var.dim(Tensor self, int[1]? dim, bool unbiased=True, bool keepdim=False) -> Tensor`"
+    """
+    aten::var.dim(
+        Tensor self, int[1]? dim, bool unbiased=True, bool keepdim=False
+    ) -> Tensor
+    """
 
     OP = ops.aten.var.dim
 
@@ -153,7 +195,11 @@ class FatenVarDim(Faten):
 
 
 class FatenVarCorrection(Faten):
-    "`aten::var.correction(Tensor self, int[1]? dim=None, *, Scalar? correction=None, bool keepdim=False) -> Tensor`"
+    """
+    aten::var.correction(
+        Tensor self, int[1]? dim=None, *, Scalar? correction=None, bool keepdim=False
+    ) -> Tensor
+    """
 
     OP = ops.aten.var.correction
 
@@ -165,6 +211,8 @@ class FatenVarCorrection(Faten):
 
 
 class FatenAnyDefault(Unary):
-    "`aten::any(Tensor self) -> Tensor`"
+    """
+    aten::any(Tensor self) -> Tensor
+    """
 
     OP = ops.aten.any.default

@@ -53,7 +53,19 @@ __all__ = [
 
 
 class FatenConvolutionDefault(Faten):
-    "`aten::convolution(Tensor input, Tensor weight, Tensor? bias, SymInt[] stride, SymInt[] padding, SymInt[] dilation, bool transposed, SymInt[] output_padding, SymInt groups) -> Tensor`"
+    """
+    aten::convolution(
+        Tensor input,
+        Tensor weight,
+        Tensor? bias,
+        SymInt[] stride,
+        SymInt[] padding,
+        SymInt[] dilation,
+        bool transposed,
+        SymInt[] output_padding,
+        SymInt groups,
+    ) -> Tensor
+    """
 
     OP = ops.aten.convolution.default
 
@@ -69,7 +81,21 @@ class FatenConvolutionDefault(Faten):
 
 
 class FatenConvolutionBackwardDefault(Faten):
-    "`aten::convolution_backward(Tensor grad_output, Tensor input, Tensor weight, SymInt[]? bias_sizes, SymInt[] stride, SymInt[] padding, SymInt[] dilation, bool transposed, SymInt[] output_padding, SymInt groups, bool[3] output_mask) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::convolution_backward(
+        Tensor grad_output,
+        Tensor input,
+        Tensor weight,
+        SymInt[]? bias_sizes,
+        SymInt[] stride,
+        SymInt[] padding,
+        SymInt[] dilation,
+        bool transposed,
+        SymInt[] output_padding,
+        SymInt groups,
+        bool[3] output_mask,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten.convolution_backward.default
 
@@ -87,7 +113,16 @@ class FatenConvolutionBackwardDefault(Faten):
 
 
 class FatenCol2imDefault(Faten):
-    "`aten::col2im(Tensor self, SymInt[2] output_size, int[2] kernel_size, int[2] dilation, int[2] padding, int[2] stride) -> Tensor`"
+    """
+    aten::col2im(
+        Tensor self,
+        SymInt[2] output_size,
+        int[2] kernel_size,
+        int[2] dilation,
+        int[2] padding,
+        int[2] stride,
+    ) -> Tensor
+    """
 
     OP = ops.aten.col2im.default
 
@@ -103,7 +138,16 @@ class FatenCol2imDefault(Faten):
 
 
 class FatenAvgPool1dDefault(Faten):
-    "`aten::avg_pool1d(Tensor self, int[1] kernel_size, int[1] stride=[], int[1] padding=0, bool ceil_mode=False, bool count_include_pad=True) -> Tensor`"
+    """
+    aten::avg_pool1d(
+        Tensor self,
+        int[1] kernel_size,
+        int[1] stride=[],
+        int[1] padding=0,
+        bool ceil_mode=False,
+        bool count_include_pad=True,
+    ) -> Tensor
+    """
 
     OP = ops.aten.avg_pool1d.default
 
@@ -116,19 +160,25 @@ class FatenAvgPool1dDefault(Faten):
 
 
 class FatenAdaptiveAvgPool1dDefault(AdaptivePool):
-    "`aten::adaptive_avg_pool1d(Tensor self, int[1] output_size) -> Tensor`"
+    """
+    aten::adaptive_avg_pool1d(Tensor self, int[1] output_size) -> Tensor
+    """
 
     OP = ops.aten.adaptive_avg_pool1d.default
 
 
 class FatenAdaptiveAvgPool2dDefault(AdaptivePool):
-    "`aten::_adaptive_avg_pool2d(Tensor self, SymInt[2] output_size) -> Tensor`"
+    """
+    aten::_adaptive_avg_pool2d(Tensor self, SymInt[2] output_size) -> Tensor
+    """
 
     OP = ops.aten._adaptive_avg_pool2d.default
 
 
 class FatenAdaptiveAvgPool2dBackwardDefault(Faten):
-    "`aten::_adaptive_avg_pool2d_backward(Tensor grad_output, Tensor self) -> Tensor`"
+    """
+    aten::_adaptive_avg_pool2d_backward(Tensor grad_output, Tensor self) -> Tensor
+    """
 
     OP = ops.aten._adaptive_avg_pool2d_backward.default
 
@@ -137,13 +187,25 @@ class FatenAdaptiveAvgPool2dBackwardDefault(Faten):
 
 
 class FatenAdaptiveAvgPool3dDefault(AdaptivePool):
-    "`aten::_adaptive_avg_pool3d(Tensor self, SymInt[3] output_size) -> Tensor`"
+    """
+    aten::_adaptive_avg_pool3d(Tensor self, SymInt[3] output_size) -> Tensor
+    """
 
     OP = ops.aten._adaptive_avg_pool3d.default
 
 
 class FatenAvgPool2dDefault(Faten):
-    "`aten::avg_pool2d(Tensor self, int[2] kernel_size, int[2] stride=[], int[2] padding=0, bool ceil_mode=False, bool count_include_pad=True, int? divisor_override=None) -> Tensor`"
+    """
+    aten::avg_pool2d(
+        Tensor self,
+        int[2] kernel_size,
+        int[2] stride=[],
+        int[2] padding=0,
+        bool ceil_mode=False,
+        bool count_include_pad=True,
+        int? divisor_override=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.avg_pool2d.default
 
@@ -157,7 +219,18 @@ class FatenAvgPool2dDefault(Faten):
 
 
 class FatenAvgPool2dBackwardDefault(Faten):
-    "`aten::avg_pool2d_backward(Tensor grad_output, Tensor self, int[2] kernel_size, int[2] stride, int[2] padding, bool ceil_mode, bool count_include_pad, int? divisor_override) -> Tensor`"
+    """
+    aten::avg_pool2d_backward(
+        Tensor grad_output,
+        Tensor self,
+        int[2] kernel_size,
+        int[2] stride,
+        int[2] padding,
+        bool ceil_mode,
+        bool count_include_pad,
+        int? divisor_override,
+    ) -> Tensor
+    """
 
     OP = ops.aten.avg_pool2d_backward.default
 
@@ -172,7 +245,17 @@ class FatenAvgPool2dBackwardDefault(Faten):
 
 
 class FatenAvgPool3dDefault(Faten):
-    "`aten::avg_pool3d(Tensor self, int[3] kernel_size, int[3] stride=[], int[3] padding=0, bool ceil_mode=False, bool count_include_pad=True, int? divisor_override=None) -> Tensor`"
+    """
+    aten::avg_pool3d(
+        Tensor self,
+        int[3] kernel_size,
+        int[3] stride=[],
+        int[3] padding=0,
+        bool ceil_mode=False,
+        bool count_include_pad=True,
+        int? divisor_override=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.avg_pool3d.default
 
@@ -186,7 +269,16 @@ class FatenAvgPool3dDefault(Faten):
 
 
 class FatenMaxPool2dWithIndicesDefault(Faten):
-    "`aten::max_pool2d_with_indices(Tensor self, int[2] kernel_size, int[2] stride=[], int[2] padding=0, int[2] dilation=1, bool ceil_mode=False) -> (Tensor, Tensor)`"
+    """
+    aten::max_pool2d_with_indices(
+        Tensor self,
+        int[2] kernel_size,
+        int[2] stride=[],
+        int[2] padding=0,
+        int[2] dilation=1,
+        bool ceil_mode=False,
+    ) -> (Tensor, Tensor)
+    """
 
     OP = ops.aten.max_pool2d_with_indices.default
 
@@ -199,7 +291,18 @@ class FatenMaxPool2dWithIndicesDefault(Faten):
 
 
 class FatenMaxPool2dWithIndicesBackwardDefault(Faten):
-    "`aten::max_pool2d_with_indices_backward(Tensor grad_output, Tensor self, int[2] kernel_size, int[2] stride, int[2] padding, int[2] dilation, bool ceil_mode, Tensor indices) -> Tensor`"
+    """
+    aten::max_pool2d_with_indices_backward(
+        Tensor grad_output,
+        Tensor self,
+        int[2] kernel_size,
+        int[2] stride,
+        int[2] padding,
+        int[2] dilation,
+        bool ceil_mode,
+        Tensor indices,
+    ) -> Tensor
+    """
 
     OP = ops.aten.max_pool2d_with_indices_backward.default
 
@@ -214,7 +317,16 @@ class FatenMaxPool2dWithIndicesBackwardDefault(Faten):
 
 
 class FatenMaxPool3dWithIndicesDefault(Faten):
-    "`aten::max_pool3d_with_indices(Tensor self, int[3] kernel_size, int[3] stride=[], int[3] padding=0, int[3] dilation=1, bool ceil_mode=False) -> (Tensor, Tensor)`"
+    """
+    aten::max_pool3d_with_indices(
+        Tensor self,
+        int[3] kernel_size,
+        int[3] stride=[],
+        int[3] padding=0,
+        int[3] dilation=1,
+        bool ceil_mode=False,
+    ) -> (Tensor, Tensor)
+    """
 
     OP = ops.aten.max_pool3d_with_indices.default
 
@@ -230,31 +342,41 @@ class FatenMaxPool3dWithIndicesDefault(Faten):
 
 
 class FatenReflectionPad1dDefault(Pad):
-    "`aten::reflection_pad1d(Tensor self, SymInt[2] padding) -> Tensor`"
+    """
+    aten::reflection_pad1d(Tensor self, SymInt[2] padding) -> Tensor
+    """
 
     OP = ops.aten.reflection_pad1d.default
 
 
 class FatenReflectionPad2dDefault(Pad):
-    "`aten::reflection_pad2d(Tensor self, SymInt[4] padding) -> Tensor`"
+    """
+    aten::reflection_pad2d(Tensor self, SymInt[4] padding) -> Tensor
+    """
 
     OP = ops.aten.reflection_pad2d.default
 
 
 class FatenReflectionPad3dDefault(Pad):
-    "`aten::reflection_pad3d(Tensor self, SymInt[6] padding) -> Tensor`"
+    """
+    aten::reflection_pad3d(Tensor self, SymInt[6] padding) -> Tensor
+    """
 
     OP = ops.aten.reflection_pad3d.default
 
 
 class FatenReplicationPad2dDefault(Pad):
-    "`aten::replication_pad2d(Tensor self, SymInt[4] padding) -> Tensor`"
+    """
+    aten::replication_pad2d(Tensor self, SymInt[4] padding) -> Tensor
+    """
 
     OP = ops.aten.replication_pad2d.default
 
 
 class FatenReplicationPad3dDefault(Pad):
-    "`aten::replication_pad3d(Tensor self, SymInt[6] padding) -> Tensor`"
+    """
+    aten::replication_pad3d(Tensor self, SymInt[6] padding) -> Tensor
+    """
 
     OP = ops.aten.replication_pad3d.default
 
@@ -263,7 +385,15 @@ class FatenReplicationPad3dDefault(Pad):
 
 
 class FatenGridSampler2dDefault(Faten):
-    "`aten::grid_sampler_2d(Tensor input, Tensor grid, int interpolation_mode, int padding_mode, bool align_corners) -> Tensor`"
+    """
+    aten::grid_sampler_2d(
+        Tensor input,
+        Tensor grid,
+        int interpolation_mode,
+        int padding_mode,
+        bool align_corners,
+    ) -> Tensor
+    """
 
     OP = ops.aten.grid_sampler_2d.default
 
@@ -275,7 +405,11 @@ class FatenGridSampler2dDefault(Faten):
 
 
 class FatenUpsampleBilinear2dVec(Faten):
-    "`aten::upsample_bilinear2d.vec(Tensor input, SymInt[]? output_size, bool align_corners, float[]? scale_factors) -> Tensor`"
+    """
+    aten::upsample_bilinear2d.vec(
+        Tensor input, SymInt[]? output_size, bool align_corners, float[]? scale_factors
+    ) -> Tensor
+    """
 
     OP = ops.aten.upsample_bilinear2d.vec
 
@@ -286,7 +420,11 @@ class FatenUpsampleBilinear2dVec(Faten):
 
 
 class FatenUpsampleNearest2dVec(Faten):
-    "`aten::upsample_nearest2d.vec(Tensor input, SymInt[]? output_size, float[]? scale_factors) -> Tensor`"
+    """
+    aten::upsample_nearest2d.vec(
+        Tensor input, SymInt[]? output_size, float[]? scale_factors
+    ) -> Tensor
+    """
 
     OP = ops.aten.upsample_nearest2d.vec
 
@@ -299,7 +437,18 @@ class FatenUpsampleNearest2dVec(Faten):
 
 
 class FatenNativeGroupNormDefault(Faten):
-    "`aten::native_group_norm(Tensor input, Tensor? weight, Tensor? bias, SymInt N, SymInt C, SymInt HxW, int group, float eps) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::native_group_norm(
+        Tensor input,
+        Tensor? weight,
+        Tensor? bias,
+        SymInt N,
+        SymInt C,
+        SymInt HxW,
+        int group,
+        float eps,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten.native_group_norm.default
 
@@ -314,7 +463,20 @@ class FatenNativeGroupNormDefault(Faten):
 
 
 class FatenNativeGroupNormBackwardDefault(Faten):
-    "`aten::native_group_norm_backward(Tensor grad_out, Tensor input, Tensor mean, Tensor rstd, Tensor? weight, SymInt N, SymInt C, SymInt HxW, int group, bool[3] output_mask) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::native_group_norm_backward(
+        Tensor grad_out,
+        Tensor input,
+        Tensor mean,
+        Tensor rstd,
+        Tensor? weight,
+        SymInt N,
+        SymInt C,
+        SymInt HxW,
+        int group,
+        bool[3] output_mask,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten.native_group_norm_backward.default
 
@@ -331,7 +493,11 @@ class FatenNativeGroupNormBackwardDefault(Faten):
 
 
 class FatenNativeLayerNormDefault(Faten):
-    "`aten::native_layer_norm(Tensor input, SymInt[] normalized_shape, Tensor? weight, Tensor? bias, float eps) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::native_layer_norm(
+        Tensor input, SymInt[] normalized_shape, Tensor? weight, Tensor? bias, float eps
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten.native_layer_norm.default
 
@@ -343,7 +509,18 @@ class FatenNativeLayerNormDefault(Faten):
 
 
 class FatenNativeLayerNormBackwardDefault(Faten):
-    "`aten::native_layer_norm_backward(Tensor grad_out, Tensor input, SymInt[] normalized_shape, Tensor mean, Tensor rstd, Tensor? weight, Tensor? bias, bool[3] output_mask) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::native_layer_norm_backward(
+        Tensor grad_out,
+        Tensor input,
+        SymInt[] normalized_shape,
+        Tensor mean,
+        Tensor rstd,
+        Tensor? weight,
+        Tensor? bias,
+        bool[3] output_mask,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten.native_layer_norm_backward.default
 
@@ -358,7 +535,18 @@ class FatenNativeLayerNormBackwardDefault(Faten):
 
 
 class FatenNativeBatchNormLegitDefault(Faten):
-    "`aten::_native_batch_norm_legit(Tensor input, Tensor? weight, Tensor? bias, Tensor(a!) running_mean, Tensor(b!) running_var, bool training, float momentum, float eps) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::_native_batch_norm_legit(
+        Tensor input,
+        Tensor? weight,
+        Tensor? bias,
+        Tensor(a!) running_mean,
+        Tensor(b!) running_var,
+        bool training,
+        float momentum,
+        float eps,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten._native_batch_norm_legit.default
 
@@ -373,7 +561,17 @@ class FatenNativeBatchNormLegitDefault(Faten):
 
 
 class FatenNativeBatchNormLegitNoTrainingDefault(Faten):
-    "`aten::_native_batch_norm_legit_no_training(Tensor input, Tensor? weight, Tensor? bias, Tensor running_mean, Tensor running_var, float momentum, float eps) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::_native_batch_norm_legit_no_training(
+        Tensor input,
+        Tensor? weight,
+        Tensor? bias,
+        Tensor running_mean,
+        Tensor running_var,
+        float momentum,
+        float eps,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten._native_batch_norm_legit_no_training.default
 
@@ -387,7 +585,16 @@ class FatenNativeBatchNormLegitNoTrainingDefault(Faten):
 
 
 class FatenNativeBatchNormLegitNoStats(Faten):
-    "`aten::_native_batch_norm_legit.no_stats(Tensor input, Tensor? weight, Tensor? bias, bool training, float momentum, float eps) -> (Tensor, Tensor, Tensor)`"
+    """
+    aten::_native_batch_norm_legit.no_stats(
+        Tensor input,
+        Tensor? weight,
+        Tensor? bias,
+        bool training,
+        float momentum,
+        float eps,
+    ) -> (Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten._native_batch_norm_legit.no_stats
 
@@ -403,13 +610,17 @@ class FatenNativeBatchNormLegitNoStats(Faten):
 
 
 class FatenLogSoftmaxDefault(Softmax):
-    "`aten::_log_softmax(Tensor self, int dim, bool half_to_float) -> Tensor`"
+    """
+    aten::_log_softmax(Tensor self, int dim, bool half_to_float) -> Tensor
+    """
 
     OP = ops.aten._log_softmax.default
 
 
 class FatenSoftmaxDefault(Softmax):
-    "`aten::_softmax(Tensor self, int dim, bool half_to_float) -> Tensor`"
+    """
+    aten::_softmax(Tensor self, int dim, bool half_to_float) -> Tensor
+    """
 
     OP = ops.aten._softmax.default
 
@@ -418,7 +629,15 @@ class FatenSoftmaxDefault(Softmax):
 
 
 class FatenEmbeddingDefault(Faten):
-    "`aten::embedding(Tensor weight, Tensor indices, SymInt padding_idx=-1, bool scale_grad_by_freq=False, bool sparse=False) -> Tensor`"
+    """
+    aten::embedding(
+        Tensor weight,
+        Tensor indices,
+        SymInt padding_idx=-1,
+        bool scale_grad_by_freq=False,
+        bool sparse=False,
+    ) -> Tensor
+    """
 
     OP = ops.aten.embedding.default
 
@@ -430,7 +649,15 @@ class FatenEmbeddingDefault(Faten):
 
 
 class FatenEmbeddingDenseBackwardDefault(Faten):
-    "`aten::embedding_dense_backward(Tensor grad_output, Tensor indices, SymInt num_weights, SymInt padding_idx, bool scale_grad_by_freq) -> Tensor`"
+    """
+    aten::embedding_dense_backward(
+        Tensor grad_output,
+        Tensor indices,
+        SymInt num_weights,
+        SymInt padding_idx,
+        bool scale_grad_by_freq,
+    ) -> Tensor
+    """
 
     OP = ops.aten.embedding_dense_backward.default
 
@@ -442,7 +669,19 @@ class FatenEmbeddingDenseBackwardDefault(Faten):
 
 
 class FatenEmbeddingBagDefault(Faten):
-    "`aten::_embedding_bag(Tensor weight, Tensor indices, Tensor offsets, bool scale_grad_by_freq=False, int mode=0, bool sparse=False, Tensor? per_sample_weights=None, bool include_last_offset=False, int padding_idx=-1) -> (Tensor, Tensor, Tensor, Tensor)`"
+    """
+    aten::_embedding_bag(
+        Tensor weight,
+        Tensor indices,
+        Tensor offsets,
+        bool scale_grad_by_freq=False,
+        int mode=0,
+        bool sparse=False,
+        Tensor? per_sample_weights=None,
+        bool include_last_offset=False,
+        int padding_idx=-1,
+    ) -> (Tensor, Tensor, Tensor, Tensor)
+    """
 
     OP = ops.aten._embedding_bag.default
 

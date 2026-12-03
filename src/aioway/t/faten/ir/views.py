@@ -38,7 +38,11 @@ __all__ = [
 
 
 class FatenAsStridedDefault(Faten):
-    "`aten::as_strided(Tensor(a) self, SymInt[] size, SymInt[] stride, SymInt? storage_offset=None) -> Tensor(a)`"
+    """
+    aten::as_strided(
+        Tensor(a) self, SymInt[] size, SymInt[] stride, SymInt? storage_offset=None
+    ) -> Tensor(a)
+    """
 
     OP = ops.aten.as_strided.default
 
@@ -49,7 +53,9 @@ class FatenAsStridedDefault(Faten):
 
 
 class FatenCatDefault(Faten):
-    "`aten::cat(Tensor[] tensors, int dim=0) -> Tensor`"
+    """
+    aten::cat(Tensor[] tensors, int dim=0) -> Tensor
+    """
 
     OP = ops.aten.cat.default
 
@@ -58,7 +64,9 @@ class FatenCatDefault(Faten):
 
 
 class FatenConstantPadNdDefault(Faten):
-    "`aten::constant_pad_nd(Tensor self, SymInt[] pad, Scalar value=0) -> Tensor`"
+    """
+    aten::constant_pad_nd(Tensor self, SymInt[] pad, Scalar value=0) -> Tensor
+    """
 
     OP = ops.aten.constant_pad_nd.default
 
@@ -68,7 +76,9 @@ class FatenConstantPadNdDefault(Faten):
 
 
 class FatenCopyDefault(Faten):
-    "`aten::copy(Tensor self, Tensor src, bool non_blocking=False) -> Tensor`"
+    """
+    aten::copy(Tensor self, Tensor src, bool non_blocking=False) -> Tensor
+    """
 
     OP = ops.aten.copy.default
 
@@ -78,7 +88,9 @@ class FatenCopyDefault(Faten):
 
 
 class FatenDiagonalDefault(Faten):
-    "`aten::diagonal(Tensor(a) self, int offset=0, int dim1=0, int dim2=1) -> Tensor(a)`"
+    """
+    aten::diagonal(Tensor(a) self, int offset=0, int dim1=0, int dim2=1) -> Tensor(a)
+    """
 
     OP = ops.aten.diagonal.default
 
@@ -89,7 +101,9 @@ class FatenDiagonalDefault(Faten):
 
 
 class FatenExpandDefault(Faten):
-    "`aten::expand(Tensor(a) self, SymInt[] size, *, bool implicit=False) -> Tensor(a)`"
+    """
+    aten::expand(Tensor(a) self, SymInt[] size, *, bool implicit=False) -> Tensor(a)
+    """
 
     OP = ops.aten.expand.default
 
@@ -100,13 +114,17 @@ class FatenExpandDefault(Faten):
 
 
 class FatenPermuteDefault(Dims):
-    "`aten::permute(Tensor(a) self, int[] dims) -> Tensor(a)`"
+    """
+    aten::permute(Tensor(a) self, int[] dims) -> Tensor(a)
+    """
 
     OP = ops.aten.permute.default
 
 
 class FatenRepeatDefault(Faten):
-    "`aten::repeat(Tensor self, SymInt[] repeats) -> Tensor`"
+    """
+    aten::repeat(Tensor self, SymInt[] repeats) -> Tensor
+    """
 
     OP = ops.aten.repeat.default
 
@@ -115,7 +133,9 @@ class FatenRepeatDefault(Faten):
 
 
 class FatenSelectInt(Faten):
-    "`aten::select.int(Tensor(a) self, int dim, SymInt index) -> Tensor(a)`"
+    """
+    aten::select.int(Tensor(a) self, int dim, SymInt index) -> Tensor(a)
+    """
 
     OP = ops.aten.select.int
 
@@ -125,7 +145,11 @@ class FatenSelectInt(Faten):
 
 
 class FatenSliceTensor(Faten):
-    "`aten::slice.Tensor(Tensor(a) self, int dim=0, SymInt? start=None, SymInt? end=None, SymInt step=1) -> Tensor(a)`"
+    """
+    aten::slice.Tensor(
+        Tensor(a) self, int dim=0, SymInt? start=None, SymInt? end=None, SymInt step=1
+    ) -> Tensor(a)
+    """
 
     OP = ops.aten.slice.Tensor
 
@@ -137,7 +161,11 @@ class FatenSliceTensor(Faten):
 
 
 class FatenSplitWithSizesDefault(Faten):
-    "`aten::split_with_sizes(Tensor(a -> *) self, SymInt[] split_sizes, int dim=0) -> Tensor(a)[]`"
+    """
+    aten::split_with_sizes(
+        Tensor(a -> *) self, SymInt[] split_sizes, int dim=0
+    ) -> Tensor(a)[]
+    """
 
     OP = ops.aten.split_with_sizes.default
 
@@ -147,13 +175,17 @@ class FatenSplitWithSizesDefault(Faten):
 
 
 class FatenSqueezeDim(Dim):
-    "`aten::squeeze.dim(Tensor(a) self, int dim) -> Tensor(a)`"
+    """
+    aten::squeeze.dim(Tensor(a) self, int dim) -> Tensor(a)
+    """
 
     OP = ops.aten.squeeze.dim
 
 
 class FatenSqueezeDims(Faten):
-    "`aten::squeeze.dims(Tensor(a) self, int[] dim) -> Tensor(a)`"
+    """
+    aten::squeeze.dims(Tensor(a) self, int[] dim) -> Tensor(a)
+    """
 
     OP = ops.aten.squeeze.dims
 
@@ -162,19 +194,25 @@ class FatenSqueezeDims(Faten):
 
 
 class FatenFlipDefault(Dims):
-    "`aten::flip(Tensor self, int[] dims) -> Tensor`"
+    """
+    aten::flip(Tensor self, int[] dims) -> Tensor
+    """
 
     OP = ops.aten.flip.default
 
 
 class FatenUnsqueezeDefault(Dim):
-    "`aten::unsqueeze(Tensor(a) self, int dim) -> Tensor(a)`"
+    """
+    aten::unsqueeze(Tensor(a) self, int dim) -> Tensor(a)
+    """
 
     OP = ops.aten.unsqueeze.default
 
 
 class FatenCloneDefault(Faten):
-    "`aten::clone(Tensor self, *, MemoryFormat? memory_format=None) -> Tensor`"
+    """
+    aten::clone(Tensor self, *, MemoryFormat? memory_format=None) -> Tensor
+    """
 
     OP = ops.aten.clone.default
 
@@ -184,7 +222,18 @@ class FatenCloneDefault(Faten):
 
 
 class FatenToCopyDefault(Faten):
-    "`aten::_to_copy(Tensor self, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, bool non_blocking=False, MemoryFormat? memory_format=None) -> Tensor`"
+    """
+    aten::_to_copy(
+        Tensor self,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+        bool non_blocking=False,
+        MemoryFormat? memory_format=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten._to_copy.default
 
@@ -199,7 +248,9 @@ class FatenToCopyDefault(Faten):
 
 
 class FatenViewDefault(Faten):
-    "`aten::view(Tensor(a) self, SymInt[] size) -> Tensor(a)`"
+    """
+    aten::view(Tensor(a) self, SymInt[] size) -> Tensor(a)
+    """
 
     OP = ops.aten.view.default
 
@@ -208,6 +259,8 @@ class FatenViewDefault(Faten):
 
 
 class FatenAliasDefault(Unary):
-    "`aten::alias(Tensor(a) self) -> Tensor(a)`"
+    """
+    aten::alias(Tensor(a) self) -> Tensor(a)
+    """
 
     OP = ops.aten.alias.default

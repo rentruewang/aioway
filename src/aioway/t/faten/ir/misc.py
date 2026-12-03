@@ -30,7 +30,9 @@ __all__ = [
 
 
 class FatenCdistForwardDefault(Faten):
-    "`aten::_cdist_forward(Tensor x1, Tensor x2, float p, int? compute_mode) -> Tensor`"
+    """
+    aten::_cdist_forward(Tensor x1, Tensor x2, float p, int? compute_mode) -> Tensor
+    """
 
     OP = ops.aten._cdist_forward.default
 
@@ -41,7 +43,9 @@ class FatenCdistForwardDefault(Faten):
 
 
 class FatenPdistForwardDefault(Faten):
-    "`aten::_pdist_forward(Tensor self, float p=2) -> Tensor`"
+    """
+    aten::_pdist_forward(Tensor self, float p=2) -> Tensor
+    """
 
     OP = ops.aten._pdist_forward.default
 
@@ -53,7 +57,9 @@ class FatenPdistForwardDefault(Faten):
 
 
 class FatenFftR2cDefault(Faten):
-    "`aten::_fft_r2c(Tensor self, int[] dim, int normalization, bool onesided) -> Tensor`"
+    """
+    aten::_fft_r2c(Tensor self, int[] dim, int normalization, bool onesided) -> Tensor
+    """
 
     OP = ops.aten._fft_r2c.default
 
@@ -64,7 +70,11 @@ class FatenFftR2cDefault(Faten):
 
 
 class FatenFftC2rDefault(Faten):
-    "`aten::_fft_c2r(Tensor self, int[] dim, int normalization, SymInt last_dim_size) -> Tensor`"
+    """
+    aten::_fft_c2r(
+        Tensor self, int[] dim, int normalization, SymInt last_dim_size
+    ) -> Tensor
+    """
 
     OP = ops.aten._fft_c2r.default
 
@@ -78,13 +88,19 @@ class FatenFftC2rDefault(Faten):
 
 
 class FatenSymSizeInt(Dim):
-    "`aten::sym_size.int(Tensor self, int dim) -> SymInt`"
+    """
+    aten::sym_size.int(Tensor self, int dim) -> SymInt
+    """
 
     OP = ops.aten.sym_size.int
 
 
 class FatenSymIsContiguousDefault(Faten):
-    "`aten::sym_is_contiguous(Tensor self, MemoryFormat memory_format=contiguous_format) -> SymBool`"
+    """
+    aten::sym_is_contiguous(
+        Tensor self, MemoryFormat memory_format=contiguous_format
+    ) -> SymBool
+    """
 
     OP = ops.aten.sym_is_contiguous.default
 
@@ -93,19 +109,25 @@ class FatenSymIsContiguousDefault(Faten):
 
 
 class FatenSymNumelDefault(Unary):
-    "`aten::sym_numel(Tensor self) -> SymInt`"
+    """
+    aten::sym_numel(Tensor self) -> SymInt
+    """
 
     OP = ops.aten.sym_numel.default
 
 
 class FatenSymStorageOffsetDefault(Unary):
-    "`aten::sym_storage_offset(Tensor self) -> SymInt`"
+    """
+    aten::sym_storage_offset(Tensor self) -> SymInt
+    """
 
     OP = ops.aten.sym_storage_offset.default
 
 
 class FatenSymStrideInt(Dim):
-    "`aten::sym_stride.int(Tensor self, int dim) -> SymInt`"
+    """
+    aten::sym_stride.int(Tensor self, int dim) -> SymInt
+    """
 
     OP = ops.aten.sym_stride.int
 
@@ -114,7 +136,11 @@ class FatenSymStrideInt(Dim):
 
 
 class FatenResizeDefault(Faten):
-    "`aten::resize_(Tensor(a!) self, SymInt[] size, *, MemoryFormat? memory_format=None) -> Tensor(a!)`"
+    """
+    aten::resize_(
+        Tensor(a!) self, SymInt[] size, *, MemoryFormat? memory_format=None
+    ) -> Tensor(a!)
+    """
 
     OP = ops.aten.resize_.default
 
@@ -125,6 +151,8 @@ class FatenResizeDefault(Faten):
 
 
 class FatenLocalScalarDenseDefault(Unary):
-    "`aten::_local_scalar_dense(Tensor self) -> Scalar`"
+    """
+    aten::_local_scalar_dense(Tensor self) -> Scalar
+    """
 
     OP = ops.aten._local_scalar_dense.default

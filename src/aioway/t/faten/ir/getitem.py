@@ -29,7 +29,11 @@ __all__ = [
 
 
 class FatenIndexTensor(Faten):
-    "`Tensor[indices]`"
+    """
+    `Tensor[indices]`
+
+    aten::index.Tensor(Tensor self, Tensor?[] indices) -> Tensor
+    """
 
     OP = ops.aten.index.Tensor
 
@@ -38,7 +42,11 @@ class FatenIndexTensor(Faten):
 
 
 class FatenIndexPutDefault(Faten):
-    "`aten::index_put(Tensor self, Tensor?[] indices, Tensor values, bool accumulate=False) -> Tensor`"
+    """
+    aten::index_put(
+        Tensor self, Tensor?[] indices, Tensor values, bool accumulate=False
+    ) -> Tensor
+    """
 
     OP = ops.aten.index_put.default
 
@@ -49,7 +57,9 @@ class FatenIndexPutDefault(Faten):
 
 
 class FatenMaskedScatterDefault(Faten):
-    "`aten::masked_scatter(Tensor self, Tensor mask, Tensor source) -> Tensor`"
+    """
+    aten::masked_scatter(Tensor self, Tensor mask, Tensor source) -> Tensor
+    """
 
     OP = ops.aten.masked_scatter.default
 
@@ -59,7 +69,9 @@ class FatenMaskedScatterDefault(Faten):
 
 
 class FatenIndexSelectDefault(Faten):
-    "`aten::index_select(Tensor self, int dim, Tensor index) -> Tensor`"
+    """
+    aten::index_select(Tensor self, int dim, Tensor index) -> Tensor
+    """
 
     OP = ops.aten.index_select.default
 
@@ -69,13 +81,19 @@ class FatenIndexSelectDefault(Faten):
 
 
 class FatenNonzeroDefault(Unary):
-    "`aten::nonzero(Tensor self) -> Tensor`"
+    """
+    aten::nonzero(Tensor self) -> Tensor
+    """
 
     OP = ops.aten.nonzero.default
 
 
 class FatenGatherDefault(Faten):
-    "`aten::gather(Tensor self, int dim, Tensor index, *, bool sparse_grad=False) -> Tensor`"
+    """
+    aten::gather(
+        Tensor self, int dim, Tensor index, *, bool sparse_grad=False
+    ) -> Tensor
+    """
 
     OP = ops.aten.gather.default
 
@@ -90,7 +108,16 @@ class FatenGatherDefault(Faten):
 
 
 class FatenSliceScatterDefault(Faten):
-    "`aten::slice_scatter(Tensor self, Tensor src, int dim=0, SymInt? start=None, SymInt? end=None, SymInt step=1) -> Tensor`"
+    """
+    aten::slice_scatter(
+        Tensor self,
+        Tensor src,
+        int dim=0,
+        SymInt? start=None,
+        SymInt? end=None,
+        SymInt step=1,
+    ) -> Tensor
+    """
 
     OP = ops.aten.slice_scatter.default
 
@@ -103,7 +130,9 @@ class FatenSliceScatterDefault(Faten):
 
 
 class FatenSelectScatterDefault(Faten):
-    "`aten::select_scatter(Tensor self, Tensor src, int dim, SymInt index) -> Tensor`"
+    """
+    aten::select_scatter(Tensor self, Tensor src, int dim, SymInt index) -> Tensor
+    """
 
     OP = ops.aten.select_scatter.default
 
@@ -114,13 +143,17 @@ class FatenSelectScatterDefault(Faten):
 
 
 class FatenScatterSrc(Scatter):
-    "`aten::scatter.src(Tensor self, int dim, Tensor index, Tensor src) -> Tensor`"
+    """
+    aten::scatter.src(Tensor self, int dim, Tensor index, Tensor src) -> Tensor
+    """
 
     OP = ops.aten.scatter.src
 
 
 class FatenScatterValue(Faten):
-    "`aten::scatter.value(Tensor self, int dim, Tensor index, Scalar value) -> Tensor`"
+    """
+    aten::scatter.value(Tensor self, int dim, Tensor index, Scalar value) -> Tensor
+    """
 
     OP = ops.aten.scatter.value
 
@@ -131,13 +164,25 @@ class FatenScatterValue(Faten):
 
 
 class FatenScatterAddDefault(Scatter):
-    "`aten::scatter_add(Tensor self, int dim, Tensor index, Tensor src) -> Tensor`"
+    """
+    aten::scatter_add(Tensor self, int dim, Tensor index, Tensor src) -> Tensor
+    """
 
     OP = ops.aten.scatter_add.default
 
 
 class FatenScatterReduceTwo(Faten):
-    "`aten::scatter_reduce.two(Tensor self, int dim, Tensor index, Tensor src, str reduce, *, bool include_self=True) -> Tensor`"
+    """
+    aten::scatter_reduce.two(
+        Tensor self,
+        int dim,
+        Tensor index,
+        Tensor src,
+        str reduce,
+        *,
+        bool include_self=True,
+    ) -> Tensor
+    """
 
     OP = ops.aten.scatter_reduce.two
 

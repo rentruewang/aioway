@@ -32,7 +32,18 @@ __all__ = [
 
 
 class FatenArangeStartStep(Faten):
-    "`aten::arange.start_step(Scalar start, Scalar end, Scalar step=1, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::arange.start_step(
+        Scalar start,
+        Scalar end,
+        Scalar step=1,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.arange.start_step
 
@@ -47,7 +58,17 @@ class FatenArangeStartStep(Faten):
 
 
 class FatenEmptyMemoryFormat(Faten):
-    "`aten::empty.memory_format(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, MemoryFormat? memory_format=None) -> Tensor`"
+    """
+    aten::empty.memory_format(
+        SymInt[] size,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+        MemoryFormat? memory_format=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.empty.memory_format
 
@@ -61,7 +82,17 @@ class FatenEmptyMemoryFormat(Faten):
 
 
 class FatenEmptyStridedDefault(Faten):
-    "`aten::empty_strided(SymInt[] size, SymInt[] stride, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::empty_strided(
+        SymInt[] size,
+        SymInt[] stride,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.empty_strided.default
 
@@ -75,7 +106,9 @@ class FatenEmptyStridedDefault(Faten):
 
 
 class FatenFillScalar(Faten):
-    "`aten::fill.Scalar(Tensor self, Scalar value) -> Tensor`"
+    """
+    aten::fill.Scalar(Tensor self, Scalar value) -> Tensor
+    """
 
     OP = ops.aten.fill.Scalar
 
@@ -84,7 +117,17 @@ class FatenFillScalar(Faten):
 
 
 class FatenFullDefault(Faten):
-    "`aten::full(SymInt[] size, Scalar fill_value, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::full(
+        SymInt[] size,
+        Scalar fill_value,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.full.default
 
@@ -98,7 +141,18 @@ class FatenFullDefault(Faten):
 
 
 class FatenFullLikeDefault(Faten):
-    "`aten::full_like(Tensor self, Scalar fill_value, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, MemoryFormat? memory_format=None) -> Tensor`"
+    """
+    aten::full_like(
+        Tensor self,
+        Scalar fill_value,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+        MemoryFormat? memory_format=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.full_like.default
 
@@ -113,7 +167,16 @@ class FatenFullLikeDefault(Faten):
 
 
 class FatenScalarTensorDefault(Faten):
-    "`aten::scalar_tensor(Scalar s, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::scalar_tensor(
+        Scalar s,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.scalar_tensor.default
 
@@ -129,7 +192,9 @@ class FatenScalarTensorDefault(Faten):
 
 
 class FatenNativeDropoutDefault(Faten):
-    "`aten::native_dropout(Tensor input, float p, bool? train) -> (Tensor, Tensor)`"
+    """
+    aten::native_dropout(Tensor input, float p, bool? train) -> (Tensor, Tensor)
+    """
 
     OP = ops.aten.native_dropout.default
 
@@ -139,19 +204,46 @@ class FatenNativeDropoutDefault(Faten):
 
 
 class FatenRandDefault(Random):
-    "`aten::rand(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::rand(
+        SymInt[] size,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.rand.default
 
 
 class FatenRandnDefault(Random):
-    "`aten::randn(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::randn(
+        SymInt[] size,
+        *,
+        ScalarType? dtype=None,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.randn.default
 
 
 class FatenRandpermDefault(Faten):
-    "`aten::randperm(SymInt n, *, ScalarType? dtype=long, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
+    """
+    aten::randperm(
+        SymInt n,
+        *,
+        ScalarType? dtype=long,
+        Layout? layout=None,
+        Device? device=None,
+        bool? pin_memory=None,
+    ) -> Tensor
+    """
 
     OP = ops.aten.randperm.default
 
@@ -167,7 +259,11 @@ class FatenRandpermDefault(Faten):
 
 
 class FatenSortDefault(Faten):
-    "`aten::sort(Tensor self, int dim=-1, bool descending=False) -> (Tensor values, Tensor indices)`"
+    """
+    aten::sort(
+        Tensor self, int dim=-1, bool descending=False
+    ) -> (Tensor values, Tensor indices)
+    """
 
     OP = ops.aten.sort.default
 
@@ -177,7 +273,11 @@ class FatenSortDefault(Faten):
 
 
 class FatenTopkDefault(Faten):
-    "`aten::topk(Tensor self, SymInt k, int dim=-1, bool largest=True, bool sorted=True) -> (Tensor values, Tensor indices)`"
+    """
+    aten::topk(
+        Tensor self, SymInt k, int dim=-1, bool largest=True, bool sorted=True
+    ) -> (Tensor values, Tensor indices)
+    """
 
     OP = ops.aten.topk.default
 
