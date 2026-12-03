@@ -34,23 +34,23 @@ class FatenMux[R]:
     mux: dict[type[Faten], _FatenHandler[R]] = dcls.field(default_factory=dict)
 
     def __call__(self, faten: Faten, /) -> R:
-        # Is implemented.
-        if (fn := self.mux.get(type(faten))) is not None:
+        assert isinstance(faten, Faten)
+
+        # Implemented = key in self.
+        if (key := type(faten)) in self.mux:
             L.logger.trace(
                 "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
             )
-            return fn(faten)
-
-        # Default
-        if (fn := self.mux.get(_FatenMissing)) is not None:
-            L.logger.trace(
-                "`{}` mux: using default for `{}`.", self.name, type(faten).__name__
+        # Uses defaults.
+        elif self.implements_defaults:
+            key = _FatenMissing
+        else:
+            raise NotImplementedError(
+                f"{self.name}: no handler for {type(faten).__name__}, and no default."
             )
-            return fn(faten)
 
-        raise NotImplementedError(
-            f"{self.name}: no handler for {type(faten).__name__}, and no default."
-        )
+        fn = self.mux[key]
+        return fn(faten)
 
     def register[F: Faten](
         self, *classes: type[F]
