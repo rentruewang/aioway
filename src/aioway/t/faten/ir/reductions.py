@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
+from ._bases import ArgReduce, DimReduce, DimsDtypeReduce, DtypeReduce, ExtremumReduce, Unary
+
 __all__ = [
     "FatenAnyDim",
     "FatenAnyDims",
@@ -33,14 +35,10 @@ __all__ = [
 # Reductions ====
 
 
-class FatenAnyDim(Faten):
+class FatenAnyDim(DimReduce):
     "`aten::any.dim(Tensor self, int dim, bool keepdim=False) -> Tensor`"
 
     OP = ops.aten.any.dim
-
-    self: torch.Tensor
-    dim: int
-    keepdim: bool = False
 
 
 class FatenAnyDims(Faten):
@@ -53,24 +51,16 @@ class FatenAnyDims(Faten):
     keepdim: bool = False
 
 
-class FatenArgmaxDefault(Faten):
+class FatenArgmaxDefault(ArgReduce):
     "`aten::argmax(Tensor self, int? dim=None, bool keepdim=False) -> Tensor`"
 
     OP = ops.aten.argmax.default
 
-    self: torch.Tensor
-    dim: int | None = None
-    keepdim: bool = False
 
-
-class FatenArgminDefault(Faten):
+class FatenArgminDefault(ArgReduce):
     "`aten::argmin(Tensor self, int? dim=None, bool keepdim=False) -> Tensor`"
 
     OP = ops.aten.argmin.default
-
-    self: torch.Tensor
-    dim: int | None = None
-    keepdim: bool = False
 
 
 class FatenCumsumDefault(Faten):
@@ -84,88 +74,52 @@ class FatenCumsumDefault(Faten):
     dtype: torch.dtype | None = None
 
 
-class FatenMaxDim(Faten):
+class FatenMaxDim(DimReduce):
     "`aten::max.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)`"
 
     OP = ops.aten.max.dim
 
-    self: torch.Tensor
-    dim: int
-    keepdim: bool = False
 
-
-class FatenAmaxDefault(Faten):
+class FatenAmaxDefault(ExtremumReduce):
     "`aten::amax(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor`"
 
     OP = ops.aten.amax.default
 
-    self: torch.Tensor
-    dim: list[int] = dcls.field(default_factory=list)
-    keepdim: bool = False
 
-
-class FatenMeanDefault(Faten):
+class FatenMeanDefault(DtypeReduce):
     "`aten::mean(Tensor self, *, ScalarType? dtype=None) -> Tensor`"
 
     OP = ops.aten.mean.default
 
-    self: torch.Tensor
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
 
-
-class FatenMeanDim(Faten):
+class FatenMeanDim(DimsDtypeReduce):
     "`aten::mean.dim(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor`"
 
     OP = ops.aten.mean.dim
 
-    self: torch.Tensor
-    dim: list[int] | None
-    keepdim: bool = False
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
 
-
-class FatenMinDim(Faten):
+class FatenMinDim(DimReduce):
     "`aten::min.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)`"
 
     OP = ops.aten.min.dim
 
-    self: torch.Tensor
-    dim: int
-    keepdim: bool = False
 
-
-class FatenAminDefault(Faten):
+class FatenAminDefault(ExtremumReduce):
     "`aten::amin(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor`"
 
     OP = ops.aten.amin.default
 
-    self: torch.Tensor
-    dim: list[int] = dcls.field(default_factory=list)
-    keepdim: bool = False
 
-
-class FatenSumDimIntList(Faten):
+class FatenSumDimIntList(DimsDtypeReduce):
     "`aten::sum.dim_IntList(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor`"
 
     OP = ops.aten.sum.dim_IntList
 
-    self: torch.Tensor
-    dim: list[int] | None
-    keepdim: bool = False
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
 
-
-class FatenProdDefault(Faten):
+class FatenProdDefault(DtypeReduce):
     "`aten::prod(Tensor self, *, ScalarType? dtype=None) -> Tensor`"
 
     OP = ops.aten.prod.default
-
-    self: torch.Tensor
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
 
 
 class FatenProdDimInt(Faten):
@@ -203,9 +157,7 @@ class FatenVarCorrection(Faten):
     keepdim: bool = False
 
 
-class FatenAnyDefault(Faten):
+class FatenAnyDefault(Unary):
     "`aten::any(Tensor self) -> Tensor`"
 
     OP = ops.aten.any.default
-
-    self: torch.Tensor

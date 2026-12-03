@@ -30,7 +30,7 @@ from .ir import (
     FatenSubScalar,
     FatenSubTensor,
 )
-from .ir.binary import _Binary
+from .ir._bases import Binary
 from .muxes import FatenMux
 
 __all__ = ["FATEN_FLOPS"]
@@ -85,7 +85,7 @@ def _matmul_flops(f: FatenMmDefault | FatenBmmDefault) -> int:
     FatenLtTensor,
     FatenLtScalar,
 )
-def _binary_flops(f: _Binary) -> int:
+def _binary_flops(f: Binary) -> int:
     return _broadcast_shape(f.self, f.other).numel()
 
 

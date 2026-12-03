@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten
 
+from ._bases import AdaptivePool, Pad, Softmax
+
 __all__ = [
     "FatenConvolutionDefault",
     "FatenConvolutionBackwardDefault",
@@ -113,22 +115,16 @@ class FatenAvgPool1dDefault(Faten):
     count_include_pad: bool = True
 
 
-class FatenAdaptiveAvgPool1dDefault(Faten):
+class FatenAdaptiveAvgPool1dDefault(AdaptivePool):
     "`aten::adaptive_avg_pool1d(Tensor self, int[1] output_size) -> Tensor`"
 
     OP = ops.aten.adaptive_avg_pool1d.default
 
-    self: torch.Tensor
-    output_size: list[int]
 
-
-class FatenAdaptiveAvgPool2dDefault(Faten):
+class FatenAdaptiveAvgPool2dDefault(AdaptivePool):
     "`aten::_adaptive_avg_pool2d(Tensor self, SymInt[2] output_size) -> Tensor`"
 
     OP = ops.aten._adaptive_avg_pool2d.default
-
-    self: torch.Tensor
-    output_size: list[int]
 
 
 class FatenAdaptiveAvgPool2dBackwardDefault(Faten):
@@ -140,13 +136,10 @@ class FatenAdaptiveAvgPool2dBackwardDefault(Faten):
     self: torch.Tensor
 
 
-class FatenAdaptiveAvgPool3dDefault(Faten):
+class FatenAdaptiveAvgPool3dDefault(AdaptivePool):
     "`aten::_adaptive_avg_pool3d(Tensor self, SymInt[3] output_size) -> Tensor`"
 
     OP = ops.aten._adaptive_avg_pool3d.default
-
-    self: torch.Tensor
-    output_size: list[int]
 
 
 class FatenAvgPool2dDefault(Faten):
@@ -236,49 +229,34 @@ class FatenMaxPool3dWithIndicesDefault(Faten):
 # Padding ====
 
 
-class FatenReflectionPad1dDefault(Faten):
+class FatenReflectionPad1dDefault(Pad):
     "`aten::reflection_pad1d(Tensor self, SymInt[2] padding) -> Tensor`"
 
     OP = ops.aten.reflection_pad1d.default
 
-    self: torch.Tensor
-    padding: list[int]
 
-
-class FatenReflectionPad2dDefault(Faten):
+class FatenReflectionPad2dDefault(Pad):
     "`aten::reflection_pad2d(Tensor self, SymInt[4] padding) -> Tensor`"
 
     OP = ops.aten.reflection_pad2d.default
 
-    self: torch.Tensor
-    padding: list[int]
 
-
-class FatenReflectionPad3dDefault(Faten):
+class FatenReflectionPad3dDefault(Pad):
     "`aten::reflection_pad3d(Tensor self, SymInt[6] padding) -> Tensor`"
 
     OP = ops.aten.reflection_pad3d.default
 
-    self: torch.Tensor
-    padding: list[int]
 
-
-class FatenReplicationPad2dDefault(Faten):
+class FatenReplicationPad2dDefault(Pad):
     "`aten::replication_pad2d(Tensor self, SymInt[4] padding) -> Tensor`"
 
     OP = ops.aten.replication_pad2d.default
 
-    self: torch.Tensor
-    padding: list[int]
 
-
-class FatenReplicationPad3dDefault(Faten):
+class FatenReplicationPad3dDefault(Pad):
     "`aten::replication_pad3d(Tensor self, SymInt[6] padding) -> Tensor`"
 
     OP = ops.aten.replication_pad3d.default
-
-    self: torch.Tensor
-    padding: list[int]
 
 
 # Resampling ====
@@ -424,24 +402,16 @@ class FatenNativeBatchNormLegitNoStats(Faten):
 # Softmax ====
 
 
-class FatenLogSoftmaxDefault(Faten):
+class FatenLogSoftmaxDefault(Softmax):
     "`aten::_log_softmax(Tensor self, int dim, bool half_to_float) -> Tensor`"
 
     OP = ops.aten._log_softmax.default
 
-    self: torch.Tensor
-    dim: int
-    half_to_float: bool
 
-
-class FatenSoftmaxDefault(Faten):
+class FatenSoftmaxDefault(Softmax):
     "`aten::_softmax(Tensor self, int dim, bool half_to_float) -> Tensor`"
 
     OP = ops.aten._softmax.default
-
-    self: torch.Tensor
-    dim: int
-    half_to_float: bool
 
 
 # Embedding ====

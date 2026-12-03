@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
+from ._bases import Random
+
 __all__ = [
     "FatenArangeStartStep",
     "FatenEmptyMemoryFormat",
@@ -136,30 +138,16 @@ class FatenNativeDropoutDefault(Faten):
     train: bool | None
 
 
-class FatenRandDefault(Faten):
+class FatenRandDefault(Random):
     "`aten::rand(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
 
     OP = ops.aten.rand.default
 
-    size: list[int]
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
-    layout: torch.layout | None = None
-    device: torch.device | None = None
-    pin_memory: bool | None = None
 
-
-class FatenRandnDefault(Faten):
+class FatenRandnDefault(Random):
     "`aten::randn(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor`"
 
     OP = ops.aten.randn.default
-
-    size: list[int]
-    _: dcls.KW_ONLY
-    dtype: torch.dtype | None = None
-    layout: torch.layout | None = None
-    device: torch.device | None = None
-    pin_memory: bool | None = None
 
 
 class FatenRandpermDefault(Faten):

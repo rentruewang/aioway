@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
+from ._bases import Dim, Dims, Unary
+
 __all__ = [
     "FatenAsStridedDefault",
     "FatenCatDefault",
@@ -97,13 +99,10 @@ class FatenExpandDefault(Faten):
     implicit: bool = False
 
 
-class FatenPermuteDefault(Faten):
+class FatenPermuteDefault(Dims):
     "`aten::permute(Tensor(a) self, int[] dims) -> Tensor(a)`"
 
     OP = ops.aten.permute.default
-
-    self: torch.Tensor
-    dims: list[int]
 
 
 class FatenRepeatDefault(Faten):
@@ -147,13 +146,10 @@ class FatenSplitWithSizesDefault(Faten):
     dim: int = 0
 
 
-class FatenSqueezeDim(Faten):
+class FatenSqueezeDim(Dim):
     "`aten::squeeze.dim(Tensor(a) self, int dim) -> Tensor(a)`"
 
     OP = ops.aten.squeeze.dim
-
-    self: torch.Tensor
-    dim: int
 
 
 class FatenSqueezeDims(Faten):
@@ -165,22 +161,16 @@ class FatenSqueezeDims(Faten):
     dim: list[int]
 
 
-class FatenFlipDefault(Faten):
+class FatenFlipDefault(Dims):
     "`aten::flip(Tensor self, int[] dims) -> Tensor`"
 
     OP = ops.aten.flip.default
 
-    self: torch.Tensor
-    dims: list[int]
 
-
-class FatenUnsqueezeDefault(Faten):
+class FatenUnsqueezeDefault(Dim):
     "`aten::unsqueeze(Tensor(a) self, int dim) -> Tensor(a)`"
 
     OP = ops.aten.unsqueeze.default
-
-    self: torch.Tensor
-    dim: int
 
 
 class FatenCloneDefault(Faten):
@@ -217,9 +207,7 @@ class FatenViewDefault(Faten):
     size: list[int]
 
 
-class FatenAliasDefault(Faten):
+class FatenAliasDefault(Unary):
     "`aten::alias(Tensor(a) self) -> Tensor(a)`"
 
     OP = ops.aten.alias.default
-
-    self: torch.Tensor

@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten
 
+from ._bases import Dim, Unary
+
 __all__ = [
     "FatenCdistForwardDefault",
     "FatenPdistForwardDefault",
@@ -75,13 +77,10 @@ class FatenFftC2rDefault(Faten):
 # Symbolic ====
 
 
-class FatenSymSizeInt(Faten):
+class FatenSymSizeInt(Dim):
     "`aten::sym_size.int(Tensor self, int dim) -> SymInt`"
 
     OP = ops.aten.sym_size.int
-
-    self: torch.Tensor
-    dim: int
 
 
 class FatenSymIsContiguousDefault(Faten):
@@ -93,29 +92,22 @@ class FatenSymIsContiguousDefault(Faten):
     memory_format: torch.memory_format = torch.contiguous_format
 
 
-class FatenSymNumelDefault(Faten):
+class FatenSymNumelDefault(Unary):
     "`aten::sym_numel(Tensor self) -> SymInt`"
 
     OP = ops.aten.sym_numel.default
 
-    self: torch.Tensor
 
-
-class FatenSymStorageOffsetDefault(Faten):
+class FatenSymStorageOffsetDefault(Unary):
     "`aten::sym_storage_offset(Tensor self) -> SymInt`"
 
     OP = ops.aten.sym_storage_offset.default
 
-    self: torch.Tensor
 
-
-class FatenSymStrideInt(Faten):
+class FatenSymStrideInt(Dim):
     "`aten::sym_stride.int(Tensor self, int dim) -> SymInt`"
 
     OP = ops.aten.sym_stride.int
-
-    self: torch.Tensor
-    dim: int
 
 
 # Scalar ====
@@ -132,9 +124,7 @@ class FatenResizeDefault(Faten):
     memory_format: torch.memory_format | None = None
 
 
-class FatenLocalScalarDenseDefault(Faten):
+class FatenLocalScalarDenseDefault(Unary):
     "`aten::_local_scalar_dense(Tensor self) -> Scalar`"
 
     OP = ops.aten._local_scalar_dense.default
-
-    self: torch.Tensor

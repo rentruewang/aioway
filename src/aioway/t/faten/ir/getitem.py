@@ -7,6 +7,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
+from ._bases import Scatter, Unary
+
 __all__ = [
     "FatenIndexTensor",
     "FatenIndexPutDefault",
@@ -64,12 +66,10 @@ class FatenIndexSelectDefault(Faten):
     index: torch.Tensor
 
 
-class FatenNonzeroDefault(Faten):
+class FatenNonzeroDefault(Unary):
     "`aten::nonzero(Tensor self) -> Tensor`"
 
     OP = ops.aten.nonzero.default
-
-    self: torch.Tensor
 
 
 class FatenGatherDefault(Faten):
@@ -111,15 +111,10 @@ class FatenSelectScatterDefault(Faten):
     index: int
 
 
-class FatenScatterSrc(Faten):
+class FatenScatterSrc(Scatter):
     "`aten::scatter.src(Tensor self, int dim, Tensor index, Tensor src) -> Tensor`"
 
     OP = ops.aten.scatter.src
-
-    self: torch.Tensor
-    dim: int
-    index: torch.Tensor
-    src: torch.Tensor
 
 
 class FatenScatterValue(Faten):
@@ -133,15 +128,10 @@ class FatenScatterValue(Faten):
     value: Scalar
 
 
-class FatenScatterAddDefault(Faten):
+class FatenScatterAddDefault(Scatter):
     "`aten::scatter_add(Tensor self, int dim, Tensor index, Tensor src) -> Tensor`"
 
     OP = ops.aten.scatter_add.default
-
-    self: torch.Tensor
-    dim: int
-    index: torch.Tensor
-    src: torch.Tensor
 
 
 class FatenScatterReduceTwo(Faten):

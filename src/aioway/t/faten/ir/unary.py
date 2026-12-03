@@ -9,6 +9,8 @@ from torch import ops
 
 from aioway.t.faten.faten import Faten, Scalar
 
+from ._bases import Unary
+
 __all__ = [
     "FatenAbsDefault",
     "FatenAcosDefault",
@@ -57,84 +59,64 @@ __all__ = [
 # Unary ====
 
 
-class FatenAbsDefault(Faten):
+class FatenAbsDefault(Unary):
     "`aten::abs(Tensor self) -> Tensor`"
 
     OP = ops.aten.abs.default
 
-    self: torch.Tensor
 
-
-class FatenAcosDefault(Faten):
+class FatenAcosDefault(Unary):
     "`aten::acos(Tensor self) -> Tensor`"
 
     OP = ops.aten.acos.default
 
-    self: torch.Tensor
 
-
-class FatenAcoshDefault(Faten):
+class FatenAcoshDefault(Unary):
     "`aten::acosh(Tensor self) -> Tensor`"
 
     OP = ops.aten.acosh.default
 
-    self: torch.Tensor
 
-
-class FatenAsinhDefault(Faten):
+class FatenAsinhDefault(Unary):
     "`aten::asinh(Tensor self) -> Tensor`"
 
     OP = ops.aten.asinh.default
 
-    self: torch.Tensor
 
-
-class FatenAtanhDefault(Faten):
+class FatenAtanhDefault(Unary):
     "`aten::atanh(Tensor self) -> Tensor`"
 
     OP = ops.aten.atanh.default
 
-    self: torch.Tensor
 
-
-class FatenAsinDefault(Faten):
+class FatenAsinDefault(Unary):
     "`aten::asin(Tensor self) -> Tensor`"
 
     OP = ops.aten.asin.default
 
-    self: torch.Tensor
 
-
-class FatenAtanDefault(Faten):
+class FatenAtanDefault(Unary):
     "`aten::atan(Tensor self) -> Tensor`"
 
     OP = ops.aten.atan.default
 
-    self: torch.Tensor
 
-
-class FatenBitwiseNotDefault(Faten):
+class FatenBitwiseNotDefault(Unary):
     "`aten::bitwise_not(Tensor self) -> Tensor`"
 
     OP = ops.aten.bitwise_not.default
 
-    self: torch.Tensor
 
-
-class FatenLogicalNotDefault(Faten):
+class FatenLogicalNotDefault(Unary):
     "`aten::logical_not(Tensor self) -> Tensor`"
 
     OP = ops.aten.logical_not.default
 
-    self: torch.Tensor
 
-
-class FatenCeilDefault(Faten):
+class FatenCeilDefault(Unary):
     "`aten::ceil(Tensor self) -> Tensor`"
 
     OP = ops.aten.ceil.default
-
-    self: torch.Tensor
 
 
 class FatenClampDefault(Faten):
@@ -157,124 +139,94 @@ class FatenClampTensor(Faten):
     max: torch.Tensor | None = None
 
 
-class FatenCosDefault(Faten):
+class FatenCosDefault(Unary):
     "`aten::cos(Tensor self) -> Tensor`"
 
     OP = ops.aten.cos.default
 
-    self: torch.Tensor
 
-
-class FatenCoshDefault(Faten):
+class FatenCoshDefault(Unary):
     "`aten::cosh(Tensor self) -> Tensor`"
 
     OP = ops.aten.cosh.default
 
-    self: torch.Tensor
 
-
-class FatenErfDefault(Faten):
+class FatenErfDefault(Unary):
     "`aten::erf(Tensor self) -> Tensor`"
 
     OP = ops.aten.erf.default
 
-    self: torch.Tensor
 
-
-class FatenExpDefault(Faten):
+class FatenExpDefault(Unary):
     "`aten::exp(Tensor self) -> Tensor`"
 
     OP = ops.aten.exp.default
 
-    self: torch.Tensor
 
-
-class FatenExpm1Default(Faten):
+class FatenExpm1Default(Unary):
     "`aten::expm1(Tensor self) -> Tensor`"
 
     OP = ops.aten.expm1.default
 
-    self: torch.Tensor
 
-
-class FatenFloorDefault(Faten):
+class FatenFloorDefault(Unary):
     "`aten::floor(Tensor self) -> Tensor`"
 
     OP = ops.aten.floor.default
 
-    self: torch.Tensor
 
-
-class FatenIsnanDefault(Faten):
+class FatenIsnanDefault(Unary):
     "`aten::isnan(Tensor self) -> Tensor`"
 
     OP = ops.aten.isnan.default
 
-    self: torch.Tensor
 
-
-class FatenLogDefault(Faten):
+class FatenLogDefault(Unary):
     "`aten::log(Tensor self) -> Tensor`"
 
     OP = ops.aten.log.default
 
-    self: torch.Tensor
 
-
-class FatenLog10Default(Faten):
+class FatenLog10Default(Unary):
     "`aten::log10(Tensor self) -> Tensor`"
 
     OP = ops.aten.log10.default
 
-    self: torch.Tensor
 
-
-class FatenLog1pDefault(Faten):
+class FatenLog1pDefault(Unary):
     "`aten::log1p(Tensor self) -> Tensor`"
 
     OP = ops.aten.log1p.default
 
-    self: torch.Tensor
 
-
-class FatenLog2Default(Faten):
+class FatenLog2Default(Unary):
     "`aten::log2(Tensor self) -> Tensor`"
 
     OP = ops.aten.log2.default
 
-    self: torch.Tensor
 
-
-class FatenReciprocalDefault(Faten):
+class FatenReciprocalDefault(Unary):
     "`aten::reciprocal(Tensor self) -> Tensor`"
 
     OP = ops.aten.reciprocal.default
 
-    self: torch.Tensor
 
-
-class FatenNegDefault(Faten):
+class FatenNegDefault(Unary):
     "`aten::neg(Tensor self) -> Tensor`"
 
     OP = ops.aten.neg.default
 
-    self: torch.Tensor
 
-
-class FatenRoundDefault(Faten):
+class FatenRoundDefault(Unary):
     "`aten::round(Tensor self) -> Tensor`"
 
     OP = ops.aten.round.default
 
-    self: torch.Tensor
 
-
-class FatenReluDefault(Faten):
+class FatenReluDefault(Unary):
     "`aten::relu(Tensor self) -> Tensor`"
 
     OP = ops.aten.relu.default
-
-    self: torch.Tensor
 
 
 class FatenGeluDefault(Faten):
@@ -287,76 +239,58 @@ class FatenGeluDefault(Faten):
     approximate: str = "none"
 
 
-class FatenRsqrtDefault(Faten):
+class FatenRsqrtDefault(Unary):
     "`aten::rsqrt(Tensor self) -> Tensor`"
 
     OP = ops.aten.rsqrt.default
 
-    self: torch.Tensor
 
-
-class FatenSigmoidDefault(Faten):
+class FatenSigmoidDefault(Unary):
     "`aten::sigmoid(Tensor self) -> Tensor`"
 
     OP = ops.aten.sigmoid.default
 
-    self: torch.Tensor
 
-
-class FatenSinDefault(Faten):
+class FatenSinDefault(Unary):
     "`aten::sin(Tensor self) -> Tensor`"
 
     OP = ops.aten.sin.default
 
-    self: torch.Tensor
 
-
-class FatenSinhDefault(Faten):
+class FatenSinhDefault(Unary):
     "`aten::sinh(Tensor self) -> Tensor`"
 
     OP = ops.aten.sinh.default
 
-    self: torch.Tensor
 
-
-class FatenSqrtDefault(Faten):
+class FatenSqrtDefault(Unary):
     "`aten::sqrt(Tensor self) -> Tensor`"
 
     OP = ops.aten.sqrt.default
 
-    self: torch.Tensor
 
-
-class FatenTanDefault(Faten):
+class FatenTanDefault(Unary):
     "`aten::tan(Tensor self) -> Tensor`"
 
     OP = ops.aten.tan.default
 
-    self: torch.Tensor
 
-
-class FatenTanhDefault(Faten):
+class FatenTanhDefault(Unary):
     "`aten::tanh(Tensor self) -> Tensor`"
 
     OP = ops.aten.tanh.default
 
-    self: torch.Tensor
 
-
-class FatenTruncDefault(Faten):
+class FatenTruncDefault(Unary):
     "`aten::trunc(Tensor self) -> Tensor`"
 
     OP = ops.aten.trunc.default
 
-    self: torch.Tensor
 
-
-class FatenSignDefault(Faten):
+class FatenSignDefault(Unary):
     "`aten::sign(Tensor self) -> Tensor`"
 
     OP = ops.aten.sign.default
-
-    self: torch.Tensor
 
 
 class FatenEluDefault(Faten):
@@ -389,9 +323,7 @@ class FatenLeakyReluDefault(Faten):
     negative_slope: Scalar = 0.01
 
 
-class FatenIsinfDefault(Faten):
+class FatenIsinfDefault(Unary):
     "`aten::isinf(Tensor self) -> Tensor`"
 
     OP = ops.aten.isinf.default
-
-    self: torch.Tensor
