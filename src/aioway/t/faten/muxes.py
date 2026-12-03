@@ -11,7 +11,7 @@ import loguru as L
 import torch
 from torch import _ops
 
-from .faten import Faten, _FatenMissing, all_fatens
+from .faten import Faten, all_fatens
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
 
@@ -43,7 +43,7 @@ class FatenMux[R]:
             )
         # Uses defaults.
         elif self.implements_defaults:
-            key = _FatenMissing
+            key = FatenDefault
         else:
             raise NotImplementedError(
                 f"{self.name}: no handler for {type(faten).__name__}, and no default."
@@ -63,17 +63,17 @@ class FatenMux[R]:
 
         def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
             # The default.
-            if classes == (_FatenMissing,):
+            if classes == (FatenDefault,):
                 if self.implements_defaults:
                     raise KeyError(f"{self.name}: default already registered.")
 
                 L.logger.trace("`{}` mux: registering default handler.", self.name)
-                self.mux[_FatenMissing] = fn
+                self.mux[FatenDefault] = fn
                 return fn
 
             # Normal registering. Cannot contain the internal `_FatenMissing`.
             for cls in classes:
-                assert cls is not _FatenMissing, "Register the default alone."
+                assert cls is not FatenDefault, "Register the default alone."
 
                 # Does not support inheritance, which complicates things.
                 if cls.OP is NotImplemented:
@@ -97,14 +97,14 @@ class FatenMux[R]:
     def default(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
         "Same as `register(_FatenMissing)`, also used for the classes without a handler."
 
-        self.register(_FatenMissing)(fn)
+        self.register(FatenDefault)(fn)
         return fn
 
     @property
     def implements_defaults(self) -> bool:
         "Whether the default (the handler of `_FatenMissing`) is registered."
 
-        return _FatenMissing in self.mux
+        return FatenDefault in self.mux
 
     @property
     def default_ops(self) -> list[_ops.OpOverload]:
@@ -116,6 +116,25 @@ class FatenMux[R]:
             (cls.OP for cls in all_fatens() if cls not in self.mux),
             key=lambda op: op.name(),
         )
+
+
+@typing.final
+class FatenDefault(Faten):
+    """
+    The `Faten` for aten ops without a dedicated `Faten` subclass.
+
+    Not exported in `__all__`.
+    """
+
+    op: _ops.OpOverload
+    "The aten op, per instance as it varies."
+
+    args: tuple
+    kwargs: dict
+
+    @typing.override
+    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
+        return self.op, self.args, self.kwargs
 
 
 @functools.cache

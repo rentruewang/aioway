@@ -68,23 +68,6 @@ class Faten(_FatenDclsMixin):
         return type(self).OP, (), kwargs
 
 
-@typing.final
-class _FatenMissing(Faten):
-    """
-    The `Faten` for aten ops without a dedicated `Faten` subclass.
-    """
-
-    op: _ops.OpOverload
-    "The aten op, per instance as it varies."
-
-    args: tuple
-    kwargs: dict
-
-    @typing.override
-    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
-        return self.op, self.args, self.kwargs
-
-
 def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:
     """
     Walk the subclass tree, yielding the subclasses with an `OP`.

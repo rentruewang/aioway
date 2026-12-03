@@ -14,7 +14,7 @@ from aioway.t.guards import is_aten_op
 from aioway.t.sessions import Cost
 lazy from aioway.t import TorchDispThunk, clone_fake_tensor
 
-from .faten import Faten, _FatenMissing, all_fatens
+from .faten import Faten, all_fatens
 from .flops import FATEN_FLOPS
 from .ir import (
     FatenIndexTensor,
@@ -22,7 +22,7 @@ from .ir import (
     FatenMaskedScatterDefault,
     FatenNonzeroDefault,
 )
-from .muxes import FatenMux
+from .muxes import FatenDefault, FatenMux
 from .reprs import FATEN_REPR
 
 __all__ = ["FatenThunk", "find_faten", "FATEN_CALL"]
@@ -106,7 +106,7 @@ def find_faten(dispatch: TorchDispThunk, /) -> Faten:
             return sub(*dispatch.args, **dispatch.kwargs)
 
     L.logger.trace("No `Faten` class for {}, using `_FatenMissing`.", dispatch.func)
-    return _FatenMissing(dispatch.func, dispatch.args, dispatch.kwargs)
+    return FatenDefault(dispatch.func, dispatch.args, dispatch.kwargs)
 
 
 # `FATEN_CALL` ====
