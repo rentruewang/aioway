@@ -2,7 +2,6 @@
 
 "The utilities for signatures."
 
-import abc
 import collections
 import copy
 import dataclasses as dcls
