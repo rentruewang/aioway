@@ -24,6 +24,8 @@ class FatenMux[R]:
     """
     A mux over `Faten` classes. One instance per concern (and per backend).
 
+    This makes it easy to add new backends (IR change slower than backends).
+
     Handlers are looked up by the exact class of the `Faten`.
     If not found, the handler of `_FatenMissing` (the default) is used if registered, else raise.
     """
