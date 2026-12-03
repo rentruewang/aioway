@@ -10,6 +10,7 @@ from collections import abc as cabc
 import loguru as L
 import torch
 from torch import _ops
+from torch.torch_version import TorchVersion
 
 lazy from aioway.t import TorchDispThunk
 
@@ -20,6 +21,7 @@ __all__ = [
     "unpack_faten",
     "core_aten_ops",
     "uncovered_core_ops",
+    "since",
 ]
 
 Scalar = int | float | bool
@@ -58,7 +60,7 @@ class Faten(_FatenDclsMixin):
     Each subclass mirrors the schema of `OP` with dataclass fields (in schema order),
     which gives typing support and validates that `torch` hasn't changed the schema.
 
-    Behavior (repr, call, cost) lives in `AtenMux`es, keyed by the exact subclass.
+    Behavior (repr, call, cost) lives in `FatenMux`es, keyed by the exact subclass.
     """
 
     OP: typing.ClassVar[_ops.OpOverload] = NotImplemented
@@ -151,3 +153,21 @@ def uncovered_core_ops() -> frozenset[_ops.OpOverload]:
     """
 
     return core_aten_ops() - {sub.OP for sub in all_fatens()}
+
+
+def since(
+    version: TorchVersion, op: cabc.Callable[[], _ops.OpOverload], /
+) -> _ops.OpOverload:
+    """
+    The `OP` of a `Faten` added in torch `version`.
+    On older torch, `NotImplemented`, so the class is treated as abstract.
+
+    `op` is lazy, because the op does not exist on older torch.
+
+    Example: `OP = since(TorchVersion("2.15"), lambda: ops.aten.foo.default)`.
+    """
+
+    if torch.__version__ < version:
+        return NotImplemented
+
+    return op()

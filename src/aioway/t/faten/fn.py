@@ -26,7 +26,7 @@ class FatenThunk:
     """
     `FatenThunk` wraps a `Faten` object, which is split out so as to declutter subclasses for `Thunk`.
 
-    `Faten` is a typed argument record of an aten op, the behavior lives in the `AtenMux`es.
+    `Faten` is a typed argument record of an aten op, the behavior lives in the `FatenMux`es.
     """
 
     faten: Faten

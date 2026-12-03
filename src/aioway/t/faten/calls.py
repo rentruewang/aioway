@@ -10,7 +10,8 @@ from aioway.t.attrs import DType
 lazy from aioway.t import clone_fake_tensor
 
 from .faten import Faten, unpack_faten
-from .getitem import FatenIndexTensor
+from .getitem import FatenIndexTensor, FatenMaskedScatterDefault, FatenNonzeroDefault
+from .misc import FatenLocalScalarDenseDefault
 from .muxes import FatenMux
 
 __all__ = ["FATEN_CALL"]
@@ -44,3 +45,37 @@ def _is_bool_mask(indices: list[torch.Tensor | None]) -> bool:
         return False
 
     return str(DType.parse(indices[0].dtype)) == "bool"
+
+
+@FATEN_CALL.register(FatenNonzeroDefault)
+def _nonzero_call(f: FatenNonzeroDefault) -> torch.Tensor:
+    # Data dependent. Worst case: every element is nonzero.
+    return f.self.new_empty((f.self.numel(), f.self.ndim), dtype=torch.long)
+
+
+@FATEN_CALL.register(FatenMaskedScatterDefault)
+def _masked_scatter_call(f: FatenMaskedScatterDefault) -> torch.Tensor:
+    # Values are data dependent, the shape is `self` broadcast with `mask`.
+    return f.self.new_empty(torch.broadcast_shapes(f.self.shape, f.mask.shape))
+
+
+# Scalar ====
+
+
+@FATEN_CALL.register(FatenLocalScalarDenseDefault)
+def _local_scalar_dense_call(
+    f: FatenLocalScalarDenseDefault,
+) -> bool | int | float | complex:
+    # `.item()` is data dependent. Placeholder: zero of the dtype.
+    dtype = f.self.dtype
+
+    if dtype == torch.bool:
+        return False
+
+    if dtype.is_complex:
+        return 0j
+
+    if dtype.is_floating_point:
+        return 0.0
+
+    return 0

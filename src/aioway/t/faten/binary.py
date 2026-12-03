@@ -1,5 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import dataclasses as dcls
+
 import torch
 from torch import ops
 
@@ -8,6 +10,7 @@ from .faten import Faten, Scalar
 __all__ = [
     "FatenMmDefault",
     "FatenBmmDefault",
+    "FatenAddmmDefault",
     "FatenAddTensor",
     "FatenAddScalar",
     "FatenSubTensor",
@@ -16,7 +19,6 @@ __all__ = [
     "FatenMulScalar",
     "FatenDivTensor",
     "FatenDivScalar",
-    "FatenFloorDivideDefault",
     "FatenEqTensor",
     "FatenEqScalar",
     "FatenNeTensor",
@@ -29,6 +31,29 @@ __all__ = [
     "FatenLeScalar",
     "FatenLtTensor",
     "FatenLtScalar",
+    "FatenLogicalXorDefault",
+    "FatenLogicalAndDefault",
+    "FatenLogicalOrDefault",
+    "FatenDivTensorMode",
+    "FatenDivScalarMode",
+    "FatenWhereSelf",
+    "FatenBitwiseAndScalar",
+    "FatenBitwiseAndTensor",
+    "FatenBitwiseOrScalar",
+    "FatenBitwiseOrTensor",
+    "FatenBitwiseXorScalar",
+    "FatenBitwiseXorTensor",
+    "FatenAtan2Out",
+    "FatenAtan2Default",
+    "FatenFmodScalar",
+    "FatenFmodTensor",
+    "FatenRemainderScalar",
+    "FatenRemainderTensor",
+    "FatenMaximumDefault",
+    "FatenMinimumDefault",
+    "FatenPowTensorTensor",
+    "FatenPowScalar",
+    "FatenPowTensorScalar",
 ]
 
 # Linear algebra ====
@@ -46,6 +71,19 @@ class FatenBmmDefault(Faten):
 
     self: torch.Tensor
     mat2: torch.Tensor
+
+
+class FatenAddmmDefault(Faten):
+    "`aten::addmm(Tensor self, Tensor mat1, Tensor mat2, *, Scalar beta=1, Scalar alpha=1) -> Tensor`"
+
+    OP = ops.aten.addmm.default
+
+    self: torch.Tensor
+    mat1: torch.Tensor
+    mat2: torch.Tensor
+    _: dcls.KW_ONLY
+    beta: Scalar = 1
+    alpha: Scalar = 1
 
 
 # Binary ====
@@ -94,10 +132,6 @@ class FatenDivScalar(_Binary):
     OP = ops.aten.div.Scalar
 
 
-class FatenFloorDivideDefault(_Binary):
-    OP = ops.aten.floor_divide.default
-
-
 class FatenEqTensor(_Binary):
     OP = ops.aten.eq.Tensor
 
@@ -144,3 +178,217 @@ class FatenLtTensor(_Binary):
 
 class FatenLtScalar(_Binary):
     OP = ops.aten.lt.Scalar
+
+
+class FatenLogicalXorDefault(Faten):
+    "`aten::logical_xor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.logical_xor.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenLogicalAndDefault(Faten):
+    "`aten::logical_and(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.logical_and.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenLogicalOrDefault(Faten):
+    "`aten::logical_or(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.logical_or.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenDivTensorMode(Faten):
+    "`aten::div.Tensor_mode(Tensor self, Tensor other, *, str? rounding_mode) -> Tensor`"
+
+    OP = ops.aten.div.Tensor_mode
+
+    self: torch.Tensor
+    other: torch.Tensor
+    _: dcls.KW_ONLY
+    rounding_mode: str | None
+
+
+class FatenDivScalarMode(Faten):
+    "`aten::div.Scalar_mode(Tensor self, Scalar other, *, str? rounding_mode) -> Tensor`"
+
+    OP = ops.aten.div.Scalar_mode
+
+    self: torch.Tensor
+    other: Scalar
+    _: dcls.KW_ONLY
+    rounding_mode: str | None
+
+
+class FatenWhereSelf(Faten):
+    "`aten::where.self(Tensor condition, Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.where.self
+
+    condition: torch.Tensor
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenBitwiseAndScalar(Faten):
+    "`aten::bitwise_and.Scalar(Tensor self, Scalar other) -> Tensor`"
+
+    OP = ops.aten.bitwise_and.Scalar
+
+    self: torch.Tensor
+    other: Scalar
+
+
+class FatenBitwiseAndTensor(Faten):
+    "`aten::bitwise_and.Tensor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.bitwise_and.Tensor
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenBitwiseOrScalar(Faten):
+    "`aten::bitwise_or.Scalar(Tensor self, Scalar other) -> Tensor`"
+
+    OP = ops.aten.bitwise_or.Scalar
+
+    self: torch.Tensor
+    other: Scalar
+
+
+class FatenBitwiseOrTensor(Faten):
+    "`aten::bitwise_or.Tensor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.bitwise_or.Tensor
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenBitwiseXorScalar(Faten):
+    "`aten::bitwise_xor.Scalar(Tensor self, Scalar other) -> Tensor`"
+
+    OP = ops.aten.bitwise_xor.Scalar
+
+    self: torch.Tensor
+    other: Scalar
+
+
+class FatenBitwiseXorTensor(Faten):
+    "`aten::bitwise_xor.Tensor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.bitwise_xor.Tensor
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenAtan2Out(Faten):
+    "`aten::atan2.out(Tensor self, Tensor other, *, Tensor(a!) out) -> Tensor(a!)`"
+
+    OP = ops.aten.atan2.out
+
+    self: torch.Tensor
+    other: torch.Tensor
+    _: dcls.KW_ONLY
+    out: torch.Tensor
+
+
+class FatenAtan2Default(Faten):
+    "`aten::atan2(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.atan2.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenFmodScalar(Faten):
+    "`aten::fmod.Scalar(Tensor self, Scalar other) -> Tensor`"
+
+    OP = ops.aten.fmod.Scalar
+
+    self: torch.Tensor
+    other: Scalar
+
+
+class FatenFmodTensor(Faten):
+    "`aten::fmod.Tensor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.fmod.Tensor
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenRemainderScalar(Faten):
+    "`aten::remainder.Scalar(Tensor self, Scalar other) -> Tensor`"
+
+    OP = ops.aten.remainder.Scalar
+
+    self: torch.Tensor
+    other: Scalar
+
+
+class FatenRemainderTensor(Faten):
+    "`aten::remainder.Tensor(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.remainder.Tensor
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenMaximumDefault(Faten):
+    "`aten::maximum(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.maximum.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenMinimumDefault(Faten):
+    "`aten::minimum(Tensor self, Tensor other) -> Tensor`"
+
+    OP = ops.aten.minimum.default
+
+    self: torch.Tensor
+    other: torch.Tensor
+
+
+class FatenPowTensorTensor(Faten):
+    "`aten::pow.Tensor_Tensor(Tensor self, Tensor exponent) -> Tensor`"
+
+    OP = ops.aten.pow.Tensor_Tensor
+
+    self: torch.Tensor
+    exponent: torch.Tensor
+
+
+class FatenPowScalar(Faten):
+    "`aten::pow.Scalar(Scalar self, Tensor exponent) -> Tensor`"
+
+    OP = ops.aten.pow.Scalar
+
+    self: Scalar
+    exponent: torch.Tensor
+
+
+class FatenPowTensorScalar(Faten):
+    "`aten::pow.Tensor_Scalar(Tensor self, Scalar exponent) -> Tensor`"
+
+    OP = ops.aten.pow.Tensor_Scalar
+
+    self: torch.Tensor
+    exponent: Scalar

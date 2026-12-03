@@ -1,14 +1,15 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`AtenMux`, dispatching a `Faten` to the handler registered for its exact class."
+"`FatenMux`, dispatching a `Faten` to the handler registered for its exact class."
 
 import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
 import loguru as L
+from torch import _ops
 
-from .faten import Faten
+from .faten import Faten, all_fatens
 
 __all__ = ["FatenMux"]
 
@@ -71,6 +72,16 @@ class FatenMux[R]:
         L.logger.debug("`{}` mux: registering default handler.", self.name)
         self._default = fn
         return fn
+
+    def uses_default(self) -> list[_ops.OpOverload]:
+        """
+        The `OP`s of the `Faten` classes without a handler, which use the default.
+        """
+
+        return sorted(
+            (cls.OP for cls in all_fatens() if cls not in self._handlers),
+            key=lambda op: op.name(),
+        )
 
     def __call__(self, faten: Faten, /) -> R:
         if (fn := self._handlers.get(type(faten))) is not None:
