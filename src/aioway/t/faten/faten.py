@@ -3,26 +3,14 @@
 "The module containing `Faten` (fake aten), typed argument records of aten ops."
 
 import dataclasses as dcls
-import functools
 import typing
 from collections import abc as cabc
 
-import loguru as L
 import torch
 from torch import _ops
 from torch.torch_version import TorchVersion
 
-lazy from aioway.t import TorchDispThunk
-
-__all__ = [
-    "Faten",
-    "find_faten",
-    "all_fatens",
-    "unpack_faten",
-    "core_aten_ops",
-    "uncovered_core_ops",
-    "since",
-]
+__all__ = ["Faten", "all_fatens", "since"]
 
 Scalar = int | float | bool
 
@@ -70,6 +58,15 @@ class Faten(_FatenDclsMixin):
     If `NotImplemented`, this class is not registered for any op.
     """
 
+    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
+        """
+        The `(op, args, kwargs)` that calls the aten op.
+        """
+
+        # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
+        kwargs = {f.name: getattr(self, f.name) for f in dcls.fields(self)}
+        return type(self).OP, (), kwargs
+
 
 @typing.final
 class _FatenMissing(Faten):
@@ -83,18 +80,9 @@ class _FatenMissing(Faten):
     args: tuple
     kwargs: dict
 
-
-def unpack_faten(faten: Faten, /) -> tuple[_ops.OpOverload, tuple, dict]:
-    """
-    Get the `(op, args, kwargs)` that calls the aten op of `faten`.
-    """
-
-    if isinstance(faten, _FatenMissing):
-        return faten.op, faten.args, faten.kwargs
-
-    # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
-    kwargs = {f.name: getattr(faten, f.name) for f in dcls.fields(faten)}
-    return type(faten).OP, (), kwargs
+    @typing.override
+    def unpack(self) -> tuple[_ops.OpOverload, tuple, dict]:
+        return self.op, self.args, self.kwargs
 
 
 def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:
@@ -107,53 +95,6 @@ def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:
             yield sub
 
         yield from all_fatens(sub)
-
-
-def find_faten(dispatch: TorchDispThunk, /) -> Faten:
-    """
-    Build the `Faten` for the dispatched op, `_FatenMissing` if there's no subclass for it.
-    """
-
-    for sub in all_fatens():
-        if sub.OP == dispatch.func:
-            L.logger.trace(
-                "`Faten` class for {} found: `{}`.", dispatch.func, sub.__name__
-            )
-            return sub(*dispatch.args, **dispatch.kwargs)
-
-    L.logger.trace("No `Faten` class for {}, using `_FatenMissing`.", dispatch.func)
-    return _FatenMissing(dispatch.func, dispatch.args, dispatch.kwargs)
-
-
-@functools.cache
-def core_aten_ops() -> frozenset[_ops.OpOverload]:
-    """
-    All the core aten overloads (tagged `torch.Tag.core`) in the installed `torch`.
-    """
-
-    result: set[_ops.OpOverload] = set()
-
-    for qualname in torch._C._dispatch_get_all_op_names():
-        namespace, _, name = qualname.partition("::")
-
-        if namespace != "aten":
-            continue
-
-        packet, _, overload = name.partition(".")
-        op = getattr(getattr(torch.ops.aten, packet), overload or "default")
-
-        if torch.Tag.core in op.tags:
-            result.add(op)
-
-    return frozenset(result)
-
-
-def uncovered_core_ops() -> frozenset[_ops.OpOverload]:
-    """
-    The core aten overloads without a `Faten` class.
-    """
-
-    return core_aten_ops() - {sub.OP for sub in all_fatens()}
 
 
 def since(

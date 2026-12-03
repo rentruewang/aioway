@@ -222,8 +222,8 @@ def faten_repr(*_):
 @pytest.fixture(autouse=True)
 def _xfail_fatens(monkeypatch: pytest.MonkeyPatch):
     "Every test that goes through a `Faten` xfails."
-    from aioway.t.faten import calls, flops, reprs
+    from aioway.t.faten import flops, reprs, thunks
 
-    monkeypatch.setattr(calls, "FATEN_CALL", faten_call)
+    monkeypatch.setattr(thunks, "FATEN_CALL", faten_call)
     monkeypatch.setattr(flops, "FATEN_FLOPS", faten_flops)
     monkeypatch.setattr(reprs, "FATEN_REPR", faten_repr)

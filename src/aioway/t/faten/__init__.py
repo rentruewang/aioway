@@ -1,6 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-from .calls import *
 from .faten import *
 from .flops import *
 from .thunks import *

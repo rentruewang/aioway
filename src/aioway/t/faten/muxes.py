@@ -1,17 +1,19 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`FatenMux`, dispatching a `Faten` to the handler registered for its exact class."
+"`FatenMux`, dispatching a `Faten` to the handler registered for its exact class, and core aten op coverage."
 
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 import loguru as L
+import torch
 from torch import _ops
 
 from .faten import Faten, all_fatens
 
-__all__ = ["FatenMux"]
+__all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
 
 
 @typing.final
@@ -99,3 +101,34 @@ class FatenMux[R]:
         raise NotImplementedError(
             f"{self.name}: no handler for {type(faten).__name__}, and no default."
         )
+
+
+@functools.cache
+def core_aten_ops() -> frozenset[_ops.OpOverload]:
+    """
+    All the core aten overloads (tagged `torch.Tag.core`) in the installed `torch`.
+    """
+
+    result: set[_ops.OpOverload] = set()
+
+    for qualname in torch._C._dispatch_get_all_op_names():
+        namespace, _, name = qualname.partition("::")
+
+        if namespace != "aten":
+            continue
+
+        packet, _, overload = name.partition(".")
+        op = getattr(getattr(torch.ops.aten, packet), overload or "default")
+
+        if torch.Tag.core in op.tags:
+            result.add(op)
+
+    return frozenset(result)
+
+
+def uncovered_core_ops() -> frozenset[_ops.OpOverload]:
+    """
+    The core aten overloads without a `Faten` class.
+    """
+
+    return core_aten_ops() - {sub.OP for sub in all_fatens()}
