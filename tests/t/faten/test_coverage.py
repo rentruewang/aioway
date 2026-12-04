@@ -7,6 +7,7 @@ from torch import _ops
 
 from aioway._signs import Sign
 from aioway.t.faten import all_fatens, core_aten_ops
+from aioway.t.faten.flops import FATEN_FLOPS
 
 
 @pytest.fixture(
@@ -34,3 +35,9 @@ def test_faten_same_signature(core_aten_op: _ops.OpOverload):
     fields = Sign(inspect.signature(_fatens()[core_aten_op]))
 
     assert list(fields.params) == list(schema.params)
+
+
+def test_faten_flops_implemented(core_aten_op: _ops.OpOverload):
+    "Each core aten op has its own `FATEN_FLOPS` handler, not the default."
+
+    assert core_aten_op not in FATEN_FLOPS.default_ops

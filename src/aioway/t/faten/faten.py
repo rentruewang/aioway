@@ -15,7 +15,7 @@ __all__ = ["Faten", "all_fatens", "since"]
 Scalar = int | float | bool
 
 
-_OP_TO_FATEN: dict[_ops.OpOverload, type[Faten]] = {}
+OP_TO_FATEN: dict[_ops.OpOverload, type[Faten]] = {}
 "Each op maps to at most one `Faten` class."
 
 
@@ -34,7 +34,7 @@ class _FatenDclsMixin:
         if cls.OP is NotImplemented:
             return
 
-        if (existing := _OP_TO_FATEN.setdefault(cls.OP, cls)) is not cls:
+        if (existing := OP_TO_FATEN.setdefault(cls.OP, cls)) is not cls:
             raise TypeError(
                 f"{cls.OP} already has `Faten` class `{existing.__name__}`, "
                 f"cannot add `{cls.__name__}`."

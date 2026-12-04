@@ -11,7 +11,7 @@ import loguru as L
 import torch
 from torch import _ops
 
-from .faten import Faten, all_fatens
+from .faten import OP_TO_FATEN, Faten, all_fatens
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
 
@@ -34,6 +34,15 @@ class FatenMux[R]:
     "The name of the mux, for error messages."
 
     mux: dict[type[Faten], _FatenHandler[R]] = dcls.field(default_factory=dict)
+
+    def __contains__(self, op) -> bool:
+        if isinstance(op, type) and issubclass(op, Faten):
+            return op in self.mux
+
+        if isinstance(op, _ops.OpOverload):
+            return op in OP_TO_FATEN in self
+
+        return False
 
     def __call__(self, faten: Faten, /) -> R:
         assert isinstance(faten, Faten)
@@ -106,6 +115,10 @@ class FatenMux[R]:
         "Whether the default (the handler of `_FatenMissing`) is registered."
 
         return FatenDefault in self.mux
+
+    @property
+    def implemented_ops(self):
+        return self.mux.keys()
 
     @property
     def default_ops(self) -> list[_ops.OpOverload]:
