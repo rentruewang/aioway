@@ -9,201 +9,7 @@ import torch
 from aioway._pytrees import find_nested_tensors
 
 from .faten import Faten
-from .ir import (
-    FatenAbsDefault,
-    FatenAcosDefault,
-    FatenAcoshDefault,
-    FatenAdaptiveAvgPool1dDefault,
-    FatenAdaptiveAvgPool2dBackwardDefault,
-    FatenAdaptiveAvgPool2dDefault,
-    FatenAdaptiveAvgPool3dDefault,
-    FatenAddmmDefault,
-    FatenAddScalar,
-    FatenAddTensor,
-    FatenAliasDefault,
-    FatenAmaxDefault,
-    FatenAminDefault,
-    FatenAnyDefault,
-    FatenAnyDim,
-    FatenAnyDims,
-    FatenArangeStartStep,
-    FatenArgmaxDefault,
-    FatenArgminDefault,
-    FatenAsinDefault,
-    FatenAsinhDefault,
-    FatenAsStridedDefault,
-    FatenAtan2Default,
-    FatenAtan2Out,
-    FatenAtanDefault,
-    FatenAtanhDefault,
-    FatenAvgPool1dDefault,
-    FatenAvgPool2dBackwardDefault,
-    FatenAvgPool2dDefault,
-    FatenAvgPool3dDefault,
-    FatenBitwiseAndScalar,
-    FatenBitwiseAndTensor,
-    FatenBitwiseNotDefault,
-    FatenBitwiseOrScalar,
-    FatenBitwiseOrTensor,
-    FatenBitwiseXorScalar,
-    FatenBitwiseXorTensor,
-    FatenBmmDefault,
-    FatenCatDefault,
-    FatenCdistForwardDefault,
-    FatenCeilDefault,
-    FatenClampDefault,
-    FatenClampTensor,
-    FatenCloneDefault,
-    FatenCol2imDefault,
-    FatenConstantPadNdDefault,
-    FatenConvolutionBackwardDefault,
-    FatenConvolutionDefault,
-    FatenCopyDefault,
-    FatenCosDefault,
-    FatenCoshDefault,
-    FatenCumsumDefault,
-    FatenDiagonalDefault,
-    FatenDivScalar,
-    FatenDivScalarMode,
-    FatenDivTensor,
-    FatenDivTensorMode,
-    FatenEluDefault,
-    FatenEmbeddingBagDefault,
-    FatenEmbeddingDefault,
-    FatenEmbeddingDenseBackwardDefault,
-    FatenEmptyMemoryFormat,
-    FatenEmptyStridedDefault,
-    FatenEqScalar,
-    FatenEqTensor,
-    FatenErfDefault,
-    FatenExpandDefault,
-    FatenExpDefault,
-    FatenExpm1Default,
-    FatenFftC2rDefault,
-    FatenFftR2cDefault,
-    FatenFillScalar,
-    FatenFlipDefault,
-    FatenFloorDefault,
-    FatenFmodScalar,
-    FatenFmodTensor,
-    FatenFullDefault,
-    FatenFullLikeDefault,
-    FatenGatherDefault,
-    FatenGeluDefault,
-    FatenGeScalar,
-    FatenGeTensor,
-    FatenGridSampler2dDefault,
-    FatenGtScalar,
-    FatenGtTensor,
-    FatenHardtanhDefault,
-    FatenIndexPutDefault,
-    FatenIndexSelectDefault,
-    FatenIndexTensor,
-    FatenIsinfDefault,
-    FatenIsnanDefault,
-    FatenLeakyReluDefault,
-    FatenLeScalar,
-    FatenLeTensor,
-    FatenLocalScalarDenseDefault,
-    FatenLog1pDefault,
-    FatenLog2Default,
-    FatenLog10Default,
-    FatenLogDefault,
-    FatenLogicalAndDefault,
-    FatenLogicalNotDefault,
-    FatenLogicalOrDefault,
-    FatenLogicalXorDefault,
-    FatenLogSoftmaxDefault,
-    FatenLtScalar,
-    FatenLtTensor,
-    FatenMaskedScatterDefault,
-    FatenMaxDim,
-    FatenMaximumDefault,
-    FatenMaxPool2dWithIndicesBackwardDefault,
-    FatenMaxPool2dWithIndicesDefault,
-    FatenMaxPool3dWithIndicesDefault,
-    FatenMeanDefault,
-    FatenMeanDim,
-    FatenMinDim,
-    FatenMinimumDefault,
-    FatenMmDefault,
-    FatenMulScalar,
-    FatenMulTensor,
-    FatenNativeBatchNormLegitDefault,
-    FatenNativeBatchNormLegitNoStats,
-    FatenNativeBatchNormLegitNoTrainingDefault,
-    FatenNativeDropoutDefault,
-    FatenNativeGroupNormBackwardDefault,
-    FatenNativeGroupNormDefault,
-    FatenNativeLayerNormBackwardDefault,
-    FatenNativeLayerNormDefault,
-    FatenNegDefault,
-    FatenNeScalar,
-    FatenNeTensor,
-    FatenNonzeroDefault,
-    FatenPdistForwardDefault,
-    FatenPermuteDefault,
-    FatenPowScalar,
-    FatenPowTensorScalar,
-    FatenPowTensorTensor,
-    FatenProdDefault,
-    FatenProdDimInt,
-    FatenRandDefault,
-    FatenRandnDefault,
-    FatenRandpermDefault,
-    FatenReciprocalDefault,
-    FatenReflectionPad1dDefault,
-    FatenReflectionPad2dDefault,
-    FatenReflectionPad3dDefault,
-    FatenReluDefault,
-    FatenRemainderScalar,
-    FatenRemainderTensor,
-    FatenRepeatDefault,
-    FatenReplicationPad2dDefault,
-    FatenReplicationPad3dDefault,
-    FatenResizeDefault,
-    FatenRoundDefault,
-    FatenRsqrtDefault,
-    FatenScalarTensorDefault,
-    FatenScatterAddDefault,
-    FatenScatterReduceTwo,
-    FatenScatterSrc,
-    FatenScatterValue,
-    FatenSelectInt,
-    FatenSelectScatterDefault,
-    FatenSigmoidDefault,
-    FatenSignDefault,
-    FatenSinDefault,
-    FatenSinhDefault,
-    FatenSliceScatterDefault,
-    FatenSliceTensor,
-    FatenSoftmaxDefault,
-    FatenSortDefault,
-    FatenSplitWithSizesDefault,
-    FatenSqrtDefault,
-    FatenSqueezeDim,
-    FatenSqueezeDims,
-    FatenSubScalar,
-    FatenSubTensor,
-    FatenSumDimIntList,
-    FatenSymIsContiguousDefault,
-    FatenSymNumelDefault,
-    FatenSymSizeInt,
-    FatenSymStorageOffsetDefault,
-    FatenSymStrideInt,
-    FatenTanDefault,
-    FatenTanhDefault,
-    FatenToCopyDefault,
-    FatenTopkDefault,
-    FatenTruncDefault,
-    FatenUnsqueezeDefault,
-    FatenUpsampleBilinear2dVec,
-    FatenUpsampleNearest2dVec,
-    FatenVarCorrection,
-    FatenVarDim,
-    FatenViewDefault,
-    FatenWhereSelf,
-)
+from .ir import *
 from .ir._bases import Binary
 from .muxes import FatenMux
 
@@ -219,7 +25,7 @@ Scale per device later.
 # Elementwise ====
 
 
-@FATEN_FLOPS.register(
+ELEMENTWISE = (
     FatenAbsDefault,
     FatenAcosDefault,
     FatenAcoshDefault,
@@ -330,6 +136,10 @@ Scale per device later.
     FatenVarDim,
     FatenWhereSelf,
 )
+"1 per element of the largest input."
+
+
+@FATEN_FLOPS.register(*ELEMENTWISE)
 @FATEN_FLOPS.default
 def _elementwise_flops(faten: Faten) -> int:
     # 1 per element of the largest input.
@@ -341,7 +151,7 @@ def _elementwise_flops(faten: Faten) -> int:
 # No compute: views, copies, creation, gather / scatter, metadata ====
 
 
-@FATEN_FLOPS.register(
+NO_FLOPS = (
     FatenAliasDefault,
     FatenAsStridedDefault,
     FatenCatDefault,
@@ -389,6 +199,10 @@ def _elementwise_flops(faten: Faten) -> int:
     FatenResizeDefault,
     FatenLocalScalarDenseDefault,
 )
+"No compute: views, copies, creation, gather / scatter, metadata."
+
+
+@FATEN_FLOPS.register(*NO_FLOPS)
 def _no_flops(faten: Faten) -> int:
     return 0
 
@@ -434,13 +248,17 @@ def _conv_backward_flops(f: FatenConvolutionBackwardDefault) -> int:
     return 2 * _conv(f.input, f.weight, f.stride, f.padding, f.dilation, f.transposed)
 
 
-@FATEN_FLOPS.register(
+POOLS = (
     FatenAvgPool1dDefault,
     FatenAvgPool2dDefault,
     FatenAvgPool3dDefault,
     FatenMaxPool2dWithIndicesDefault,
     FatenMaxPool3dWithIndicesDefault,
 )
+"Forward pooling."
+
+
+@FATEN_FLOPS.register(*POOLS)
 def _pool_flops(
     f: (
         FatenAvgPool1dDefault
@@ -494,7 +312,7 @@ def _expand(x, k: int) -> list[int]:
 # Binary ====
 
 
-@FATEN_FLOPS.register(
+BINARY = (
     FatenAddTensor,
     FatenAddScalar,
     FatenSubTensor,
@@ -516,6 +334,10 @@ def _expand(x, k: int) -> list[int]:
     FatenLtTensor,
     FatenLtScalar,
 )
+"Binary ops that broadcast."
+
+
+@FATEN_FLOPS.register(*BINARY)
 def _binary_flops(f: Binary) -> int:
     return _broadcast_shape(f.self, f.other).numel()
 

@@ -40,7 +40,7 @@ class FatenMux[R]:
             return op in self.mux
 
         if isinstance(op, _ops.OpOverload):
-            return op in OP_TO_FATEN in self
+            return OP_TO_FATEN.get(op) in self.mux
 
         return False
 
