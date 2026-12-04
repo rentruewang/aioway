@@ -10,6 +10,7 @@ from collections import abc as cabc
 import tensordict as td
 from torch import nn
 
+from aioway._utils import Rule
 from aioway.t.guards import (
     is_op_overload_packet,
     is_tensor_method,
@@ -38,33 +39,9 @@ def tcol_to_tdict(item) -> td.TensorDict:
 
 
 def render_torch_func_name(func: cabc.Callable[..., typing.Any]) -> str:
-    name = func.__name__
-
-    # Only descriptors use `__get__`, and we render the descriptor itself.
-    if name == "__get__":
-        assert isinstance(func, types.MethodType | types.MethodWrapperType), type(func)
-        return repr(func.__self__)
-
-    # It seems that there isn't an attribute that expose the name of the `OpOverload`,
-    # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
-    if is_op_overload(func):
-        return f"torch.ops.{func.namespace}.{name}"
-
-    # Just converting to `str` works.
-    if is_op_overload_packet(func):
-        return f"torch.ops.{func!s}"
-
-    # If it's `nn.Module`
-    if isinstance(func, type) and issubclass(func, nn.Module):
-        return f"nn.{name}"
-
-    # If it's `torch.*`.
-    if is_torch_function(func):
-        return f"torch.{name}"
-
-    # If it's `torch.Tensor.*`.
-    if is_tensor_method(func):
-        return f"torch.Tensor.{name}"
+    for rule in _FUNC_NAME_RULES:
+        if rule.handles(func):
+            return rule(func)
 
     # Don't know what this is. Just use `__qualname__`.
     return func.__qualname__
@@ -77,3 +54,94 @@ def camel_to_snake(name: str) -> str:
 @functools.cache
 def _camel_case_regex():
     return re.compile(r"(?<!^)(?=[A-Z])")
+
+
+class _DescriptorName(Rule[cabc.Callable, str]):
+    "Only descriptors use `__get__`, and we render the descriptor itself."
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        assert isinstance(item, types.MethodType | types.MethodWrapperType), type(item)
+        return repr(item.__self__)
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return item.__name__ == "__get__"
+
+
+class _OpOverloadName(Rule[cabc.Callable, str]):
+    """
+    It seems that there isn't an attribute that expose the name of the `OpOverload`,
+    so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
+    """
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        assert is_op_overload(item), item
+        return f"torch.ops.{item.namespace}.{item.__name__}"
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return is_op_overload(item)
+
+
+class _OpOverloadPacketName(Rule[cabc.Callable, str]):
+    "Just converting to `str` works."
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        return f"torch.ops.{item!s}"
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return is_op_overload_packet(item)
+
+
+class _NnTypeName(Rule[cabc.Callable, str]):
+    "`nn.Module` types."
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        return f"nn.{item.__name__}"
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return isinstance(item, type) and issubclass(item, nn.Module)
+
+
+class _TorchFuncName(Rule[cabc.Callable, str]):
+    "`torch.*`."
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        return f"torch.{item.__name__}"
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return is_torch_function(item)
+
+
+class _TensorMethodName(Rule[cabc.Callable, str]):
+    "`torch.Tensor.*`."
+
+    @typing.override
+    def __call__(self, item: cabc.Callable, /) -> str:
+        return f"torch.Tensor.{item.__name__}"
+
+    @typing.override
+    def handles(self, item: cabc.Callable, /) -> bool:
+        return is_tensor_method(item)
+
+
+class _FuncNameRules(typing.NamedTuple):
+    "The rules `render_torch_func_name` tries in order."
+
+    descriptor: _DescriptorName = _DescriptorName()
+    op_overload: _OpOverloadName = _OpOverloadName()
+    op_overload_packet: _OpOverloadPacketName = _OpOverloadPacketName()
+    nn_type: _NnTypeName = _NnTypeName()
+    torch_func: _TorchFuncName = _TorchFuncName()
+    tensor_method: _TensorMethodName = _TensorMethodName()
+
+
+_FUNC_NAME_RULES = _FuncNameRules()
