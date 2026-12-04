@@ -23,7 +23,7 @@ jobs:
         run: |
           bash ci/setup.sh
           bash ci/install.sh
-          SKIP=pyrefly bash ci/format.sh
+          SKIP=pyrefly-check bash ci/format.sh
 
   type:
     name: 👨‍⚕️ Type Checking
