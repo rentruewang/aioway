@@ -154,16 +154,17 @@ def _nonzero_call(f: FatenNonzeroDefault) -> torch.Tensor:
 def _local_scalar_dense_call(
     f: FatenLocalScalarDenseDefault,
 ) -> bool | int | float | complex:
-    # `.item()` is data dependent. Placeholder: zero of the dtype.
+    # `.item()` is data dependent. Placeholder: one of the dtype (zero breaks division).
     dtype = f.self.dtype
 
     if dtype == torch.bool:
-        return False
+        return True
 
-    if dtype.is_complex:
-        return 0j
+    elif dtype.is_complex:
+        return 1 + 0j
 
-    if dtype.is_floating_point:
-        return 0.0
+    elif dtype.is_floating_point:
+        return 1.0
 
-    return 0
+    else:
+        return 1

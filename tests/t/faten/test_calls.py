@@ -54,7 +54,7 @@ def test_local_scalar_dense_placeholder():
     with fake_mode():
         out = FATEN_CALL(FatenLocalScalarDenseDefault(_fake(dtype=torch.float32)))
 
-    assert out == 0.0
+    assert out == 1.0
 
 
 def test_uniform_call():
