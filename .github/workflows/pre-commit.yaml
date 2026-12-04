@@ -1,7 +1,19 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 name: Pre Commit Checks
-on: [push]
+on:
+  push:
+    paths:
+      - "**.py"
+      - "**.pyi"
+      - "**.yaml"
+      - "**.yml"
+      - "**.toml"
+      - ".pre-commit-config.yaml"
+      - "pyproject.toml"
+      - "pdm.lock"
+      - "ci/**"
+      - ".github/workflows/*"
 jobs:
   format:
     name: 📑 Formatting

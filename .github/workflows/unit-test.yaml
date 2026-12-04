@@ -1,7 +1,17 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 name: Unit Testing
-on: [push]
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "media/**"
+      - "notebooks/**"
+      - "pyproject.toml"
+      - "pdm.lock"
+      - "ci/**"
+      - ".github/workflows/*"
 jobs:
   unit-test:
     name: 🧪 Unit Testing
