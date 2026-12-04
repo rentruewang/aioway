@@ -140,7 +140,6 @@ ELEMENTWISE = (
 
 
 @FATEN_FLOPS.register(*ELEMENTWISE)
-@FATEN_FLOPS.default
 def _elementwise_flops(faten: Faten) -> int:
     # 1 per element of the largest input.
     # Also the non-core ops that pass through decomposition (e.g. `add_`, `copy_`).
