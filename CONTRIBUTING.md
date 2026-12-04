@@ -77,6 +77,11 @@ Please write code matching the style of the surrounding code.
 
 Otherwise, follow the following style guide that I personally use: [link](https://github.com/rentruewang/mind/blob/main/CONTRIBUTING.md).
 
+### Code quality
+
+This is my personal preference: code should be clean, simple and modular.
+If a submission isn't up to that bar, I may not merge it, even if it works.
+
 ### Documentation
 
 The documentation string style follows the Google style format specified [here](https://mkdocstrings.github.io/griffe/docstrings/#google-style).
