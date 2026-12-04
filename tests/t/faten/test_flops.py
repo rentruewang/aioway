@@ -1,8 +1,9 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import loguru as L
 import torch
 
-from aioway.t.faten.flops import FATEN_FLOPS
+from aioway.t.faten.flops import FATEN_FLOPS, _warn_no_flops
 from aioway.t.faten.ir import (
     FatenAdd_Tensor,
     FatenAddmmDefault,
@@ -70,7 +71,15 @@ def test_inplace_flops():
     assert FATEN_FLOPS(FatenUniform_Default(_t(2, 3))) == 2 * 3
 
 
-def test_unknown_flops_is_zero():
+def test_unknown_flops_warns():
     # `randint.low` has no `Faten` class.
-    randint = FatenUnknown(torch.ops.aten.randint.low, (0, 5, [3]), {})
-    assert FATEN_FLOPS(randint) == 0
+    logs: list[str] = []
+    sink = L.logger.add(logs.append, level="WARNING")
+    _warn_no_flops.cache_clear()
+
+    try:
+        FATEN_FLOPS(FatenUnknown(torch.ops.aten.randint.low, (0, 5, [3]), {}))
+    finally:
+        L.logger.remove(sink)
+
+    assert any("aten.randint.low" in log for log in logs)

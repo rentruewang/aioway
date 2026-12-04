@@ -118,6 +118,7 @@ FATEN_CALL: FatenMux[typing.Any] = FatenMux("call")
 
 @FATEN_CALL.unknown
 def _unknown_call(faten: Faten) -> typing.Any:
+    # Most of the ops work in fake mode, so no need to change them.
     op, args, kwargs = faten.unpack()
     return op(*args, **kwargs)
 
