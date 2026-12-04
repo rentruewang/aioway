@@ -10,12 +10,12 @@ import torch
 from torch import _ops
 from torch.torch_version import TorchVersion
 
-__all__ = ["Faten", "all_fatens", "since"]
+__all__ = ["Faten", "all_fatens", "op_to_faten", "since"]
 
 Scalar = int | float | bool
 
 
-OP_TO_FATEN: dict[_ops.OpOverload, type[Faten]] = {}
+_OP_TO_FATEN: dict[_ops.OpOverload, type[Faten]] = {}
 "Each op maps to at most one `Faten` class."
 
 
@@ -34,7 +34,7 @@ class _FatenDclsMixin:
         if cls.OP is NotImplemented:
             return
 
-        if (existing := OP_TO_FATEN.setdefault(cls.OP, cls)) is not cls:
+        if (existing := _OP_TO_FATEN.setdefault(cls.OP, cls)) is not cls:
             raise TypeError(
                 f"{cls.OP} already has `Faten` class `{existing.__name__}`, "
                 f"cannot add `{cls.__name__}`."
@@ -66,6 +66,11 @@ class Faten(_FatenDclsMixin):
         # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
         kwargs = {f.name: getattr(self, f.name) for f in dcls.fields(self)}
         return type(self).OP, (), kwargs
+
+
+def op_to_faten(op: _ops.OpOverload, /) -> type[Faten] | None:
+    "The `Faten` class of `op`, `None` if there's none."
+    return _OP_TO_FATEN.get(op)
 
 
 def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:

@@ -13,7 +13,7 @@ from torch import _ops
 
 from aioway.t.guards import is_core_aten_op
 
-from .faten import OP_TO_FATEN, Faten, all_fatens
+from .faten import Faten, all_fatens, op_to_faten
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
 
@@ -42,7 +42,7 @@ class FatenMux[R]:
             return op in self.mux
 
         if isinstance(op, _ops.OpOverload):
-            return OP_TO_FATEN.get(op) in self.mux
+            return op_to_faten(op) in self.mux
 
         return False
 
