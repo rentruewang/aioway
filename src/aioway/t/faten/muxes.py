@@ -121,7 +121,7 @@ class FatenMux[R]:
         return FatenDefault in self.mux
 
     @property
-    def implemented_ops(self):
+    def implemented_ops(self) -> cabc.Set[type[Faten]]:
         return self.mux.keys()
 
     @property
