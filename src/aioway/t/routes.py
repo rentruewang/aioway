@@ -3,13 +3,16 @@
 "Some pre-bundled implementations for thunks."
 
 import dataclasses as dcls
+import functools
 import typing
 
 import loguru as L
 import rich
+from torch import _decomp
 
 from .attrs import replace_tensors_with_attr
 from .faten import FatenThunk
+from .guards import is_aten_op, is_core_aten_op
 from .overrides import (
     TorchDispMode,
     TorchDispThunk,
@@ -19,6 +22,7 @@ from .overrides import (
 
 __all__ = [
     "route_aten_mode",
+    "decompose_aten_mode",
     "PrintTorchFunc",
     "PrintTorchDisp",
     "LogTorchFunc",
@@ -49,6 +53,37 @@ def route_aten_mode(thunk: TorchDispThunk) -> object:
     except Exception as e:
         L.logger.error("{} raises an error.", fn)
         raise RuntimeError(f"{fn!r}") from e
+
+
+@TorchDispMode.function
+def decompose_aten_mode(thunk: TorchDispThunk) -> object:
+    """
+    Decompose non-core aten ops into core aten ops before they reach `route_aten_mode`.
+    Enter it after `route_aten_mode` so it sits on top.
+    """
+
+    func = thunk.func
+
+    if not is_aten_op(func) or is_core_aten_op(func):
+        return thunk()
+
+    decomp = _core_aten_decompositions().get(func, func.decompose)
+
+    # Re-enter so the ops emitted by `decomp` are decomposed too.
+    with decompose_aten_mode.activate():
+        result = decomp(*thunk.args, **thunk.kwargs)
+
+    # No decomposition (e.g. `copy_`), run as is.
+    if result is NotImplemented:
+        return thunk()
+
+    return result
+
+
+@functools.cache
+def _core_aten_decompositions() -> dict:
+    # Materialize, `CustomDecompTable.get` misses its lazily loaded entries.
+    return dict(_decomp.core_aten_decompositions().items())
 
 
 class _HasRichFlagMixin:

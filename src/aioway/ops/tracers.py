@@ -35,6 +35,7 @@ from aioway.t import (
     TensorDomain,
     TorchDispMode,
     TorchFuncMode,
+    decompose_aten_mode,
     fake_mode,
     is_aten_op,
     is_tensor_method,
@@ -232,7 +233,12 @@ def fake_aten_op_dag() -> cabc.Generator[OpHist]:
 
     dag = _AtenOpDag()
 
-    with fake_mode(), route_aten_mode.activate(), dag.activate():
+    with (
+        fake_mode(),
+        route_aten_mode.activate(),
+        dag.activate(),
+        decompose_aten_mode.activate(),
+    ):
         yield dag
 
 
