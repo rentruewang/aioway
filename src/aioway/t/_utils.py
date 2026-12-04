@@ -8,9 +8,8 @@ import typing
 from collections import abc as cabc
 
 import tensordict as td
-from torch import nn
 
-from aioway._utils import Rule
+from aioway._utils import AdHocRule, RuleList, is_nn_type
 from aioway.t.guards import (
     is_op_overload_packet,
     is_tensor_method,
@@ -39,12 +38,7 @@ def tcol_to_tdict(item) -> td.TensorDict:
 
 
 def render_torch_func_name(func: cabc.Callable[..., typing.Any]) -> str:
-    for rule in _FUNC_NAME_RULES:
-        if rule.handles(func):
-            return rule(func)
-
-    # Don't know what this is. Just use `__qualname__`.
-    return func.__qualname__
+    return _FUNC_NAME_RULES(func)
 
 
 def camel_to_snake(name: str) -> str:
@@ -56,92 +50,35 @@ def _camel_case_regex():
     return re.compile(r"(?<!^)(?=[A-Z])")
 
 
-class _DescriptorName(Rule[cabc.Callable, str]):
-    "Only descriptors use `__get__`, and we render the descriptor itself."
 
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        assert isinstance(item, types.MethodType | types.MethodWrapperType), type(item)
-        return repr(item.__self__)
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return item.__name__ == "__get__"
+def _is_descriptor(func: cabc.Callable) -> bool:
+    return func.__name__ == "__get__"
 
 
-class _OpOverloadName(Rule[cabc.Callable, str]):
-    """
-    It seems that there isn't an attribute that expose the name of the `OpOverload`,
-    so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
-    """
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        assert is_op_overload(item), item
-        return f"torch.ops.{item.namespace}.{item.__name__}"
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_op_overload(item)
+def _render_descriptor(func: cabc.Callable) -> str:
+    assert isinstance(func, types.MethodType | types.MethodWrapperType), type(func)
+    return repr(func.__self__)
 
 
-class _OpOverloadPacketName(Rule[cabc.Callable, str]):
-    "Just converting to `str` works."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        return f"torch.ops.{item!s}"
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_op_overload_packet(item)
+def _render_op_overload(op: cabc.Callable) -> str:
+    assert is_op_overload(op), op
+    return f"torch.ops.{op.namespace}.{op.__name__}"
 
 
-class _NnTypeName(Rule[cabc.Callable, str]):
-    "`nn.Module` types."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        return f"nn.{item.__name__}"
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return isinstance(item, type) and issubclass(item, nn.Module)
-
-
-class _TorchFuncName(Rule[cabc.Callable, str]):
-    "`torch.*`."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        return f"torch.{item.__name__}"
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_torch_function(item)
-
-
-class _TensorMethodName(Rule[cabc.Callable, str]):
-    "`torch.Tensor.*`."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> str:
-        return f"torch.Tensor.{item.__name__}"
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_tensor_method(item)
-
-
-class _FuncNameRules(typing.NamedTuple):
-    "The rules `render_torch_func_name` tries in order."
-
-    descriptor: _DescriptorName = _DescriptorName()
-    op_overload: _OpOverloadName = _OpOverloadName()
-    op_overload_packet: _OpOverloadPacketName = _OpOverloadPacketName()
-    nn_type: _NnTypeName = _NnTypeName()
-    torch_func: _TorchFuncName = _TorchFuncName()
-    tensor_method: _TensorMethodName = _TensorMethodName()
-
-
-_FUNC_NAME_RULES = _FuncNameRules()
+_FUNC_NAME_RULES: RuleList[cabc.Callable, str] = RuleList(
+    [
+    # Only descriptors use `__get__`, and we render the descriptor itself.
+    AdHocRule(_is_descriptor, _render_descriptor),
+    # It seems that there isn't an attribute that expose the name of the `OpOverload`,
+    # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
+    AdHocRule(is_op_overload, _render_op_overload),
+    # Just converting to `str` works.
+    AdHocRule(is_op_overload_packet, lambda f: f"torch.ops.{f!s}"),
+    AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
+    AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
+    AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
+    ],
+    # Don't know what this is. Just use `__qualname__`.
+    fallback=lambda f: f.__qualname__,
+)
+"The rules `render_torch_func_name` tries in order."

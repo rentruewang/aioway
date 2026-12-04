@@ -2,16 +2,13 @@
 
 "The extensible rules computing `Sign.from_callable`."
 
-import abc
-import dataclasses as dcls
 import inspect
-import typing
 from collections import abc as cabc
 
 from torch import overrides
 from torch.fx import operator_schemas
 
-from aioway._utils import Rule
+from aioway._utils import AdHocRule, Rule, RuleList
 from aioway.t import is_op_overload, is_torch_function
 
 from .signs import Sign
@@ -19,73 +16,12 @@ from .signs import Sign
 __all__ = [
     "SIGN_RULES",
     "SignRule",
-    "AdHocSignRule",
-    "TorchBuiltinRule",
-    "OpOverloadRule",
+    "TORCH_BUILTIN_RULE",
+    "OP_OVERLOAD_RULE",
     "register_adhoc_signatures",
 ]
 
-SIGN_RULES: cabc.MutableSequence[SignRule] = []
-"The rules `Sign.from_callable` tries in order, the first handling a callable wins."
-
-
-class SignRule(Rule[cabc.Callable, Sign], abc.ABC):
-    "Computes the `Sign` of the callables it `handles`."
-
-    def register(self) -> typing.Self:
-        "Append to `SIGN_RULES`."
-
-        SIGN_RULES.append(self)
-        return self
-
-
-@dcls.dataclass(frozen=True)
-class AdHocSignRule(SignRule):
-    "A fixed `sign` for the callables matching `predicate`."
-
-    sign: Sign
-    predicate: cabc.Callable[[cabc.Callable], bool]
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> Sign:
-        return self.sign
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return self.predicate(item)
-
-
-class TorchBuiltinRule(SignRule):
-    "Torch builtins are not inspectable, so use the testing overrides' dummies."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> Sign:
-        return Sign(inspect.signature(overrides.get_testing_overrides()[item]))
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_torch_function(item) and item in overrides.get_testing_overrides()
-
-
-class OpOverloadRule(SignRule):
-    "`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
-
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> Sign:
-        assert is_op_overload(item), item
-        signs = operator_schemas.get_signature_for_torch_op(item)
-        assert isinstance(signs, list), signs
-        sign = Sign(signs[0])
-
-        # `torch.fx` renames `self` to `input`, undo it.
-        if any(arg.name == "self" for arg in item._schema.arguments):
-            sign = sign.rename(input="self")
-
-        return sign
-
-    @typing.override
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return is_op_overload(item)
+type SignRule = Rule[cabc.Callable, Sign]
 
 
 def register_adhoc_signatures[F: cabc.Callable](
@@ -99,11 +35,45 @@ def register_adhoc_signatures[F: cabc.Callable](
     """
 
     def decorator(stub: F) -> F:
-        AdHocSignRule(sign=Sign(inspect.signature(stub)), predicate=handles).register()
+        sign = Sign(inspect.signature(stub))
+        SIGN_RULES.append(AdHocRule(handles, lambda _: sign))
         return stub
 
     return decorator
 
 
-TorchBuiltinRule().register()
-OpOverloadRule().register()
+def _is_torch_builtin(func: cabc.Callable) -> bool:
+    return is_torch_function(func) and func in overrides.get_testing_overrides()
+
+
+def _torch_builtin_sign(func: cabc.Callable) -> Sign:
+    return Sign(inspect.signature(overrides.get_testing_overrides()[func]))
+
+
+def _op_overload_sign(op: cabc.Callable) -> Sign:
+    assert is_op_overload(op), op
+    signs = operator_schemas.get_signature_for_torch_op(op)
+    assert isinstance(signs, list), signs
+    sign = Sign(signs[0])
+
+    # `torch.fx` renames `self` to `input`, undo it.
+    if any(arg.name == "self" for arg in op._schema.arguments):
+        sign = sign.rename(input="self")
+
+    return sign
+
+
+def _inspect_sign(func: cabc.Callable) -> Sign:
+    return Sign(inspect.signature(func))
+
+
+TORCH_BUILTIN_RULE: SignRule = AdHocRule(_is_torch_builtin, _torch_builtin_sign)
+"Torch builtins are not inspectable, so use the testing overrides' dummies."
+
+OP_OVERLOAD_RULE: SignRule = AdHocRule(is_op_overload, _op_overload_sign)
+"`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
+
+SIGN_RULES: RuleList[cabc.Callable, Sign] = RuleList(
+    [TORCH_BUILTIN_RULE, OP_OVERLOAD_RULE], fallback=_inspect_sign
+)
+"The rules `Sign.from_callable` tries in order, falling back to `inspect.signature`."

@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import Sign, SignRule
+from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
 from aioway.t import NotNullDomain
 
@@ -88,17 +88,15 @@ class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
         return self.func
 
 
-class NnModuleRule(SignRule):
+class NnModuleRule:
     "The signature of an `nn.Module` instance is that of its `.forward`, excluding `self`."
 
-    @typing.override
-    def __call__(self, item: cabc.Callable, /) -> Sign:
-        assert isinstance(item, nn.Module), item
-        return self.from_nn_forward(item)
-
-    @typing.override
     def handles(self, item: cabc.Callable, /) -> bool:
         return isinstance(item, nn.Module)
+
+    def process(self, item: cabc.Callable, /) -> Sign:
+        assert isinstance(item, nn.Module), item
+        return self.from_nn_forward(item)
 
     @classmethod
     def from_nn_forward(cls, module: nn.Module | type[nn.Module]) -> Sign:
@@ -122,4 +120,4 @@ class NnModuleRule(SignRule):
         return cls.from_nn_forward(module).strip_type()
 
 
-NnModuleRule().register()
+SIGN_RULES.append(NnModuleRule())

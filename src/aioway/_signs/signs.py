@@ -291,13 +291,9 @@ class Sign:
 
     @classmethod
     def from_callable(cls, func: cabc.Callable) -> typing.Self:
-        "Create the signature from the first of `SIGN_RULES` handling `func`, else `inspect`."
+        "Create the signature with `SIGN_RULES`."
 
-        for rule in SIGN_RULES:
-            if rule.handles(func):
-                return cls(rule(func).to_inspect())
-
-        return cls(inspect.signature(func))
+        return cls(SIGN_RULES(func).to_inspect())
 
     @classmethod
     def from_params(cls, params: cabc.Iterable[Param]) -> typing.Self:
