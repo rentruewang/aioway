@@ -36,37 +36,38 @@ Then activate with
 eval $(pdm venv activate)
 ```
 
-or simpler, if you want to use our makefile:
+or simpler, with our scripts (run from the repo root):
 
 ```bash
-make setup install
+bash ci/setup.sh
+bash ci/install.sh
+```
+
+To install the git hooks (formatting and type checking on every commit), run:
+
+```bash
+pdm run pre-commit install
 ```
 
 To run testing, do:
 
 ```bash
-make pytest
+bash ci/pytest.sh
 ```
 
-To format the codebase, run:
+To format and type check the codebase, run:
 
 ```bash
-make isort black
+bash ci/format.sh
 ```
 
-To just check the formatting (no modification), run:
+To run a single hook, e.g. `black`, `isort` or `pyrefly`, run:
 
 ```bash
-make isort black CHECK=1
+bash ci/black.sh
 ```
 
-To run type checking with `mypy`, run:
-
-```bash
-make mypy
-```
-
-These make commands are executed in github actions, see `.github/workflows` for details.
+These scripts are executed in github actions, see `.github/workflows` for details.
 
 ## Recommended development style
 
