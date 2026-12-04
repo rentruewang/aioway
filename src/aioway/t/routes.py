@@ -71,6 +71,9 @@ class DecomposeAtenMode(TorchDispMode):
         if not is_aten_op(func) or is_core_aten_op(func):
             return thunk()
 
+        # The core decompositions is Python level, only decomposes sometimes.
+        # `OpOverload.decompose()` is C++ level `decompose`, always run.
+        # If missing the function will return `NotImplemented`.
         decomp = _core_aten_decompositions().get(func, func.decompose)
 
         # Re-enter so the ops emitted by `decomp` are decomposed too.
