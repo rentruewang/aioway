@@ -17,10 +17,10 @@ repos:
     hooks:
       - id: black
 
-  - repo: local
+  - repo: https://github.com/facebook/pyrefly-pre-commit
+    rev: 1.5.2
     hooks:
-      - id: pyrefly
+      - id: pyrefly-check
         name: pyrefly
-        entry: pyrefly check
         language: system
-        types: [python]
+        pass_filenames: false
