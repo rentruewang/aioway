@@ -8,7 +8,7 @@ repos:
       - id: check-toml
 
   - repo: https://github.com/PyCQA/isort
-    rev: 9.0.2
+    rev: 10.0.0b3
     hooks:
       - id: isort
 

@@ -21,8 +21,15 @@ git clone git@github.com:rentruewang/aioway
 cd aioway/
 ```
 
-I'm using [nox](https://nox.thea.codes/) for build management,
-and [pdm](https://pdm-project.org/) in this project for dependency management.
+Tools I use:
+
+- [pdm](https://pdm-project.org/): dependency management.
+- [pre-commit](https://pre-commit.com/): runs the hooks below on every commit.
+- [isort](https://isort.readthedocs.io/): import sorting.
+- [black](https://black.readthedocs.io/): formatting.
+- [pyrefly](https://pyrefly.org/): type checking.
+- [pytest](https://docs.pytest.org/): testing.
+- [zensical](https://zensical.org/): documentation site.
 
 To set up the environment (including development dependencies) with `pdm`, run
 
@@ -49,6 +56,12 @@ To install the git hooks (formatting and type checking on every commit), run:
 pdm run pre-commit install
 ```
 
+To update the hooks to their latest versions, run:
+
+```bash
+pdm run pre-commit autoupdate
+```
+
 To run testing, do:
 
 ```bash
@@ -65,6 +78,12 @@ To run a single hook, e.g. `black`, `isort` or `pyrefly`, run:
 
 ```bash
 bash ci/black.sh
+```
+
+To build the documentation site, run:
+
+```bash
+bash ci/website.sh
 ```
 
 These scripts are executed in GitHub Actions, see `.github/workflows` for details.
