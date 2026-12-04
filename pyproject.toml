@@ -113,7 +113,7 @@ ignore-missing-imports = [
     "torchcodec",
 ]
 check-unannotated-defs = true
-infer-return-types = "checked" 
+infer-return-types = "checked"
 
 [tool.pyrefly.errors]
-unused-import = "error" 
+unused-import = "error"

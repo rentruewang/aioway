@@ -8,8 +8,9 @@ import typing
 from collections import abc as cabc
 
 import tensordict as td
-from torch import nn
+from torch import _ops
 
+from aioway._utils import AdHocRule, RuleList, is_nn_type
 from aioway.t.guards import (
     is_op_overload_packet,
     is_tensor_method,
@@ -38,36 +39,11 @@ def tcol_to_tdict(item) -> td.TensorDict:
 
 
 def render_torch_func_name(func: cabc.Callable[..., typing.Any]) -> str:
-    name = func.__name__
-
-    # Only descriptors use `__get__`, and we render the descriptor itself.
-    if name == "__get__":
-        assert isinstance(func, types.MethodType | types.MethodWrapperType), type(func)
-        return repr(func.__self__)
-
-    # It seems that there isn't an attribute that expose the name of the `OpOverload`,
-    # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
-    if is_op_overload(func):
-        return f"torch.ops.{func.namespace}.{name}"
-
-    # Just converting to `str` works.
-    if is_op_overload_packet(func):
-        return f"torch.ops.{func!s}"
-
-    # If it's `nn.Module`
-    if isinstance(func, type) and issubclass(func, nn.Module):
-        return f"nn.{name}"
-
-    # If it's `torch.*`.
-    if is_torch_function(func):
-        return f"torch.{name}"
-
-    # If it's `torch.Tensor.*`.
-    if is_tensor_method(func):
-        return f"torch.Tensor.{name}"
-
     # Don't know what this is. Just use `__qualname__`.
-    return func.__qualname__
+    if (name := _FUNC_NAME_RULES(func)) is NotImplemented:
+        return func.__qualname__
+    else:
+        return name
 
 
 def camel_to_snake(name: str) -> str:
@@ -77,3 +53,38 @@ def camel_to_snake(name: str) -> str:
 @functools.cache
 def _camel_case_regex():
     return re.compile(r"(?<!^)(?=[A-Z])")
+
+
+def _is_descriptor(func: cabc.Callable) -> bool:
+    return func.__name__ == "__get__"
+
+
+def _render_descriptor(func: cabc.Callable) -> str:
+    # Only descriptors use `__get__`, and we render the descriptor itself.
+    assert isinstance(func, types.MethodType | types.MethodWrapperType), type(func)
+    return repr(func.__self__)
+
+
+def _render_op_overload(op: _ops.OpOverload) -> str:
+    # It seems that there isn't an attribute that expose the name of the `OpOverload`,
+    # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
+    assert is_op_overload(op), op
+    return f"torch.ops.{op.namespace}.{op.__name__}"
+
+
+def _render_op_overload_packet(f: _ops.OpOverloadPacket) -> str:
+    # Just converting to `str` works.
+    return f"torch.ops.{f!s}"
+
+
+_FUNC_NAME_RULES: RuleList[typing.Any, str] = RuleList(
+    [
+        AdHocRule(_is_descriptor, _render_descriptor),
+        AdHocRule(is_op_overload, _render_op_overload),
+        AdHocRule(is_op_overload_packet, _render_op_overload_packet),
+        AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
+        AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
+        AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
+    ]
+)
+"The rules `render_torch_func_name` tries in order."

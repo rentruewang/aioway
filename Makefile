@@ -2,7 +2,7 @@
 
 
 OS := $(shell uname -s)
-PYTEST_FLAGS := 
+PYTEST_FLAGS :=
 PYTHON_VERSION :=
 CHECK :=
 export CHECK_FLAG := $(if $(CHECK),--check,)
