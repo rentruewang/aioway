@@ -11,6 +11,8 @@ import loguru as L
 import torch
 from torch import _ops
 
+from aioway.t.guards import is_core_aten_op
+
 from .faten import Faten, all_fatens
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
@@ -155,7 +157,7 @@ def core_aten_ops() -> frozenset[_ops.OpOverload]:
         packet, _, overload = name.partition(".")
         op = getattr(getattr(torch.ops.aten, packet), overload or "default")
 
-        if torch.Tag.core in op.tags:
+        if is_core_aten_op(op):
             result.add(op)
 
     return frozenset(result)

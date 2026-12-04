@@ -32,6 +32,8 @@ from aioway._pytrees import (
 from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
+    DecomposeAtenMode,
+    RouteAtenMode,
     TensorDomain,
     TorchDispMode,
     TorchFuncMode,
@@ -41,7 +43,6 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
-    route_aten_mode,
 )
 
 from .funcs import FuncInputOp, OpFunc
@@ -232,7 +233,12 @@ def fake_aten_op_dag() -> cabc.Generator[OpHist]:
 
     dag = _AtenOpDag()
 
-    with fake_mode(), route_aten_mode.activate(), dag.activate():
+    with (
+        fake_mode(),
+        RouteAtenMode().activate(),
+        dag.activate(),
+        DecomposeAtenMode().activate(),
+    ):
         yield dag
 
 
