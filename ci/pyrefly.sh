@@ -2,4 +2,4 @@
 
 source "$(dirname "$0")/common.sh"
 
-run pdm run pre-commit run pyrefly --all-files
+run pdm run pre-commit run pyrefly-check --all-files
