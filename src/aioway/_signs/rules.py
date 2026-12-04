@@ -13,15 +13,12 @@ from aioway.t import is_op_overload, is_torch_function
 
 from .signs import Sign
 
-__all__ = [
-    "SIGN_RULES",
-    "SignRule",
-    "TORCH_BUILTIN_RULE",
-    "OP_OVERLOAD_RULE",
-    "register_adhoc_signatures",
-]
+__all__ = ["SIGN_RULES", "SignRule", "register_adhoc_signatures"]
 
 type SignRule = Rule[cabc.Callable, Sign]
+
+SIGN_RULES: RuleList[cabc.Callable, Sign] = RuleList()
+"The rules `Sign.from_callable` tries in order, before `inspect.signature`."
 
 
 def register_adhoc_signatures[F: cabc.Callable](
@@ -63,13 +60,8 @@ def _op_overload_sign(op: cabc.Callable) -> Sign:
     return sign
 
 
-TORCH_BUILTIN_RULE: SignRule = AdHocRule(_is_torch_builtin, _torch_builtin_sign)
+SIGN_RULES.append(AdHocRule(_is_torch_builtin, _torch_builtin_sign))
 "Torch builtins are not inspectable, so use the testing overrides' dummies."
 
-OP_OVERLOAD_RULE: SignRule = AdHocRule(is_op_overload, _op_overload_sign)
+SIGN_RULES.append(AdHocRule(is_op_overload, _op_overload_sign))
 "`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
-
-SIGN_RULES: RuleList[cabc.Callable, Sign] = RuleList(
-    [TORCH_BUILTIN_RULE, OP_OVERLOAD_RULE]
-)
-"The rules `Sign.from_callable` tries in order, before `inspect.signature`."
