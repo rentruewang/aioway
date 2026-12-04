@@ -24,7 +24,7 @@ cd aioway/
 I'm using [nox](https://nox.thea.codes/) for build management,
 and [pdm](https://pdm-project.org/) in this project for dependency management.
 
-To setup the environment (including development dependencies) with `pdm`, run
+To set up the environment (including development dependencies) with `pdm`, run
 
 ```bash
 pdm install -G:all
@@ -67,7 +67,7 @@ To run a single hook, e.g. `black`, `isort` or `pyrefly`, run:
 bash ci/black.sh
 ```
 
-These scripts are executed in github actions, see `.github/workflows` for details.
+These scripts are executed in GitHub Actions, see `.github/workflows` for details.
 
 ## Recommended development style
 
@@ -75,7 +75,7 @@ These scripts are executed in github actions, see `.github/workflows` for detail
 
 Please write code matching the style of the surrounding code.
 
-Otherwise, follow the following style guide that I personally use (by me): [link](https://github.com/rentruewang/mind/blob/main/CONTRIBUTING.md).
+Otherwise, follow the following style guide that I personally use: [link](https://github.com/rentruewang/mind/blob/main/CONTRIBUTING.md).
 
 ### Documentation
 
@@ -83,7 +83,7 @@ The documentation string style follows the Google style format specified [here](
 
 ### Commit message
 
-Commit message should follow the format (applied during squash and merge):
+Commit messages should follow the format (applied during squash and merge):
 
 ```
 {emoji} Message. [([fix] #{issue})]
@@ -91,16 +91,16 @@ Commit message should follow the format (applied during squash and merge):
 Detailed explanation.
 ```
 
-Where `[]` denotes optional in the above commit message. `{emoji}` should be a relevant emoji, and `#{issue}` should be the relevant issue number.
+Where `[]` denotes an optional part. `{emoji}` should be a relevant emoji, and `#{issue}` should be the relevant issue number.
 
 ## Using the issue tracker
 
-The [issue tracker](https://github.com/rentrueawng/aioway/issues) is the preferred channel for bug reports, but please respect the following guidelines:
+The [issue tracker](https://github.com/rentruewang/aioway/issues) is the preferred channel for bug reports, but please respect the following guidelines:
 
 1. Please don't report issues with modified versions of `aioway`.
 2. **Use the GitHub issue search** — check if the issue has already been
    reported.
-3. **Isolate the problem** — ideally create reproducible steps with an attached savegame and screenshots. Try to use few or no NewGRFs, AIs etc if possible.
+3. **Isolate the problem** — ideally create reproducible steps with a minimal code snippet.
 
 A good bug report shouldn't leave others needing to chase you up for more information.
 Please try to be as detailed as possible in your report.
@@ -119,5 +119,4 @@ You may use LLMs and other AI tools, but a human must be responsible for every s
 - **Issues:** You must understand your report and be able to answer questions about it.
 - **Pull requests:** You must have read and understood every line you changed, and be able to explain why it's there.
 
-If you can't stand behind it, don't submit it.
-Low-effort automated submissions will be closed, and repeat offenders may be blocked.
+If you can't stand behind it, don't submit it. Low-effort automated submissions will be closed, and repeat offenders may be blocked.
