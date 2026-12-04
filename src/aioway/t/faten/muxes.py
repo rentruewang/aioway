@@ -52,9 +52,11 @@ class FatenMux[R]:
             L.logger.trace(
                 "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
             )
-        # Uses defaults.
+
+        # Uses defaults (our special key `FatenDefault`).
         elif self.implements_defaults:
             key = FatenDefault
+
         else:
             raise NotImplementedError(
                 f"{self.name}: no handler for {type(faten).__name__}, and no default."
