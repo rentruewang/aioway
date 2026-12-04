@@ -138,7 +138,9 @@ All these details will help people to fix any potential bugs.
 
 ### LLM contribution policy
 
-You may use LLMs and other AI tools, but a human must be responsible for every submission.
+I can't know if you're using LLM, so you're free to use LLMs and other AI tools.
+
+However, a **human** must be responsible for every submission.
 
 - **Issues:** You must understand your report and be able to answer questions about it.
 - **Pull requests:** You must have read and understood every line you changed, and be able to explain why it's there.
