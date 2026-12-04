@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-echo $ $@
-$@
-echo
+set -euxo pipefail
+
+pdm publish

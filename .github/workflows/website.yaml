@@ -19,7 +19,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 📚 Build website
-        run: make setup install website
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/website.sh
 
       - name: 📦 Upload site
         uses: actions/upload-pages-artifact@v3
