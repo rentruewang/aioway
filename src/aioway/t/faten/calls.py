@@ -95,7 +95,7 @@ class FatenThunk:
 
 def find_faten(dispatch: TorchDispThunk, /) -> Faten:
     """
-    Build the `Faten` for the dispatched op, `_FatenMissing` if there's no subclass for it.
+    Build the `Faten` for the dispatched op, `FatenDefault` if there's no subclass for it.
     """
 
     for sub in all_fatens():
@@ -105,7 +105,7 @@ def find_faten(dispatch: TorchDispThunk, /) -> Faten:
             )
             return sub(*dispatch.args, **dispatch.kwargs)
 
-    L.logger.trace("No `Faten` class for {}, using `_FatenMissing`.", dispatch.func)
+    L.logger.trace("No `Faten` class for {}, using `FatenDefault`.", dispatch.func)
     return FatenDefault(dispatch.func, dispatch.args, dispatch.kwargs)
 
 

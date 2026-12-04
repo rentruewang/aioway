@@ -13,7 +13,7 @@ from torch import _ops
 
 from aioway.t.guards import is_core_aten_op
 
-from .faten import Faten, all_fatens
+from .faten import Faten, all_fatens, op_to_faten
 
 __all__ = ["FatenMux", "core_aten_ops", "uncovered_core_ops"]
 
@@ -29,13 +29,22 @@ class FatenMux[R]:
     This makes it easy to add new backends (IR change slower than backends).
 
     Handlers are looked up by the exact class of the `Faten`.
-    If not found, the handler of `_FatenMissing` (the default) is used if registered, else raise.
+    If not found, the handler of `FatenDefault` (the default) is used if registered, else raise.
     """
 
     name: str
     "The name of the mux, for error messages."
 
     mux: dict[type[Faten], _FatenHandler[R]] = dcls.field(default_factory=dict)
+
+    def __contains__(self, op) -> bool:
+        if isinstance(op, type) and issubclass(op, Faten):
+            return op in self.mux
+
+        if isinstance(op, _ops.OpOverload):
+            return op_to_faten(op) in self.mux
+
+        return False
 
     def __call__(self, faten: Faten, /) -> R:
         assert isinstance(faten, Faten)
@@ -45,11 +54,13 @@ class FatenMux[R]:
             L.logger.trace(
                 "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
             )
-        # Uses defaults.
+
+        # Uses defaults (our special key `FatenDefault`).
         elif self.implements_defaults:
             key = FatenDefault
+
         else:
-            raise NotImplementedError(
+            raise KeyError(
                 f"{self.name}: no handler for {type(faten).__name__}, and no default."
             )
 
@@ -62,7 +73,7 @@ class FatenMux[R]:
         """
         Register the decorated function as the handler for `classes`.
 
-        Only `Faten` classes with an `OP`, or `_FatenMissing` alone (see `default`), can be registered, once each.
+        Only `Faten` classes with an `OP`, or `FatenDefault` alone (see `default`), can be registered, once each.
         """
 
         def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
@@ -75,7 +86,7 @@ class FatenMux[R]:
                 self.mux[FatenDefault] = fn
                 return fn
 
-            # Normal registering. Cannot contain the internal `_FatenMissing`.
+            # Normal registering. Cannot contain the internal `FatenDefault`.
             for cls in classes:
                 assert cls is not FatenDefault, "Register the default alone."
 
@@ -98,16 +109,20 @@ class FatenMux[R]:
         return deco
 
     def default(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
-        "Same as `register(_FatenMissing)`, also used for the classes without a handler."
+        "Same as `register(FatenDefault)`, also used for the classes without a handler."
 
         self.register(FatenDefault)(fn)
         return fn
 
     @property
     def implements_defaults(self) -> bool:
-        "Whether the default (the handler of `_FatenMissing`) is registered."
+        "Whether the default (the handler of `FatenDefault`) is registered."
 
         return FatenDefault in self.mux
+
+    @property
+    def implemented_ops(self) -> cabc.Set[type[Faten]]:
+        return self.mux.keys()
 
     @property
     def default_ops(self) -> list[_ops.OpOverload]:

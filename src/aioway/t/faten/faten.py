@@ -10,7 +10,7 @@ import torch
 from torch import _ops
 from torch.torch_version import TorchVersion
 
-__all__ = ["Faten", "all_fatens", "since"]
+__all__ = ["Faten", "all_fatens", "op_to_faten", "since"]
 
 Scalar = int | float | bool
 
@@ -66,6 +66,11 @@ class Faten(_FatenDclsMixin):
         # Shallow, unlike `dcls.asdict`, which deep copies the tensors.
         kwargs = {f.name: getattr(self, f.name) for f in dcls.fields(self)}
         return type(self).OP, (), kwargs
+
+
+def op_to_faten(op: _ops.OpOverload, /) -> type[Faten] | None:
+    "The `Faten` class of `op`, `None` if there's none."
+    return _OP_TO_FATEN.get(op)
 
 
 def all_fatens(cls: type[Faten] = Faten) -> cabc.Generator[type[Faten]]:
