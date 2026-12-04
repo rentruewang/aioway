@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Docs
 on: [push]
 

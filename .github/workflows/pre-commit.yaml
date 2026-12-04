@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Pre Commit Checks
 on: [push]
 jobs:
