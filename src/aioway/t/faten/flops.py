@@ -157,7 +157,8 @@ def _elementwise_flops(faten: Faten) -> int:
 
 @FATEN_FLOPS.unknown
 def _unknown_flops(faten: Faten) -> int:
-    # Ops without a `Faten` class (every core op has one), 0 for now.
+    # Ops without a `Faten` class (every core op has one),
+    # currently using 0 to keep computation, but remember to warn.
     op, _, _ = faten.unpack()
     _warn_no_flops(op)
     return 0
@@ -165,6 +166,7 @@ def _unknown_flops(faten: Faten) -> int:
 
 @functools.cache
 def _warn_no_flops(op: _ops.OpOverload) -> None:
+    # Warn once for each op.
     L.logger.warning("No FLOPs for {} (no `Faten` class), counted as 0.", op)
 
 
