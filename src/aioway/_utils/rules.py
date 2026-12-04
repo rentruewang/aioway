@@ -2,10 +2,14 @@
 
 "Rules: the first rule that `handles` an item `process`es it."
 
+import types
 import typing
 from collections import abc as cabc
 
 __all__ = ["Rule", "AdHocRule", "RuleList"]
+
+
+# The rules themselves ====
 
 
 class Rule[I = typing.Any, O = typing.Any](typing.Protocol):
@@ -30,31 +34,26 @@ class AdHocRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
     process: cabc.Callable[[I], O]
 
 
+# The list of rules ====
+
+
 class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]]):
     "Rules tried in order, the first that `handles` an item `process`es it."
 
-    def __init__(
-        self,
-        rules: cabc.Iterable[Rule[I, O]] = (),
-        /,
-        *,
-        fallback: cabc.Callable[[I], O] | None = None,
-    ) -> None:
+    def __init__(self, rules: cabc.Iterable[Rule[I, O]] = (), /) -> None:
         self._rules = list(rules)
-        self._fallback = fallback
 
-    def __call__(self, item: I, /) -> O:
+    def __call__(self, item: I, /) -> O | types.NotImplementedType:
+        "`NotImplemented` if no rule handles `item`."
+
         for rule in self._rules:
             if rule.handles(item):
                 return rule.process(item)
 
-        if self._fallback is None:
-            raise LookupError(f"No rule handles {item!r}.")
-
-        return self._fallback(item)
+        return NotImplemented
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}({self._rules!r}, fallback={self._fallback!r})"
+        return f"{type(self).__name__}({self._rules!r})"
 
     def __len__(self) -> int:
         return len(self._rules)
@@ -67,7 +66,7 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
 
     def __getitem__(self, index):
         if isinstance(index, slice):
-            return type(self)(self._rules[index], fallback=self._fallback)
+            return type(self)(self._rules[index])
 
         return self._rules[index]
 

@@ -38,7 +38,11 @@ def tcol_to_tdict(item) -> td.TensorDict:
 
 
 def render_torch_func_name(func: cabc.Callable[..., typing.Any]) -> str:
-    return _FUNC_NAME_RULES(func)
+    # Don't know what this is. Just use `__qualname__`.
+    if (name := _FUNC_NAME_RULES(func)) is NotImplemented:
+        return func.__qualname__
+
+    return name
 
 
 def camel_to_snake(name: str) -> str:
@@ -48,7 +52,6 @@ def camel_to_snake(name: str) -> str:
 @functools.cache
 def _camel_case_regex():
     return re.compile(r"(?<!^)(?=[A-Z])")
-
 
 
 def _is_descriptor(func: cabc.Callable) -> bool:
@@ -67,18 +70,16 @@ def _render_op_overload(op: cabc.Callable) -> str:
 
 _FUNC_NAME_RULES: RuleList[cabc.Callable, str] = RuleList(
     [
-    # Only descriptors use `__get__`, and we render the descriptor itself.
-    AdHocRule(_is_descriptor, _render_descriptor),
-    # It seems that there isn't an attribute that expose the name of the `OpOverload`,
-    # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
-    AdHocRule(is_op_overload, _render_op_overload),
-    # Just converting to `str` works.
-    AdHocRule(is_op_overload_packet, lambda f: f"torch.ops.{f!s}"),
-    AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
-    AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
-    AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
-    ],
-    # Don't know what this is. Just use `__qualname__`.
-    fallback=lambda f: f.__qualname__,
+        # Only descriptors use `__get__`, and we render the descriptor itself.
+        AdHocRule(_is_descriptor, _render_descriptor),
+        # It seems that there isn't an attribute that expose the name of the `OpOverload`,
+        # so here we combine `namespace` (aten, prim, ...) and `__name__` (packet.type).
+        AdHocRule(is_op_overload, _render_op_overload),
+        # Just converting to `str` works.
+        AdHocRule(is_op_overload_packet, lambda f: f"torch.ops.{f!s}"),
+        AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
+        AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
+        AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
+    ]
 )
 "The rules `render_torch_func_name` tries in order."
