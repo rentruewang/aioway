@@ -2,19 +2,10 @@
 
 import inspect
 
-import pytest
 from torch import _ops
 
 from aioway._signs import Sign
-from aioway.t import FATEN_FLOPS, core_aten_ops, op_to_faten
-
-
-@pytest.fixture(
-    params=sorted(core_aten_ops(), key=lambda op: op.name()),
-    ids=lambda op: op.name(),
-)
-def core_aten_op(request: pytest.FixtureRequest) -> _ops.OpOverload:
-    return request.param
+from aioway.t import FATEN_FLOPS, op_to_faten
 
 
 def test_faten_has_op(core_aten_op: _ops.OpOverload):

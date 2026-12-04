@@ -21,17 +21,17 @@ How:
 A `Faten` has no methods. Each "method" is a `FatenMux`, one handler per `Faten` class (visitor pattern),
 so a new concern or backend is a new mux, not changes to 193 classes (or more).
 
-- `mux(faten)`: the handler of `type(faten)`, else the default, else raise.
+- `mux(faten)`: the handler of `type(faten)`, else the unknown handler, else raise.
 - `@mux.register(*classes)`: handler for exact classes (with an `OP`, once each).
-- `@mux.default`: same as `register(FatenDefault)`, for ops without a class and classes without a handler.
-- `mux.implements_defaults`, `mux.default_ops`: whether a default exists, which ops still use it.
+- `@mux.unknown`: same as `register(FatenUnknown)`, for ops without a class and classes without a handler.
+- `mux.implements_unknown`, `mux.unknown_ops`: whether the unknown handler exists, which ops still use it.
 
 Extra method, e.g. memory:
 
 ```python
 FATEN_MEMORY: FatenMux[int] = FatenMux("memory")
 
-@FATEN_MEMORY.default
+@FATEN_MEMORY.unknown
 def _(faten: Faten) -> int:
     return 0
 

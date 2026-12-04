@@ -29,7 +29,7 @@ class FatenMux[R]:
     This makes it easy to add new backends (IR change slower than backends).
 
     Handlers are looked up by the exact class of the `Faten`.
-    If not found, the handler of `FatenDefault` (the default) is used if registered, else raise.
+    If not found, the handler of `FatenUnknown` is used if registered, else raise.
     """
 
     name: str
@@ -55,13 +55,13 @@ class FatenMux[R]:
                 "`{}` mux: handler for `{}` found.", self.name, type(faten).__name__
             )
 
-        # Uses defaults (our special key `FatenDefault`).
-        elif self.implements_defaults:
-            key = FatenDefault
+        # Uses the unknown handler (our special key `FatenUnknown`).
+        elif self.implements_unknown:
+            key = FatenUnknown
 
         else:
             raise KeyError(
-                f"{self.name}: no handler for {type(faten).__name__}, and no default."
+                f"{self.name}: no handler for {type(faten).__name__}, and no unknown handler."
             )
 
         fn = self.mux[key]
@@ -73,22 +73,22 @@ class FatenMux[R]:
         """
         Register the decorated function as the handler for `classes`.
 
-        Only `Faten` classes with an `OP`, or `FatenDefault` alone (see `default`), can be registered, once each.
+        Only `Faten` classes with an `OP`, or `FatenUnknown` alone (see `unknown`), can be registered, once each.
         """
 
         def deco(fn: cabc.Callable[[F], R]) -> cabc.Callable[[F], R]:
-            # The default.
-            if classes == (FatenDefault,):
-                if self.implements_defaults:
-                    raise KeyError(f"{self.name}: default already registered.")
+            # The unknown handler.
+            if classes == (FatenUnknown,):
+                if self.implements_unknown:
+                    raise KeyError(f"{self.name}: unknown handler already registered.")
 
-                L.logger.trace("`{}` mux: registering default handler.", self.name)
-                self.mux[FatenDefault] = fn
+                L.logger.trace("`{}` mux: registering unknown handler.", self.name)
+                self.mux[FatenUnknown] = fn
                 return fn
 
-            # Normal registering. Cannot contain the internal `FatenDefault`.
+            # Normal registering. Cannot contain the internal `FatenUnknown`.
             for cls in classes:
-                assert cls is not FatenDefault, "Register the default alone."
+                assert cls is not FatenUnknown, "Register `FatenUnknown` alone."
 
                 # Skip OP that is not a `torch.ops.aten.*`.
                 # This allows disabling implementation on torch versions.
@@ -108,26 +108,26 @@ class FatenMux[R]:
 
         return deco
 
-    def default(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
-        "Same as `register(FatenDefault)`, also used for the classes without a handler."
+    def unknown(self, fn: cabc.Callable[[Faten], R]) -> cabc.Callable[[Faten], R]:
+        "Same as `register(FatenUnknown)`, also used for the classes without a handler."
 
-        self.register(FatenDefault)(fn)
+        self.register(FatenUnknown)(fn)
         return fn
 
     @property
-    def implements_defaults(self) -> bool:
-        "Whether the default (the handler of `FatenDefault`) is registered."
+    def implements_unknown(self) -> bool:
+        "Whether the handler of `FatenUnknown` is registered."
 
-        return FatenDefault in self.mux
+        return FatenUnknown in self.mux
 
     @property
     def implemented_ops(self) -> cabc.Set[type[Faten]]:
         return self.mux.keys()
 
     @property
-    def default_ops(self) -> list[_ops.OpOverload]:
+    def unknown_ops(self) -> list[_ops.OpOverload]:
         """
-        The `OP`s of the `Faten` classes without a handler, which use the default.
+        The `OP`s of the `Faten` classes without a handler, which use the unknown handler.
         """
 
         return sorted(
@@ -137,7 +137,7 @@ class FatenMux[R]:
 
 
 @typing.final
-class FatenDefault(Faten):
+class FatenUnknown(Faten):
     """
     The `Faten` for aten ops without a dedicated `Faten` subclass.
 
