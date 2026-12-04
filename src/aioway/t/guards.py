@@ -19,6 +19,7 @@ __all__ = [
     "is_op_overload",
     "is_op_overload_packet",
     "is_aten_op",
+    "is_core_aten_op",
     "is_prim_op",
     "is_torchvision_op",
     "is_torchcodec_op",
@@ -92,6 +93,11 @@ def is_op_overload_packet(op) -> typing.TypeIs[_ops.OpOverloadPacket]:
 def is_aten_op(op) -> bool:
     "Check if it's `torch.ops.*` and if its an aten op."
     return is_op_overload(op) and _dispatch_name(op, _ATEN_OPS)
+
+
+def is_core_aten_op(op) -> bool:
+    "Check if it's a core aten op (tagged `torch.Tag.core`)."
+    return is_op_overload(op) and torch.Tag.core in op.tags
 
 
 def is_prim_op(op) -> bool:

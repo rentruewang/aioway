@@ -389,7 +389,7 @@ class TorchFuncMode(Mode[TorchFuncThunk], abc.ABC):
 @dcls.dataclass
 class TorchDispMode(Mode[TorchDispThunk], abc.ABC):
     """
-    `TorchDispMode` is the adaptor for `torch.data._python_dispatch.TorchDispatchMode`.
+    `TorchDispMode` is the adaptor for `torch.utils._python_dispatch.TorchDispatchMode`.
 
     It provides a `ctx` context manager that is responsible for
     entering and exiting the torch mode context, as well as an `on` switch.
