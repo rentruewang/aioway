@@ -138,11 +138,12 @@ All these details will help people to fix any potential bugs.
 
 ### LLM contribution policy
 
-I can't know if you're using LLM, so you're free to use LLMs and other AI tools.
+You're free to use LLMs and other AI tools.
 
-However, a **human** must be responsible for every submission.
+However, a **human** must be responsible for every submission, and I judge the result by quality.
 
 - **Issues:** You must understand your report and be able to answer questions about it.
 - **Pull requests:** You must have read and understood every line you changed, and be able to explain why it's there.
 
-If you can't stand behind it, don't submit it. Low-effort automated submissions will be closed, and repeat offenders may be blocked.
+If you can't understand every word, don't submit.
+Low-effort automated submissions will be closed, and repeat offenders may be blocked.
