@@ -60,8 +60,8 @@ def _op_overload_sign(op: cabc.Callable) -> Sign:
     return sign
 
 
+# Torch builtins are not inspectable, so use the testing overrides' dummies.
 SIGN_RULES.append(AdHocRule(_is_torch_builtin, _torch_builtin_sign))
-"Torch builtins are not inspectable, so use the testing overrides' dummies."
 
+# `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
 SIGN_RULES.append(AdHocRule(is_op_overload, _op_overload_sign))
-"`ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema."
