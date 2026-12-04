@@ -1,7 +1,18 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 name: Docs
-on: [push]
+on:
+  push:
+    paths:
+      - "src/**"
+      - "docs/**"
+      - "assets/**"
+      - "zensical.toml"
+      - "*.md"
+      - "pyproject.toml"
+      - "pdm.lock"
+      - "ci/**"
+      - ".github/workflows/*"
 
 jobs:
   docs:
