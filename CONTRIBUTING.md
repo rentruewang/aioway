@@ -94,7 +94,7 @@ These scripts are executed in GitHub Actions, see `.github/workflows` for detail
 
 Please write code matching the style of the surrounding code.
 
-Otherwise, follow the following style guide that I personally use: [link](https://github.com/rentruewang/mind/blob/main/CONTRIBUTING.md).
+Otherwise, follow the following style guide that I personally use (by me): [link](https://github.com/rentruewang/mind/blob/main/CONTRIBUTING.md).
 
 ### Code quality
 
