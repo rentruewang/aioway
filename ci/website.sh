@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-set -euxo pipefail
+source "$(dirname "$0")/common.sh"
 
-pdm run zensical build --clean
+run pdm run zensical build --clean

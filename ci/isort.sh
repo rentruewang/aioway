@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-set -euxo pipefail
+source "$(dirname "$0")/common.sh"
 
-pdm run pre-commit run isort --all-files --show-diff-on-failure
+run pdm run pre-commit run isort --all-files --show-diff-on-failure

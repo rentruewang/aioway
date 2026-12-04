@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-set -euxo pipefail
+source "$(dirname "$0")/common.sh"
 
-pdm run pre-commit run pyrefly --all-files
+run pdm run pre-commit run pyrefly --all-files
