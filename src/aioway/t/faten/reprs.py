@@ -12,10 +12,10 @@ __all__ = ["FATEN_REPR"]
 FATEN_REPR: FatenMux[str] = FatenMux("repr")
 
 
-# Defaults ====
+# Unknown ====
 
 
-@FATEN_REPR.default
-def _default_repr(faten: Faten) -> str:
+@FATEN_REPR.unknown
+def _unknown_repr(faten: Faten) -> str:
     op, args, kwargs = faten.unpack()
     return render_fcall(op.name(), *args, **kwargs)

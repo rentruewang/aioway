@@ -4,15 +4,19 @@ import torch
 
 from aioway.t.faten.flops import FATEN_FLOPS
 from aioway.t.faten.ir import (
+    FatenAdd_Tensor,
     FatenAddmmDefault,
     FatenAddScalar,
     FatenAddTensor,
     FatenBmmDefault,
     FatenConvolutionDefault,
+    FatenCopy_Default,
     FatenMmDefault,
     FatenReluDefault,
+    FatenUniform_Default,
     FatenViewDefault,
 )
+from aioway.t.faten.muxes import FatenUnknown
 
 
 def _t(*shape: int) -> torch.Tensor:
@@ -56,3 +60,17 @@ def test_conv_flops():
         _t(1, 1, 4, 4), _t(1, 1, 3, 3), None, [1], [0], [1], False, [0], 1
     )
     assert FATEN_FLOPS(conv) == 2 * 2 * 3 * 3
+
+
+def test_inplace_flops():
+    # Same count as the functional ops.
+    add_ = FatenAdd_Tensor(_t(2, 3), _t(3))
+    assert FATEN_FLOPS(add_) == FATEN_FLOPS(FatenAddTensor(_t(2, 3), _t(3)))
+    assert FATEN_FLOPS(FatenCopy_Default(_t(2, 3), _t(2, 3))) == 0
+    assert FATEN_FLOPS(FatenUniform_Default(_t(2, 3))) == 2 * 3
+
+
+def test_unknown_flops_is_zero():
+    # `randint.low` has no `Faten` class.
+    randint = FatenUnknown(torch.ops.aten.randint.low, (0, 5, [3]), {})
+    assert FATEN_FLOPS(randint) == 0

@@ -2,9 +2,12 @@
 
 "`FATEN_FLOPS`, the number of unit operations of each `Faten`, a device independent cost heuristic."
 
+import functools
 import math
 
+import loguru as L
 import torch
+from torch import _ops
 
 from aioway._pytrees import find_nested_tensors
 
@@ -135,6 +138,9 @@ ELEMENTWISE = (
     FatenVarCorrection,
     FatenVarDim,
     FatenWhereSelf,
+    FatenUniform_Default,
+    FatenNormal_Default,
+    FatenBernoulli_Float,
 )
 "1 per element of the largest input."
 
@@ -142,9 +148,24 @@ ELEMENTWISE = (
 @FATEN_FLOPS.register(*ELEMENTWISE)
 def _elementwise_flops(faten: Faten) -> int:
     # 1 per element of the largest input.
-    # Also the non-core ops that pass through decomposition (e.g. `add_`, `copy_`).
     _, args, kwargs = faten.unpack()
     return max((t.numel() for t in find_nested_tensors((args, kwargs))), default=0)
+
+
+# Unknown ====
+
+
+@FATEN_FLOPS.unknown
+def _unknown_flops(faten: Faten) -> int:
+    # Ops without a `Faten` class (every core op has one), 0 for now.
+    op, _, _ = faten.unpack()
+    _warn_no_flops(op)
+    return 0
+
+
+@functools.cache
+def _warn_no_flops(op: _ops.OpOverload) -> None:
+    L.logger.warning("No FLOPs for {} (no `Faten` class), counted as 0.", op)
 
 
 # No compute: views, copies, creation, gather / scatter, metadata ====
@@ -197,6 +218,7 @@ NO_FLOPS = (
     FatenSymStrideInt,
     FatenResizeDefault,
     FatenLocalScalarDenseDefault,
+    FatenCopy_Default,
 )
 "No compute: views, copies, creation, gather / scatter, metadata."
 
@@ -332,6 +354,9 @@ BINARY = (
     FatenLeScalar,
     FatenLtTensor,
     FatenLtScalar,
+    FatenAdd_Tensor,
+    FatenMul_Tensor,
+    FatenDiv_Scalar,
 )
 "Binary ops that broadcast."
 
