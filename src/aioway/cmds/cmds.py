@@ -70,8 +70,8 @@ class Cmd[**P, T]:
         # Log each call.
         func_call = render_fcall_str(
             self.__name__,
-            *[str(a) for a in args],
-            **{k: str(v) for k, v in kwargs.items()},
+            *[repr(a) for a in args],
+            **{k: repr(v) for k, v in kwargs.items()},
         )
         L.logger.info("cmd::" + func_call)
 
