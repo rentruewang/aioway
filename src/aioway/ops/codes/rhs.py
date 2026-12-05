@@ -46,6 +46,10 @@ def _fcall(func_name: str, it: RhsItem) -> str:
     return render_fcall(func_name, *args, **kwargs)
 
 
+def _is_module_op(it: RhsItem) -> bool:
+    return isinstance(it.op, ModuleThunkOp) and it.modules is not None
+
+
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
     assert isinstance(it.op, ModuleThunkOp) and it.modules is not None
@@ -65,15 +69,14 @@ def _gather_rhs(it: RhsItem) -> str:
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
 
+def _is_input(it: RhsItem) -> bool:
+    return isinstance(it.op, FuncInputOp)
+
+
 # Registering ====
 
 # Modules first, `ModuleThunkOp` is a `CallOp`.
-RHS_RULES.append(
-    AdHocRule(
-        lambda it: isinstance(it.op, ModuleThunkOp) and it.modules is not None,
-        _module_rhs,
-    )
-)
+RHS_RULES.append(AdHocRule(_is_module_op, _module_rhs))
 
 
 RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs))
@@ -82,6 +85,4 @@ RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs))
 RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs))
 
 # E.g. the output is an input.
-RHS_RULES.append(
-    AdHocRule(lambda it: isinstance(it.op, FuncInputOp), lambda it: it.vars[it.op])
-)
+RHS_RULES.append(AdHocRule(_is_input, lambda it: it.vars[it.op]))

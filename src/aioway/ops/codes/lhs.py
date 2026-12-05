@@ -28,6 +28,10 @@ class LhsItem(typing.NamedTuple):
     "The function's output."
 
 
+def _assignment(it: LhsItem) -> str:
+    return it.vars.get_or_name(it.op) + " = "
+
+
 # Registering ====
 
 
@@ -36,6 +40,4 @@ LHS_RULES.append(AdHocRule(lambda it: it.op is it.output, lambda _: "return "))
 # Effects return `None`, no LHS.
 LHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, EffectOp), lambda _: ""))
 
-LHS_RULES.append(
-    AdHocRule(lambda _: True, lambda it: it.vars.get_or_name(it.op) + " = ")
-)
+LHS_RULES.append(AdHocRule(lambda _: True, _assignment))
