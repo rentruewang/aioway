@@ -10,7 +10,7 @@ import torch
 
 from .compat import tree_flatten, tree_unflatten
 
-__all__ = ["PyTreeCollate", "default_collate"]
+__all__ = ["PyTreeCollate", "DEFAULT_COLLATE"]
 
 
 @dcls.dataclass(frozen=True)
@@ -45,5 +45,5 @@ class PyTreeCollate:
         return tree_unflatten([self.agg(list(ls)) for ls in zip(*leaves)], spec)
 
 
-default_collate = PyTreeCollate(torch.stack)
+DEFAULT_COLLATE = PyTreeCollate(torch.stack)
 "Stack the matching leaves, e.g. rows into a batch."

@@ -9,7 +9,7 @@ import tensordict as td
 import torch
 
 from aioway._pytrees import (
-    default_collate,
+    DEFAULT_COLLATE,
     tree_leaves,
     tree_leaves_typed,
     tree_map,
@@ -125,7 +125,7 @@ class ChunkDset(IdxDset):
         return tree_map(lambda t: t[offset], self._chunks[chunk], is_leaf=_is_leaf)
 
     def __getitems__(self, index, /):
-        return default_collate([self[int(i)] for i in index])
+        return DEFAULT_COLLATE([self[int(i)] for i in index])
 
     @property
     def __domain__(self) -> NotNullDomain:
