@@ -188,6 +188,7 @@ class TArr:
         self._lens: list[int] = []
         "The length of each chunk."
 
+        # This has logic to handle internal tensordicts.
         for chunk in chunks:
             self.extend(chunk)
 
