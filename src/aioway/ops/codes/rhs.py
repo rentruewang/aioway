@@ -11,12 +11,12 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import AdHocRule, RuleList, render_fcall
+from aioway.ops.funcs import FuncInputOp
+from aioway.ops.gathers import GatherOp
+from aioway.ops.ops import EffectOp, Op
+from aioway.ops.thunks import CallOp, ModuleThunkOp
 from aioway.t import render_torch_func_name
 
-from ..funcs import FuncInputOp
-from ..gathers import GatherOp
-from ..ops import EffectOp, Op
-from ..thunks import CallOp, ModuleThunkOp
 lazy from .codes import VarName
 
 __all__ = ["RHS_RULES", "RhsItem"]

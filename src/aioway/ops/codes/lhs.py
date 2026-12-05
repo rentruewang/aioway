@@ -5,8 +5,8 @@
 import typing
 
 from aioway._utils import AdHocRule, RuleList
+from aioway.ops.ops import EffectOp, Op
 
-from ..ops import EffectOp, Op
 lazy from .codes import VarName
 
 __all__ = ["LHS_RULES", "LhsItem"]
