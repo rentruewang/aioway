@@ -28,6 +28,9 @@ class LhsItem(typing.NamedTuple):
     "The function's output."
 
 
+# Registering ====
+
+
 LHS_RULES.append(AdHocRule(lambda it: it.op is it.output, lambda _: "return "))
 
 # Effects return `None`, no LHS.

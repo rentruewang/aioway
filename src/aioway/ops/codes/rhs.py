@@ -52,6 +52,21 @@ def _module_rhs(it: RhsItem) -> str:
     return _fcall("self." + it.modules.get_or_name(it.op.net), it)
 
 
+def _call_rhs(it: RhsItem) -> str:
+    "`torch.func(...)`."
+    assert isinstance(it.op, CallOp)
+    return _fcall(render_torch_func_name(it.op.func), it)
+
+
+def _gather_rhs(it: RhsItem) -> str:
+    "`(a, b, ...)`, effects are `None` (no LHS, so not named)."
+    assert isinstance(it.op, GatherOp)
+    names = ["None" if isinstance(o, EffectOp) else it.vars[o] for o in it.op.ops]
+    return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
+
+
+# Registering ====
+
 # Modules first, `ModuleThunkOp` is a `CallOp`.
 RHS_RULES.append(
     AdHocRule(
@@ -61,20 +76,7 @@ RHS_RULES.append(
 )
 
 
-def _call_rhs(it: RhsItem) -> str:
-    "`torch.func(...)`."
-    assert isinstance(it.op, CallOp)
-    return _fcall(render_torch_func_name(it.op.func), it)
-
-
 RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs))
-
-
-def _gather_rhs(it: RhsItem) -> str:
-    "`(a, b, ...)`, effects are `None` (no LHS, so not named)."
-    assert isinstance(it.op, GatherOp)
-    names = ["None" if isinstance(o, EffectOp) else it.vars[o] for o in it.op.ops]
-    return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
 
 RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs))
