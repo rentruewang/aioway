@@ -65,6 +65,22 @@ class TestTKey:
         a = torch.arange(6.0)
         assert len({TKey(a), TKey(a.clone()), TKey(a + 1)}) == 2
 
+    def test_dict(self):
+        a = {"x": torch.arange(3), "y": torch.ones(2)}
+        b = {"x": torch.arange(3), "y": torch.ones(2)}
+        assert TKey(a) == TKey(b)
+        assert hash(TKey(a)) == hash(TKey(b))
+
+    def test_dict_different_keys(self):
+        x = torch.arange(3)
+        assert TKey({"x": x}) != TKey({"y": x})
+
+    def test_tensordict(self):
+        a = td.TensorDict(x=torch.arange(3), y=torch.ones(3))
+        assert TKey(a) == TKey(a.clone())
+        assert hash(TKey(a)) == hash(TKey(a.clone()))
+        assert TKey(a) != TKey(a + 1)
+
 
 class TestTHash:
     def test_same_content(self, tensor):
