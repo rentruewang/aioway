@@ -162,6 +162,17 @@ def inp(name: str) -> FuncInputOp:
     return FuncInputOp(param=Param.build(name), domain=IntTensorDomain())
 
 
+def test_func_name():
+    assert OpFunc(inp("a")).__name__ == "<lambda>"
+
+    f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]), "f")
+    assert f.__name__ == "f"
+    assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
+
+    with pytest.raises(TypeError):
+        OpFunc(inp("a"), typing.cast(str, 1))
+
+
 def test_func_signature():
     f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]))
     assert list(inspect.signature(f).parameters) == ["a", "b"]

@@ -11,6 +11,7 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import RuleList, render_fcall
+from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import FuncInputOp
 from aioway.ops.gathers import GatherOp
 from aioway.ops.ops import EffectOp, Op
@@ -62,11 +63,47 @@ def _call_rhs(it: RhsItem) -> str:
     return _fcall(render_torch_func_name(it.op.func), it)
 
 
+def _ref(op: Op, it: RhsItem) -> str:
+    "The name of `op`, effects are `None` (no LHS, so not named)."
+    return "None" if isinstance(op, EffectOp) else it.vars[op]
+
+
 def _gather_rhs(it: RhsItem) -> str:
-    "`(a, b, ...)`, effects are `None` (no LHS, so not named)."
+    "`(a, b, ...)`."
     assert isinstance(it.op, GatherOp)
-    names = ["None" if isinstance(o, EffectOp) else it.vars[o] for o in it.op.ops]
+    names = [_ref(o, it) for o in it.op.ops]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
+
+
+def _has_fields(it: RhsItem, typ: type) -> bool:
+    "Effects with modules / optimizers need `self.<name>`."
+    return isinstance(it.op, typ) and it.fields is not None
+
+
+def _backward_rhs(it: RhsItem) -> str:
+    "`self.<module>.zero_grad(); loss.backward()`."
+    assert isinstance(it.op, BackwardOp) and it.fields is not None
+    module = it.fields.get_or_name(it.op.module)
+    return f"self.{module}.zero_grad(); {it.vars[it.op.loss]}.backward()"
+
+
+def _clip_rhs(it: RhsItem) -> str:
+    "`nn.utils.clip_grad_norm_(self.<module>.parameters(), max_norm)`."
+    assert isinstance(it.op, ClipGradNormOp) and it.fields is not None
+    module = it.fields.get_or_name(it.op.module)
+    return f"nn.utils.clip_grad_norm_(self.{module}.parameters(), {it.op.max_norm})"
+
+
+def _step_rhs(it: RhsItem) -> str:
+    "`self.<optimizer>.step()`."
+    assert isinstance(it.op, StepOp) and it.fields is not None
+    return f"self.{it.fields.get_or_name(it.op.optimizer)}.step()"
+
+
+def _effect_rhs(it: RhsItem) -> str:
+    "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
+    deps = [_ref(d, it) for d in it.op.__deps__]
+    return render_fcall(type(it.op).__name__.lower(), *deps)
 
 
 def _is_input(it: RhsItem) -> bool:
@@ -86,3 +123,9 @@ RHS_RULES.adhoc(lambda it: isinstance(it.op, GatherOp), _gather_rhs)
 
 # E.g. the output is an input.
 RHS_RULES.adhoc(_is_input, lambda it: it.vars[it.op])
+
+# Effects, the specific ones (need `self`) first, then the generic fallback.
+RHS_RULES.adhoc(lambda it: _has_fields(it, BackwardOp), _backward_rhs)
+RHS_RULES.adhoc(lambda it: _has_fields(it, ClipGradNormOp), _clip_rhs)
+RHS_RULES.adhoc(lambda it: _has_fields(it, StepOp), _step_rhs)
+RHS_RULES.adhoc(lambda it: isinstance(it.op, EffectOp), _effect_rhs)
