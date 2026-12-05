@@ -52,6 +52,8 @@ def test_tensordict_container():
     chunks = [td.TensorDict(a=c, batch_size=[len(c)]) for c in _chunks()]
     dset = ChunkDset(chunks, PureDomain())
     out = dset.__getitems__(np.array([6, 1, 4]))
+
+    # Batch size works.
     assert out.batch_size == torch.Size([3])
     tt.assert_close(out["a"], torch.tensor([6.0, 1.0, 4.0]))
 
