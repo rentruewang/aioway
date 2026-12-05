@@ -34,7 +34,10 @@ class ChunkDset(IdxDset):
         # Normalizes negative indices, raises `IndexError` if out of range.
         index = range(len(self))[index]
         chunk = int(np.searchsorted(self._ends, index, side="right"))
-        offset = index - (int(self._ends[chunk - 1]) if chunk else 0)
+
+        # Offset by previous end, except first chunk.
+        start = int(self._ends[chunk - 1]) if chunk else 0
+        offset = index - start
         return tree_map_only(_TENSOR_TYPES, lambda t: t[offset], self._chunks[chunk])
 
     def __getitems__(self, index, /):
