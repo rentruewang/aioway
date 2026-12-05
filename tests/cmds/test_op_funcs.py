@@ -81,12 +81,43 @@ def test_non_dset_arg_passes_through(add: Cmd):
     tt.assert_close(out.__getitems__([0, 2]), torch.tensor([10.0, 12.0]))
 
 
-def test_materialize_matches_lazy(add: Cmd):
-    lazy = add(_arange(7), _arange(7))
-    eager = lazy.materialize(batch_size=3)
-    assert len(eager) == 7
-    tt.assert_close(eager.__getitems__([0, 4, 6]), lazy.__getitems__([0, 4, 6]))
-    tt.assert_close(eager[5], lazy[5])
+class TestMaterialize:
+    def test_matches_lazy(self, add: Cmd):
+        lazy = add(_arange(7), _arange(7))
+        eager = lazy.materialize(batch_size=3)
+        assert len(eager) == 7
+        tt.assert_close(eager.__getitems__([0, 4, 6]), lazy.__getitems__([0, 4, 6]))
+        tt.assert_close(eager[5], lazy[5])
+
+    def test_container(self):
+        # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
+        frexp = op_cmd(OpFunc(CallOp(torch.frexp, (_inp("a"),), {}), "frexp"))
+        lazy = frexp(_arange(5))
+        eager = lazy.materialize(batch_size=2)
+        idx = np.array([0, 3, 4])
+        tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
+        tt.assert_close(tuple(eager[3]), tuple(lazy[3]))
+
+    @pytest.mark.parametrize("batch_size", [1, 3, 7, 100])
+    def test_len_domain(self, add: Cmd, batch_size: int):
+        lazy = add(_arange(7), _arange(7))
+        eager = lazy.materialize(batch_size=batch_size)
+        assert len(eager) == len(lazy)
+        assert eager.__domain__ == lazy.__domain__
+        tt.assert_close(eager[-1], lazy[6])
+
+    def test_gather(self):
+        pair = op_cmd(OpFunc(GatherOp((_inp("a"), _inp("b"))), "pair"))
+        lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
+        eager = lazy.materialize(batch_size=2)
+        idx = np.array([4, 1])
+        tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
+
+    def test_non_tensor_raises(self):
+        # `tolist` gives floats, not tensors.
+        tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
+        with pytest.raises(InvalidValueForDomain):
+            tolist(_arange(3)).materialize(batch_size=2)
 
 
 def test_length_mismatch_raises(add: Cmd):
@@ -102,40 +133,6 @@ def test_no_dset_raises(add: Cmd):
 def test_bad_args_raise(add: Cmd):
     with pytest.raises(TypeError):
         add(_arange(3))
-
-
-def test_materialize_container_matches_lazy():
-    # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
-    frexp = op_cmd(OpFunc(CallOp(torch.frexp, (_inp("a"),), {}), "frexp"))
-    lazy = frexp(_arange(5))
-    eager = lazy.materialize(batch_size=2)
-    idx = np.array([0, 3, 4])
-    tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
-    tt.assert_close(tuple(eager[3]), tuple(lazy[3]))
-
-
-@pytest.mark.parametrize("batch_size", [1, 3, 7, 100])
-def test_materialize_keeps_len_and_domain(add: Cmd, batch_size: int):
-    lazy = add(_arange(7), _arange(7))
-    eager = lazy.materialize(batch_size=batch_size)
-    assert len(eager) == len(lazy)
-    assert eager.__domain__ == lazy.__domain__
-    tt.assert_close(eager[-1], lazy[6])
-
-
-def test_materialize_gather_output():
-    pair = op_cmd(OpFunc(GatherOp((_inp("a"), _inp("b"))), "pair"))
-    lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
-    eager = lazy.materialize(batch_size=2)
-    idx = np.array([4, 1])
-    tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
-
-
-def test_materialize_non_tensor_raises():
-    # `tolist` gives floats, not tensors.
-    tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
-    with pytest.raises(InvalidValueForDomain):
-        tolist(_arange(3)).materialize(batch_size=2)
 
 
 def test_gather_output():
