@@ -34,8 +34,8 @@ class GatherOp(ExprOp[tuple]):
         pures = tuple(d for d in domains if isinstance(d, PureDomain))
         if len(pures) == len(domains):
             return PureTupleDomain(pures)
-
-        return TupleDomain(domains)
+        else:
+            return TupleDomain(domains)
 
     @typing.override
     def execute(self) -> tuple:
