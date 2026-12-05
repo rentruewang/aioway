@@ -31,6 +31,7 @@ from aioway.t import (
     sized_image,
     sized_video,
     video,
+    wave,
 )
 
 TEMPORAL = AxisOrdering.TEMPORAL
@@ -78,6 +79,8 @@ class TestExtends:
             (TListDomain(FloatTensorDomain()), TListDomain()),
             (TListDomain(ordering=TEMPORAL), TListDomain()),
             (TSetDomain(FloatTensorDomain()), TSetDomain()),
+            (wave(16000), TensorListDomain(ordering=TEMPORAL)),
+            (wave(16000), TensorDomain()),
             (
                 TNodeDomain(TDictDomain.from_mapping({"x": FloatTensorDomain()})),
                 TNodeDomain(),
@@ -103,6 +106,8 @@ class TestExtends:
             (TensorDomain(), TensorListDomain()),
             (TListDomain(), TensorDomain()),
             (TListDomain(), TensorListDomain()),
+            (wave(16000), wave(8000)),
+            (TensorListDomain(ordering=TEMPORAL), wave(16000)),
         ],
     )
     def test_not_sub_domain(self, domain, other):
@@ -144,6 +149,8 @@ class TestRealValues:
             (TListDomain(FloatTensorDomain()), TList([torch.rand(2), torch.rand(3)])),
             (TSetDomain(FloatTensorDomain()), TSet([torch.rand(2)])),
             (TNodeDomain(TDictDomain.from_mapping({"x": TensorDomain()})), _leaf()),
+            (wave(16000), torch.rand(100)),
+            (wave(16000), torch.rand(2, 100)),
         ],
     )
     def test_accepts(self, domain, value):
@@ -165,6 +172,8 @@ class TestRealValues:
             (TListDomain(IntTensorDomain()), TList([torch.rand(2)])),
             (TSetDomain(IntTensorDomain()), TSet([torch.rand(2)])),
             (TNodeDomain(TDictDomain.from_mapping({"y": TensorDomain()})), _leaf()),
+            (wave(16000), torch.arange(100)),
+            (wave(16000), torch.tensor(1.0)),
         ],
     )
     def test_rejects(self, domain, value):

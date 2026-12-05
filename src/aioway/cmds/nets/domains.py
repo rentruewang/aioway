@@ -7,9 +7,10 @@ import dataclasses as dcls
 from aioway.t import (
     DTypeFamily,
     DTypeFamilyMixin,
+    IntItemDomain,
+    IntRangeItemDomain,
     RangeMixin,
     SizedListDomain,
-    TensorItemDomain,
     sized_of,
 )
 
@@ -35,17 +36,6 @@ class FloatListDomain(DTypeFamilyMixin, SizedListDomain):
 
 class FloatRangeListDomain(RangeMixin, FloatListDomain):
     "Float examples of a known shape, values in `[low, high]`."
-
-
-class IntItemDomain(DTypeFamilyMixin, TensorItemDomain):
-    "One int per example."
-
-    family: DTypeFamily = dcls.field(default="int", init=False)
-    "Always int."
-
-
-class IntRangeItemDomain(RangeMixin, IntItemDomain):
-    "One int per example, values in `[low, high]`, e.g. a class id."
 
 
 class IntListDomain(DTypeFamilyMixin, SizedListDomain):
