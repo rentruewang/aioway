@@ -10,7 +10,7 @@ import numpy as np
 from aioway._pytrees import tree_map
 from aioway.cmds.cmds import iter_cmd
 from aioway.io import IdxDset
-from aioway.t.cols.keys import TKey
+from aioway.t import TKey
 
 __all__ = ["Dedup"]
 
@@ -26,11 +26,14 @@ class Dedup:
     """
 
     dset: IdxDset
+    "The dataset to deduplicate."
     _: dcls.KW_ONLY
     batch_size: int
+    "Rows per step."
     _seen: dict[int, list[int]] = dcls.field(default_factory=dict, init=False)
     "Hash of a kept row -> its indices in `dset`."
     _pos: int = dcls.field(default=0, init=False)
+    "Index of the next row to read."
 
     def __iter__(self):
         return self
