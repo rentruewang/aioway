@@ -7,7 +7,7 @@ from collections import abc as cabc
 
 from torch import nn, optim
 
-from aioway.cmds.cmds import IterCmd, iter_cmd
+from aioway.cmds.cmds import CmdIter, iter_cmd
 from aioway.cmds.metrics import Metric
 from aioway.io import Dset
 from aioway.io.weights import WeightStore
@@ -31,7 +31,7 @@ def fit(
     eval: Eval,
     epochs: int,
     store: WeightStore | None = None,
-) -> IterCmd[float]:
+) -> CmdIter[float]:
     "Fit `model` for `epochs`, one epoch per step, yielding the eval loss. See `FitIter`."
 
     return FitIter(
