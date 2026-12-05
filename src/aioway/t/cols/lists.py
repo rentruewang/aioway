@@ -114,6 +114,10 @@ class TDictList[T](cabc.MutableSequence[T]):
     def batch_size(self) -> torch.Size:
         return self.tdict.batch_size
 
+    def to(self, device: torch.device | int | str) -> typing.Self:
+        self.tdict.to(device)
+        return self
+
     def _key(self, i: int) -> str:
         "Normalizes negative indices, raises `IndexError` if out of range."
 
@@ -283,6 +287,10 @@ class TArr:
     @property
     def ndim(self) -> int:
         return len(self.shape)
+
+    def to(self, device: torch.device | int | str) -> typing.Self:
+        self._chunks.to(device)
+        return self
 
 
 class _Loc(typing.NamedTuple):

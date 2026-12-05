@@ -99,7 +99,7 @@ class OpDset(IdxDset):
 
 
 class _TArrDset(IdxDset):
-    "In memory `IdxDset` over a `TArr`."
+    "In memory `IdxDset` over a `TArr` (think of it as a non contiguous tensor)."
 
     def __init__(self, arr: TArr, domain: NotNullDomain) -> None:
         self._arr = arr
