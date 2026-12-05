@@ -8,11 +8,17 @@ import numpy as np
 import tensordict as td
 import torch
 
-from aioway._pytrees import tree_leaves_typed, tree_map_only
+from aioway._pytrees import (
+    default_collate,
+    tree_leaves,
+    tree_leaves_typed,
+    tree_map,
+    tree_map_only,
+)
 from aioway._signs import BoundArgs
 from aioway.io import IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import NotNullDomain, TArr
+from aioway.t import NotNullDomain, is_tensor_container
 
 from .cmds import func_cmd
 
@@ -80,16 +86,16 @@ class OpDset(IdxDset):
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        chunks: list[torch.Tensor] = []
+        chunks = []
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
-            if not isinstance(out, torch.Tensor):
-                raise TypeError(f"Output must be a tensor. Got {type(out)=}.")
+            if not is_tensor_container(out):
+                raise TypeError(f"Output must be a tensor container. Got {type(out)=}.")
 
             # On cpu to prevent oom.
-            chunks.append(out.cpu())
+            chunks.append(tree_map(lambda t: t.cpu(), out, is_leaf=_is_leaf))
 
-        return _TArrDset(TArr(chunks), self.__domain__)
+        return ChunkDset(chunks, self.__domain__)
 
     @property
     def func(self) -> OpFunc:
@@ -100,26 +106,36 @@ class OpDset(IdxDset):
         return self._bound
 
 
-class _TArrDset(IdxDset):
-    "In memory `IdxDset` over a `TArr` (think of it as a non contiguous tensor)."
+class ChunkDset(IdxDset):
+    "In memory `IdxDset` over tensor container chunks, routing each index to its chunk."
 
-    def __init__(self, arr: TArr, domain: NotNullDomain) -> None:
-        self._arr = arr
+    def __init__(self, chunks: list, domain: NotNullDomain) -> None:
+        self._chunks = chunks
         self._domain = domain
+        self._ends = np.cumsum([_cont_len(c) for c in chunks])
 
     def __len__(self) -> int:
-        return len(self._arr)
+        return int(self._ends[-1]) if len(self._ends) else 0
 
-    def __getitem__(self, index: int, /) -> torch.Tensor:
-        return self._arr[index]
+    def __getitem__(self, index: int, /):
+        # Normalizes negative indices, raises `IndexError` if out of range.
+        index = range(len(self))[index]
+        chunk = int(np.searchsorted(self._ends, index, side="right"))
+        offset = index - (int(self._ends[chunk - 1]) if chunk else 0)
+        return tree_map(lambda t: t[offset], self._chunks[chunk], is_leaf=_is_leaf)
 
-    def __getitems__(self, index, /) -> torch.Tensor:
-        return torch.stack([self._arr[int(i)] for i in index])
+    def __getitems__(self, index, /):
+        return default_collate([self[int(i)] for i in index])
 
     @property
     def __domain__(self) -> NotNullDomain:
         return self._domain
 
-    @property
-    def arr(self) -> TArr:
-        return self._arr
+
+def _is_leaf(x: object) -> bool:
+    # Index tensordicts as a whole, not leaf by leaf.
+    return isinstance(x, _TENSOR_TYPES)
+
+
+def _cont_len(cont) -> int:
+    return len(tree_leaves(cont, is_leaf=_is_leaf)[0])

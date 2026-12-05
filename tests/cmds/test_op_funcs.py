@@ -2,6 +2,7 @@
 
 import inspect
 
+import numpy as np
 import pytest
 import torch
 from torch import testing as tt
@@ -103,11 +104,21 @@ def test_bad_args_raise(add: Cmd):
         add(_arange(3))
 
 
-def test_materialize_non_tensor_raises():
-    # `torch.sort` gives a `(values, indices)` tuple.
+def test_materialize_container_matches_lazy():
+    # `torch.sort` gives a `(values, indices)` named tuple.
     sort = op_cmd(OpFunc(CallOp(torch.sort, (_inp("a"),), {}), "sort"))
-    with pytest.raises(TypeError, match="must be a tensor"):
-        sort(_arange(3)).materialize(batch_size=2)
+    lazy = sort(_arange(5))
+    eager = lazy.materialize(batch_size=2)
+    idx = np.array([0, 3, 4])
+    tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
+    tt.assert_close(tuple(eager[3]), tuple(lazy[3]))
+
+
+def test_materialize_non_tensor_raises():
+    # `tolist` gives floats, not tensors.
+    tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
+    with pytest.raises(TypeError, match="must be a tensor container"):
+        tolist(_arange(3)).materialize(batch_size=2)
 
 
 def test_gather_output():
