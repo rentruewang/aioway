@@ -34,7 +34,7 @@ class RhsItem(typing.NamedTuple):
     vars: VarName
     "The (local) variable manager."
 
-    modules: VarName | None
+    fields: VarName | None
     "The `self.<name>` manager for modules, `None` if there is no `self`."
 
 
@@ -47,13 +47,13 @@ def _fcall(func_name: str, it: RhsItem) -> str:
 
 
 def _is_module_op(it: RhsItem) -> bool:
-    return isinstance(it.op, ModuleThunkOp) and it.modules is not None
+    return isinstance(it.op, ModuleThunkOp) and it.fields is not None
 
 
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
-    assert isinstance(it.op, ModuleThunkOp) and it.modules is not None
-    return _fcall("self." + it.modules.get_or_name(it.op.net), it)
+    assert isinstance(it.op, ModuleThunkOp) and it.fields is not None
+    return _fcall("self." + it.fields.get_or_name(it.op.net), it)
 
 
 def _call_rhs(it: RhsItem) -> str:

@@ -37,7 +37,7 @@ class CodeRender(typing.Protocol):
 def render_op_func(func: OpFunc, name: str = "forward") -> CodeRender:
     "Render the `OpFunc` as a python function."
     # No `modules`, there is no `self` in a plain function.
-    return _FunctionRenderer(func=func, vars=VarName(), modules=None, name=name)()
+    return _FunctionRenderer(func=func, vars=VarName(), fields=None, name=name)()
 
 
 def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
@@ -45,9 +45,9 @@ def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
     vars = VarName()
     modules = VarName()
 
-    forward = _FunctionRenderer(func=func, vars=vars, modules=modules)()
+    forward = _FunctionRenderer(func=func, vars=vars, fields=modules)()
     return _ModuleRenderer(
-        name=name, modules=list(modules._vars.values()), forward=forward
+        name=name, modules=list(modules.vars.values()), forward=forward
     )
 
 
@@ -65,31 +65,31 @@ class VarName:
         count: cabc.Iterator | None = None,
     ) -> None:
         "Start from `vars` and `count` if given, or else empty."
-        self._vars: AnyDict[typing.Any, str] = vars or any_dict()
+        self.vars: AnyDict[typing.Any, str] = vars or any_dict()
         self._count: cabc.Iterator[int] = itertools.count(1) if count is None else count
 
     def __contains__(self, obj) -> bool:
         "Whether `obj` is named."
-        return obj in self._vars
+        return obj in self.vars
 
     def __repr__(self) -> str:
         "The names, as a dict."
-        return repr(self._vars)
+        return repr(self.vars)
 
     def __len__(self) -> int:
         "The number of named objects."
-        return len(self._vars)
+        return len(self.vars)
 
     def __getitem__(self, var: typing.Any) -> str:
         "The name of `var`."
-        return self._vars[var]
+        return self.vars[var]
 
     def __setitem__(self, var: typing.Any, name: str) -> None:
         "Name `var`, and the tensors inside it."
         if not isinstance(name, str):
             raise TypeError(f"Expected a string, but {name=} is  not a string.")
 
-        self._vars[var] = name
+        self.vars[var] = name
         self.index_sub_attr(var)
 
     def index_sub_attr(self, tree: typing.Any) -> None:
@@ -101,7 +101,7 @@ class VarName:
         for path, leaf in tree_flatten_with_path(tree)[0]:
             # A tensor that already has a name keeps it.
             if isinstance(leaf, torch.Tensor) and leaf not in self:
-                self._vars[leaf] = self[tree] + keystr(path)
+                self.vars[leaf] = self[tree] + keystr(path)
 
     def get_or_name(self, var: typing.Any) -> str:
         """
@@ -144,13 +144,13 @@ class _FunctionRenderer:
         self,
         func: OpFunc,
         vars: VarName,
-        modules: VarName | None,
+        fields: VarName | None,
         name: str = "forward",
     ) -> None:
         "Render `func`, each statement is `LHS_RULES` + `RHS_RULES`."
         self._func = func
         self._vars = vars
-        self._modules = modules
+        self._self_fields = fields
         self._name = name
 
     @typing.final
@@ -170,10 +170,17 @@ class _FunctionRenderer:
         )
 
     def _stmt(self, op: Op) -> str:
-        "The statement, `lhs` + `rhs`."
+        """
+        The statement, `lhs` + `rhs`.
+
+        The rules themselves are extensible, and generic,
+        and states (already named vars) are passed in s.t. it knows how to render.
+        """
 
         # RHS first, s.t. an op that can't be rendered fails before being named.
-        if (rhs := RHS_RULES(RhsItem(op, self.vars, self._modules))) is NotImplemented:
+        if (
+            rhs := RHS_RULES(RhsItem(op, self.vars, self._self_fields))
+        ) is NotImplemented:
             raise TypeError(f"Cannot render {type(op)=}.")
 
         if (lhs := LHS_RULES(LhsItem(op, self.vars, self.outputs))) is NotImplemented:
