@@ -1,10 +1,11 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"A list of tensors."
+"Lists of tensors: `TList` (loose items) and `TArr` (concatenated chunks)."
 
 import typing
 from collections import abc as cabc
 
+import numpy as np
 import tensordict as td
 import torch
 
@@ -17,7 +18,7 @@ from aioway._pytrees import (
 
 from .regs import register_tensor_container
 
-__all__ = ["TDictList", "TList"]
+__all__ = ["TDictList", "TList", "TArr"]
 
 
 class TDictList[T](cabc.MutableSequence[T]):
@@ -137,6 +138,8 @@ class TDictList[T](cabc.MutableSequence[T]):
 class TList(PyTreeMixin, TDictList[torch.Tensor]):
     """
     Conceptually, a `list[torch.Tensor]`.
+    A loose collection of non homogeneous tensors, each tensor is one item,
+    e.g. shapes `[3], [3], [1]` give `len` 3. See `TArr` for the concatenated view.
 
     This is backed by a `td.TensorDict` where `key` = index and `val` is the tensor.
 
@@ -161,3 +164,76 @@ class TList(PyTreeMixin, TDictList[torch.Tensor]):
     @classmethod
     def _tree_unflatten(cls, children: cabc.Iterable, context) -> typing.Self:
         return cls(children)
+
+
+class TArr:
+    """
+    Conceptually, `torch.cat(chunks)` without copying, chunks are homogeneous outside dim 0.
+    E.g. shapes `[3, 5], [3, 5], [1, 5]` give `len` 7, each item of shape `[5]` (`TList` gives 3).
+
+    Backed by `TDictList`, the first (data) dim moved to last,
+    s.t. the shared `shape[1:]` is the `td.TensorDict.batch_size`.
+    """
+
+    def __init__(self, chunks: cabc.Sequence[torch.Tensor], /) -> None:
+        if not chunks:
+            raise ValueError("Needs at least 1 chunk.")
+
+        self._chunks = TDictList[torch.Tensor](
+            td.TensorDict(batch_size=chunks[0].shape[1:])
+        )
+        self._lens: list[int] = []
+        "The length of each chunk."
+
+        for chunk in chunks:
+            self.extend(chunk)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(len={len(self)}, chunks={len(self._chunks)})"
+
+    def __len__(self) -> int:
+        return sum(self._lens)
+
+    @typing.overload
+    def __getitem__(self, i: int) -> torch.Tensor: ...
+
+    @typing.overload
+    def __getitem__(self, i: slice) -> typing.Self: ...
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return self._slice(i)
+
+        # Normalizes negative indices, raises `IndexError` if out of range.
+        i = range(len(self))[i]
+        ends = np.cumsum(self._lens)
+        chunk = int(np.searchsorted(ends, i, side="right"))
+        start = int(ends[chunk - 1]) if chunk else 0
+        return self._chunks[chunk][..., i - start]
+
+    def append(self, row: torch.Tensor, /) -> None:
+        "Add 1 row, as a chunk of length 1."
+
+        self.extend(row[None])
+
+    def extend(self, chunk: torch.Tensor, /) -> None:
+        "Add `chunk` of shape `[n, *shape]` as a new entry."
+
+        shape = self._chunks.tdict.batch_size
+        if chunk.ndim != len(shape) + 1 or chunk.shape[1:] != shape:
+            raise ValueError(
+                f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}."
+            )
+
+        # First -> last: `(n, *rest) -> (*rest, n)`.
+        self._chunks.append(chunk.movedim(0, -1))
+        self._lens.append(len(chunk))
+
+    def _slice(self, s: slice) -> typing.Self:
+        "Copy the rows into 1 chunk, an empty slice gives a chunk of length 0."
+
+        rows = [self[j] for j in range(len(self))[s]]
+        if not rows:
+            return type(self)([self._chunks[0][..., :0].movedim(-1, 0)])
+
+        return type(self)([torch.stack(rows)])
