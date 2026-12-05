@@ -11,7 +11,7 @@ from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
-from aioway.t import InvalidValueForDomain, NotNullDomain
+from aioway.t import InvalidValueForDomain, PureDomain
 
 
 class _Tensors(IdxDset):
@@ -31,11 +31,11 @@ class _Tensors(IdxDset):
 
     @property
     def __domain__(self):
-        return NotNullDomain()
+        return PureDomain()
 
 
 def _inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=NotNullDomain())
+    return FuncInputOp(param=Param.build(name), domain=PureDomain())
 
 
 @pytest.fixture

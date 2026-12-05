@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from aioway.t import AnyDomain, Domain, TupleDomain
+from aioway.t import AnyDomain, Domain, PureDomain, PureTupleDomain, TupleDomain
 
 from .ops import ExprOp, Op
 
@@ -30,7 +30,12 @@ class GatherOp(ExprOp[tuple]):
 
     @typing.override
     def _infer_domain(self) -> TupleDomain:
-        return TupleDomain(tuple(op.__domain__ for op in self.ops))
+        domains = tuple(op.__domain__ for op in self.ops)
+        pures = tuple(d for d in domains if isinstance(d, PureDomain))
+        if len(pures) == len(domains):
+            return PureTupleDomain(pures)
+
+        return TupleDomain(domains)
 
     @typing.override
     def execute(self) -> tuple:

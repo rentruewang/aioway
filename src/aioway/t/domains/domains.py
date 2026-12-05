@@ -7,7 +7,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-from aioway.t.cols import is_tensor_or_none_container
+from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
 __all__ = [
@@ -15,10 +15,12 @@ __all__ = [
     "Domain",
     "InvalidValueForDomain",
     "NotNullDomain",
+    "PureDomain",
     "UnitDomain",
     "AnyDomain",
     "JointDomain",
     "TupleDomain",
+    "PureTupleDomain",
 ]
 
 
@@ -146,16 +148,34 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
 class NotNullDomain[T = typing.Any](Domain[T]):
     """
-    Any non null value, i.e. a tensor container, whose leaves may be `None`.
-    The base of the data domains.
+    Any non null value, i.e. a container whose leaves are tensors or `None` (from effects).
     """
 
     def __str__(self) -> str:
         return "NOT_NULL"
 
-    @typing.final
     def check(self, obj: T, /) -> None:
         if not is_tensor_or_none_container(obj):
+            raise InvalidValueForDomain(
+                f"Not a tensor or none container: {type(obj)=}."
+            )
+
+
+class PureDomain[T = typing.Any](NotNullDomain[T]):
+    """
+    Any effect free value, i.e. a tensor container.
+    The base of the data domains.
+    """
+
+    def __str__(self) -> str:
+        return "PURE"
+
+    @property
+    def __extends__(self) -> cabc.Sequence[Domain]:
+        return [NotNullDomain()]
+
+    def check(self, obj: T, /) -> None:
+        if not is_tensor_container(obj):
             raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
         self.check_type(obj)
@@ -211,7 +231,7 @@ def _field_is_covariant(ours, theirs) -> bool:
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
-    Either `NotNullDomain` or `UnitDomain`.
+    Either `PureDomain` or `UnitDomain`.
     """
 
     def __str__(self) -> str:
@@ -221,7 +241,7 @@ class AnyDomain(Domain):
         if obj is None:
             return
 
-        NotNullDomain().check(obj)
+        PureDomain().check(obj)
 
 
 class TupleDomain(NotNullDomain[tuple]):
@@ -236,7 +256,11 @@ class TupleDomain(NotNullDomain[tuple]):
     def __str__(self) -> str:
         return "(" + ", ".join(str(d) for d in self.domains) + ")"
 
-    def check_type(self, obj, /) -> None:
+    def check(self, obj, /) -> None:
+        super().check(obj)
+        self._check_items(obj)
+
+    def _check_items(self, obj, /) -> None:
         if not isinstance(obj, tuple) or len(obj) != len(self.domains):
             raise InvalidValueForDomain(
                 f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
@@ -246,7 +270,30 @@ class TupleDomain(NotNullDomain[tuple]):
             domain.check(item)
 
 
-class JointDomain(NotNullDomain):
+class PureTupleDomain(PureDomain[tuple], TupleDomain):
+    """
+    A `TupleDomain` whose items are all `PureDomain`s, i.e. no effects.
+    """
+
+    domains: tuple[PureDomain, ...]
+    "The domain of each item."
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(d, PureDomain) for d in self.domains):
+            raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
+
+    @property
+    def __extends__(self) -> cabc.Sequence[Domain]:
+        return [TupleDomain(self.domains), PureDomain()]
+
+    def __str__(self) -> str:
+        return TupleDomain.__str__(self)
+
+    def check_type(self, obj, /) -> None:
+        self._check_items(obj)
+
+
+class JointDomain(PureDomain):
     """
     Accepts any of those domain that is valid.
     """

@@ -10,9 +10,9 @@ import torch
 
 from aioway.t import (
     IntTensorDomain,
-    NotNullDomain,
     Pair,
     PairDomain,
+    PureDomain,
     ScoreTensorDomain,
     SizedListDomain,
     TensorDomain,
@@ -79,11 +79,11 @@ class ConfusionMatrix(Metric[Pair, torch.Tensor]):
         self.mat = as_buffer(torch.zeros(num_classes, num_classes, dtype=torch.long))
 
     @typing.override
-    def _input_domain(self) -> NotNullDomain[Pair]:
+    def _input_domain(self) -> PureDomain[Pair]:
         return PairDomain(input=TensorDomain(), target=IntTensorDomain())
 
     @typing.override
-    def _output_domain(self) -> NotNullDomain[torch.Tensor]:
+    def _output_domain(self) -> PureDomain[torch.Tensor]:
         c = self.num_classes
         return SizedListDomain(SizedListDomain(length=c), length=c)
 
@@ -120,12 +120,12 @@ class _StatScores(Metric[Pair, torch.Tensor], abc.ABC):
         return self.mat.num_classes
 
     @typing.override
-    def _input_domain(self) -> NotNullDomain[Pair]:
+    def _input_domain(self) -> PureDomain[Pair]:
         return self.mat._input_domain()
 
     @typing.override
-    def _output_domain(self) -> NotNullDomain[torch.Tensor]:
-        visitor = _AverageVisitor[NotNullDomain[torch.Tensor]](
+    def _output_domain(self) -> PureDomain[torch.Tensor]:
+        visitor = _AverageVisitor[PureDomain[torch.Tensor]](
             default=ScoreTensorDomain(),
             none=SizedListDomain(length=self.num_classes),
         )

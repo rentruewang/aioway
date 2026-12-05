@@ -6,7 +6,7 @@ import torch
 from torch import testing as tt
 
 from aioway.io import ChunkDset
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 
 def _chunks() -> list[torch.Tensor]:
@@ -16,7 +16,7 @@ def _chunks() -> list[torch.Tensor]:
 
 @pytest.fixture
 def dset() -> ChunkDset:
-    return ChunkDset(_chunks(), NotNullDomain())
+    return ChunkDset(_chunks(), PureDomain())
 
 
 def test_len(dset: ChunkDset):
@@ -41,21 +41,11 @@ def test_getitems_across_chunks(dset: ChunkDset):
 
 def test_tuple_container():
     chunks = [(c, c * 10) for c in _chunks()]
-    dset = ChunkDset(chunks, NotNullDomain())
+    dset = ChunkDset(chunks, PureDomain())
     out = dset.__getitems__(np.array([1, 5]))
     assert isinstance(out, tuple)
     tt.assert_close(out, (torch.tensor([1.0, 5.0]), torch.tensor([10.0, 50.0])))
 
 
-def test_none_leaf():
-    chunks = [(c, None) for c in _chunks()]
-    dset = ChunkDset(chunks, NotNullDomain())
-    tt.assert_close(dset[4][0], torch.tensor(4.0))
-    assert dset[4][1] is None
-    values, nothing = dset.__getitems__(np.array([1, 5]))
-    tt.assert_close(values, torch.tensor([1.0, 5.0]))
-    assert nothing is None
-
-
 def test_domain(dset: ChunkDset):
-    assert dset.__domain__ == NotNullDomain()
+    assert dset.__domain__ == PureDomain()

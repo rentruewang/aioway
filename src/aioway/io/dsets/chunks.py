@@ -7,7 +7,7 @@ import tensordict as td
 import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 from .dsets import IdxDset
 
@@ -22,7 +22,7 @@ class ChunkDset(IdxDset):
     Conceptually, `torch.cat(chunks)` per leaf, without copying.
     """
 
-    def __init__(self, chunks: list, domain: NotNullDomain) -> None:
+    def __init__(self, chunks: list, domain: PureDomain) -> None:
         self._chunks = chunks
         self._domain = domain
         self._ends = np.cumsum([_cont_len(c) for c in chunks])
@@ -41,7 +41,7 @@ class ChunkDset(IdxDset):
         return DEFAULT_COLLATE([self[int(i)] for i in index])
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         return self._domain
 
     @property
@@ -50,5 +50,4 @@ class ChunkDset(IdxDset):
 
 
 def _cont_len(cont) -> int:
-    # The first tensor leaf, `None` leaves have no length.
     return len(tree_leaves_typed(cont, *_TENSOR_TYPES)[0])

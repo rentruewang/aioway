@@ -7,7 +7,7 @@ from torch import testing as tt
 
 from aioway.cmds import Dedup
 from aioway.io import IdxDset
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 
 class _Rows(IdxDset):
@@ -27,7 +27,7 @@ class _Rows(IdxDset):
 
     @property
     def __domain__(self):
-        return NotNullDomain()
+        return PureDomain()
 
 
 @pytest.fixture

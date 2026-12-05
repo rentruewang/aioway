@@ -12,7 +12,7 @@ from aioway._pytrees import tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
 from aioway.io import ChunkDset, IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 from .cmds import func_cmd
 
@@ -71,9 +71,9 @@ class OpDset(IdxDset):
             return self.func.output()
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         domain = self.func.output.__domain__
-        assert isinstance(domain, NotNullDomain)
+        assert isinstance(domain, PureDomain)
         return domain
 
     def materialize(self, batch_size: int) -> IdxDset:

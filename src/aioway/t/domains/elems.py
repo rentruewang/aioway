@@ -10,7 +10,7 @@ import torch
 
 from aioway.t import tcol_to_tdict
 
-from .domains import InvalidValueForDomain, NotNullDomain
+from .domains import InvalidValueForDomain, PureDomain
 
 __all__ = [
     "Pair",
@@ -33,18 +33,18 @@ class Pair(td.TensorClass):
     """
 
 
-class PairDomain(NotNullDomain[Pair]):
+class PairDomain(PureDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
-    input: NotNullDomain = NotNullDomain()
+    input: PureDomain = PureDomain()
     "The domain of `input`."
 
-    target: NotNullDomain = NotNullDomain()
+    target: PureDomain = PureDomain()
     "The domain of `target`."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -60,20 +60,20 @@ class PairDomain(NotNullDomain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(NotNullDomain[td.TensorDictBase]):
+class TDictDomain(PureDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
-    domains: frozendict[str, NotNullDomain] = frozendict()
+    domains: frozendict[str, PureDomain] = frozendict()
     "The domain of each key."
 
     @classmethod
-    def from_mapping(cls, domains: cabc.Mapping[str, NotNullDomain], /) -> typing.Self:
+    def from_mapping(cls, domains: cabc.Mapping[str, PureDomain], /) -> typing.Self:
         "Build from any mapping of key -> domain."
         return cls(frozendict(domains))
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:

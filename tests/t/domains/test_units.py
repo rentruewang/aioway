@@ -4,7 +4,7 @@ import typing
 
 import torch
 
-from aioway.t import AnyDomain, NotNullDomain, TensorDomain, UnitDomain
+from aioway.t import AnyDomain, PureDomain, TensorDomain, UnitDomain
 
 
 def test_unit_accepts_only_none():
@@ -13,8 +13,8 @@ def test_unit_accepts_only_none():
 
 
 def test_not_null_rejects_none():
-    assert None not in NotNullDomain()
-    assert torch.rand(2) in NotNullDomain()
+    assert None not in PureDomain()
+    assert torch.rand(2) in PureDomain()
 
 
 def test_any_accepts_both():
@@ -23,10 +23,10 @@ def test_any_accepts_both():
 
 
 def test_order():
-    assert TensorDomain() < NotNullDomain() < AnyDomain()
+    assert TensorDomain() < PureDomain() < AnyDomain()
     assert UnitDomain() < AnyDomain()
 
 
 def test_unit_and_not_null_are_disjoint():
-    assert not UnitDomain() <= NotNullDomain()
-    assert not NotNullDomain() <= UnitDomain()
+    assert not UnitDomain() <= PureDomain()
+    assert not PureDomain() <= UnitDomain()
