@@ -36,6 +36,7 @@ __all__ = [
     "TensorListDomain",
     "SizedListDomain",
     "WaveDomain",
+    "SpectrogramDomain",
 ]
 
 
@@ -194,9 +195,16 @@ class AxisOrdering(Extends, enum.Enum):
     """
 
     RANDOM = "random"
+    "No relation."
+
     TEMPORAL = "temporal"
+    "Locality and causality, e.g. time."
+
     SPATIAL = "spatial"
+    "Locality but no causality, e.g. image height / width, frequency bins."
+
     DISTRIBUTION = "distribution"
+    "Sums to 1."
 
     @property
     def __extends__(self) -> cabc.Sequence[AxisOrdering]:
@@ -301,3 +309,28 @@ class WaveDomain(DTypeFamilyMixin, TensorListDomain):
     @property
     def __extends__(self) -> cabc.Sequence[NotNullDomain]:
         return [TensorListDomain(self.inner, AxisOrdering.TEMPORAL)]
+
+
+class SpectrogramDomain(DTypeFamilyMixin, SizedListDomain):
+    "Real spectrogram, `Spatial[Temporal[float]]`, `[bins, frames]`, e.g. magnitude or log-mel."
+
+    family: DTypeFamily = dcls.field(default="float", init=False)
+    "Always float, complex later."
+
+    inner: SizedMixin = dcls.field(
+        default=TensorListDomain(ordering=AxisOrdering.TEMPORAL), init=False
+    )
+    "Frames."
+
+    ordering: AxisOrdering = dcls.field(default=AxisOrdering.SPATIAL, init=False)
+    "Frequency bins, spatial."
+
+    sample_rate: int = dcls.field(kw_only=True)
+    "Of the source wave."
+
+    def __str__(self) -> str:
+        return f"Spectrogram[{self.length}, {self.sample_rate}]"
+
+    @property
+    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+        return [SizedListDomain(self.inner, self.ordering, length=self.length)]

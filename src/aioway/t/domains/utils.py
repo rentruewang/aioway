@@ -8,6 +8,7 @@ from .tensors import (
     ScoreTensorDomain,
     SizedListDomain,
     SizedMixin,
+    SpectrogramDomain,
     TensorItemDomain,
     TensorListDomain,
     WaveDomain,
@@ -82,11 +83,10 @@ def wave(sample_rate: int) -> WaveDomain:
     return WaveDomain(sample_rate=sample_rate)
 
 
-def spectrogram(bins: int) -> SizedListDomain:
-    "`List[Temporal]`, `[bins, frames]`, e.g. Whisper's log-mel `input_features`."
+def spectrogram(bins: int, sample_rate: int) -> SpectrogramDomain:
+    "Real spectrogram, `[bins, frames]`, e.g. Whisper's log-mel `input_features`."
 
-    frames = TensorListDomain(ordering=AxisOrdering.TEMPORAL)
-    return SizedListDomain(frames, length=bins)
+    return SpectrogramDomain(length=bins, sample_rate=sample_rate)
 
 
 def tokens(vocab: int) -> TensorListDomain:
