@@ -18,9 +18,10 @@ __all__ = ["PyTreeCollate", "DEFAULT_COLLATE"]
 class PyTreeCollate[T = typing.Any]:
     """
     Collate trees of the same spec into 1 tree of that spec.
-    `is_leaf` decides the leaves (not decomposed further), `agg` combines the matching leaves.
 
-    Usage::
+    Flatten -> collate (`agg`) on leaves (by `is_leaf`) -> unflatten.
+
+    Example:
 
         collate = PyTreeCollate(lambda x: isinstance(x, torch.Tensor), torch.stack)
         collate([(x0, {"a": a0}), (x1, {"a": a1})])  # (stack(x0, x1), {"a": stack(a0, a1)})
