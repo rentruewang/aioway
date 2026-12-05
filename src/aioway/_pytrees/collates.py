@@ -47,8 +47,12 @@ class PyTreeCollate[T = typing.Any]:
         except ValueError:
             raise ValueError(f"Specs differ. Got {set(specs)}.") from None
 
-        # Aggregate the matching leaves, then reconstruct.
-        return tree_unflatten([self.agg(list(ls)) for ls in zip(*leaves)], spec)
+        # Aggregate the matching leaves, 1 by 1.
+        aggregated = []
+        for same_pos in zip(*leaves):
+            aggregated.append(self.agg(list(same_pos)))
+
+        return tree_unflatten(aggregated, spec)
 
 
 DEFAULT_COLLATE = PyTreeCollate(td.is_tensor_collection, torch.stack)
