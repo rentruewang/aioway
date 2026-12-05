@@ -5,24 +5,26 @@ import typing
 
 import torch
 
-from aioway.t.attrs import Attr, parse_attr
+from aioway._pytrees import PyTree, tree_flatten
+from aioway.t.attrs import parse_attr
 
 __all__ = ["TKey", "THash"]
 
 
 @dcls.dataclass(frozen=True)
 class TKey:
-    "Wraps a tensor as a key, hashing and comparing its content."
+    "Wraps a pytree of tensors (tensor, tensordict, tensorclass...) as a key, hashing and comparing its content."
 
-    tensor: torch.Tensor
+    tree: PyTree
 
     def __hash__(self) -> int:
-        "Hash of the tensor's attribute and content."
+        "Hash of the leaves' attributes and contents. The structure is left to `__eq__`."
 
-        return hash((self.attr, THash()(self.tensor)))
+        leaves, _ = tree_flatten(self.tree)
+        return hash(tuple((parse_attr(t), THash()(t)) for t in leaves))
 
     def __eq__(self, other) -> bool:
-        "Equal if the attributes and contents are equal."
+        "Equal if the structures, and the leaves' attributes and contents are equal."
 
         if isinstance(other, torch.Tensor):
             other = TKey(other)
@@ -30,19 +32,22 @@ class TKey:
         if not isinstance(other, TKey):
             return NotImplemented
 
-        if self.tensor is other.tensor:
+        if self.tree is other.tree:
             return True
 
-        if self.attr != other.attr:
+        leaves, self_spec = tree_flatten(self.tree)
+        others, other_spec = tree_flatten(other.tree)
+
+        if self_spec != other_spec:
             return False
 
-        return torch.equal(self.tensor, other.tensor)
+        for a, b in zip(leaves, others):
+            if parse_attr(a) != parse_attr(b):
+                return False
+            if not torch.equal(a, b):
+                return False
 
-    @property
-    def attr(self) -> Attr:
-        "The attribute of the tensor."
-
-        return parse_attr(self.tensor)
+        return True
 
 
 # Hashing. ====

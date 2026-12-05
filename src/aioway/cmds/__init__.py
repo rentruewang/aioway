@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 from .cmds import *
+from .dedups import *
 from .distills import *
 from .expls import *
 from .fits import *

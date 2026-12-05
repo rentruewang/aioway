@@ -58,11 +58,11 @@ class IdxDset[T](Dset[T], abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitem__(self, index: int, /):
+    def __getitem__(self, index: int, /) -> typing.Any:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitems__(self, index: IntArray, /):
+    def __getitems__(self, index: IntArray, /) -> typing.Any:
         raise NotImplementedError
 
     @typing.override
