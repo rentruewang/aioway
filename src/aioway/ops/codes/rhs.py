@@ -82,11 +82,8 @@ def _has_members(it: RhsItem, typ: type) -> bool:
     Effects reference objects that are not values (e.g. output of a function).
 
     For instance, `.zero_grad()` needs an optimizer, which cannot be stored in `vars`.
-
-    So here we check
-
-    so they can't be named by `vars`, but are rendered as `self.<member>`.
-    In a plain function (no `self`, `members` is `None`), skip to the generic fallback.
+    So here we check for presence of `.members` because it's the only other way
+    for us to access local scope that are not varaibles, for now.
     """
 
     return isinstance(it.op, typ) and it.members is not None
