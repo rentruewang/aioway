@@ -80,7 +80,7 @@ class Train:
             backward = ClipGradNormOp(backward, model, self.max_grad_norm)
         step = StepOp(backward, optimizer)
 
-        return OpFunc(GatherOp((step, value)))
+        return OpFunc(GatherOp((step, value)), "train_step")
 
 
 # eval ====
@@ -126,7 +126,7 @@ class Eval:
 
         logits = ModuleThunkOp(model, (_input("input"),), {})
         value = CallOp(loss, (logits, _input("target")), {})
-        return OpFunc(GatherOp((logits, value)))
+        return OpFunc(GatherOp((logits, value)), "eval_step")
 
 
 # helpers ====

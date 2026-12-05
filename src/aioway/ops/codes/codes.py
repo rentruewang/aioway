@@ -37,7 +37,7 @@ class CodeRender(typing.Protocol):
 def render_op_func(func: OpFunc, name: str = "forward") -> CodeRender:
     "Render the `OpFunc` as a python function."
     # No `modules`, there is no `self` in a plain function.
-    return _FunctionRenderer(func=func, vars=VarName(), fields=None, name=name)()
+    return _FunctionRenderer(func=func, vars=VarName(), members=None, name=name)()
 
 
 def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
@@ -45,7 +45,7 @@ def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
     vars = VarName()
     modules = VarName()
 
-    forward = _FunctionRenderer(func=func, vars=vars, fields=modules)()
+    forward = _FunctionRenderer(func=func, vars=vars, members=modules)()
     return _ModuleRenderer(
         name=name, modules=list(modules.vars.values()), forward=forward
     )
@@ -144,13 +144,13 @@ class _FunctionRenderer:
         self,
         func: OpFunc,
         vars: VarName,
-        fields: VarName | None,
+        members: VarName | None,
         name: str = "forward",
     ) -> None:
         "Render `func`, each statement is `LHS_RULES` + `RHS_RULES`."
         self._func = func
         self._vars = vars
-        self._self_fields = fields
+        self._members = members
         self._name = name
 
     @typing.final
@@ -178,9 +178,7 @@ class _FunctionRenderer:
         """
 
         # RHS first, s.t. an op that can't be rendered fails before being named.
-        if (
-            rhs := RHS_RULES(RhsItem(op, self.vars, self._self_fields))
-        ) is NotImplemented:
+        if (rhs := RHS_RULES(RhsItem(op, self.vars, self._members))) is NotImplemented:
             raise TypeError(f"Cannot render {type(op)=}.")
 
         if (lhs := LHS_RULES(LhsItem(op, self.vars, self.outputs))) is NotImplemented:

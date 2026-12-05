@@ -6,4 +6,5 @@ from .expls import *
 from .fits import *
 from .metrics import *
 from .nets import *
+from .op_funcs import *
 from .rewrites import *
