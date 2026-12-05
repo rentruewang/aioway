@@ -241,7 +241,9 @@ class TArr:
                 f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}."
             )
 
-        # First -> last: `(n, *rest) -> (*rest, n)`.
+        # TensorDict has `.batch_size`, but it requires first few dims to be the same, and don't care about last few dims.
+        # Here we are the opposite, last few dims is the same, first dim can be different.
+        # So, we do `movedim` last to first.
         self._chunks.append(chunk.movedim(0, -1))
         self._lens.append(len(chunk))
 
