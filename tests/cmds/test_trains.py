@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway.cmds import Eval, Train
+from aioway.cmds import Eval, FitIter, Train
 from aioway.cmds.nets import float_list
 from aioway.io import InputTarget, InputTargetLikeDset
 
@@ -60,8 +60,8 @@ def test_loss_goes_down(train: Train):
     evaluate = Eval(batch_size=32)
 
     before = evaluate(model, loss, dset)
-    for _ in range(5):
-        train(model, optimizer, loss, dset)
-    after = evaluate(model, loss, dset)
+    *_, after = FitIter(
+        model, optimizer, loss, dset, dset, train=train, eval=evaluate, epochs=5
+    )
 
     assert after < before

@@ -1,6 +1,8 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Convert an `OpFunc` to a `Cmd`: input `Op`s take `Dset`s, the output is a `Dset`."
+"Convert an `OpFunc` to a function: input `Op`s take `Dset`s, the output is a `Dset`."
+
+from collections import abc as cabc
 
 import numpy as np
 import tensordict as td
@@ -12,17 +14,17 @@ from aioway.io import IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
 from aioway.t import NotNullDomain, TArr
 
-from .cmds import Cmd, cmd
+from .cmds import func_cmd
 
 __all__ = ["op_cmd", "OpDset"]
 
 _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 
 
-@cmd()
-def op_cmd(func: OpFunc) -> Cmd:
+@func_cmd()
+def op_cmd(func: OpFunc) -> cabc.Callable[..., OpDset]:
     """
-    The `Cmd` of `func`, with the same name and signature.
+    The function of `func`, with the same name and signature.
     Each `Dset` argument is replaced by its batch (pytree replace), other arguments pass through.
     Calling it returns a lazy `OpDset`, use `OpDset.materialize` for the eager version.
     """
@@ -33,7 +35,7 @@ def op_cmd(func: OpFunc) -> Cmd:
     run.__name__ = run.__qualname__ = func.__name__
     run.__doc__ = op_cmd.__doc__
     setattr(run, "__signature__", func.__signature__)
-    return Cmd(run)
+    return run
 
 
 class OpDset(IdxDset):
