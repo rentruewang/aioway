@@ -110,6 +110,10 @@ class TDictList[T](cabc.MutableSequence[T]):
     def count(self, value: object) -> int:
         return sum(item is value for item in self)
 
+    @property
+    def batch_size(self) -> torch.Size:
+        return self.tdict.batch_size
+
     def _key(self, i: int) -> str:
         "Normalizes negative indices, raises `IndexError` if out of range."
 
@@ -211,7 +215,7 @@ class TArr:
 
         # Copies the rows into 1 chunk.
         rows = [self[j] for j in self._indices(i)]
-        return type(self)([torch.stack(rows) if rows else self._empty()])
+        return type(self)([torch.stack(rows) if rows else self._empty_chunk()])
 
     def __setitem__(self, i: int | slice | list[int], value: torch.Tensor) -> None:
         "Replace rows in place, never resizes. Writes through to the original chunks."
@@ -259,12 +263,24 @@ class TArr:
         r = range(len(self))
         return list(r[i]) if isinstance(i, slice) else [r[j] for j in i]
 
-    def _empty(self) -> torch.Tensor:
+    def _empty_chunk(self) -> torch.Tensor:
         "A chunk of length 0, same shape, dtype and device."
 
         ref = self._chunks[0]
-        shape = self._chunks.tdict.batch_size
+        shape = self._internal_shape
         return torch.empty(0, *shape, dtype=ref.dtype, device=ref.device)
+
+    @property
+    def _internal_shape(self):
+        return self._chunks.batch_size
+
+    @property
+    def shape(self) -> torch.Size:
+        return torch.Size([len(self), *self._internal_shape])
+
+    @property
+    def ndim(self) -> int:
+        return len(self.shape)
 
 
 class _Loc(typing.NamedTuple):
