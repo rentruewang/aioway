@@ -13,7 +13,21 @@ __all__ = ["Rule", "AdHocRule", "RuleList"]
 
 
 class Rule[I = typing.Any, O = typing.Any](typing.Protocol):
-    "Computes `O` from the `I` items it `handles`."
+    """
+    Computes `O` from the `I` items it `handles`.
+
+    A `RuleList` of rules is equivalent to::
+
+        def rules(item):
+            if rule_1.handles(item):
+                return rule_1.process(item)
+            if rule_2.handles(item):
+                return rule_2.process(item)
+            ...
+            return NotImplemented
+
+    So any context a rule needs can be saved as part of `item`.
+    """
 
     # Properties (read only) so that `NamedTuple` fields and methods both match.
     @property
@@ -84,3 +98,9 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
 
     def insert(self, index: int, value: Rule[I, O]) -> None:
         self._rules.insert(index, value)
+
+    def adhoc(
+        self, handles: cabc.Callable[[I], bool], process: cabc.Callable[[I], O]
+    ) -> None:
+        adhoc_rule = AdHocRule(handles=handles, process=process)
+        self.append(adhoc_rule)
