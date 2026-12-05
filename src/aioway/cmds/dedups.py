@@ -1,0 +1,66 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+"`Dedup`: remove duplicated rows of a dataset, batch by batch."
+
+import dataclasses as dcls
+import typing
+
+import numpy as np
+
+from aioway._pytrees import tree_map
+from aioway.cmds.cmds import iter_cmd
+from aioway.io import IdxDset
+from aioway.t.cols.keys import TKey
+
+__all__ = ["Dedup"]
+
+
+@iter_cmd()
+@dcls.dataclass(eq=False)
+class Dedup:
+    """
+    Yields `dset`'s batches without the rows seen before, the first one wins.
+    Same `__domain__` as `dset`. One step is one source batch, maybe empty.
+
+    Only the hashes and indices are kept, on a hash hit the earlier rows are fetched again.
+    """
+
+    dset: IdxDset
+    _: dcls.KW_ONLY
+    batch_size: int
+    _seen: dict[int, list[int]] = dcls.field(default_factory=dict, init=False)
+    "Hash of a kept row -> its indices in `dset`."
+    _pos: int = dcls.field(default=0, init=False)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> typing.Any:
+        if self._pos >= len(self.dset):
+            raise StopIteration
+
+        idx = np.arange(self._pos, min(self._pos + self.batch_size, len(self.dset)))
+        batch = self.dset.__getitems__(idx)
+        keep = [i for i, j in enumerate(idx) if self._add(self._row(batch, i), int(j))]
+
+        self._pos += len(idx)
+        return tree_map(lambda t: t[keep], batch)
+
+    def __length_hint__(self) -> int:
+        return -(-(len(self.dset) - self._pos) // self.batch_size)
+
+    def _add(self, row: typing.Any, index: int) -> bool:
+        "Record `row` at `index`, false if it's a duplicate."
+
+        key = TKey(row)
+        same = self._seen.setdefault(hash(key), [])
+
+        if any(key == TKey(self.dset[j]) for j in same):
+            return False
+
+        same.append(index)
+        return True
+
+    @staticmethod
+    def _row(batch: typing.Any, i: int) -> typing.Any:
+        return tree_map(lambda t: t[i], batch)
