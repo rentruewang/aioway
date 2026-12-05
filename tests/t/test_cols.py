@@ -11,6 +11,7 @@ from aioway.t import (
     BinaryTNode,
     LeafTNode,
     NaryTNode,
+    TArr,
     THash,
     TKey,
     TList,
@@ -180,6 +181,111 @@ class TestTList:
         assert isinstance(out, TList)
         assert len(out) == 2
         assert x not in out
+
+
+class TestTArr:
+    @pytest.fixture
+    def chunks(self) -> list[torch.Tensor]:
+        return [
+            torch.arange(15.0).view(3, 5),
+            torch.arange(15.0, 30.0).view(3, 5),
+            torch.arange(30.0, 35.0).view(1, 5),
+        ]
+
+    @pytest.fixture
+    def tarr(self, chunks) -> TArr:
+        return TArr(chunks)
+
+    def test_len_vs_tlist(self, chunks, tarr):
+        assert len(tarr) == 7
+        assert len(TList(chunks)) == 3
+
+    def test_matches_cat(self, chunks, tarr):
+        cat = torch.cat(chunks)
+        for i in range(len(tarr)):
+            assert torch.equal(tarr[i], cat[i])
+
+    def test_negative_index(self, chunks, tarr):
+        assert torch.equal(tarr[-1], torch.cat(chunks)[-1])
+
+    def test_out_of_range(self, tarr):
+        with pytest.raises(IndexError):
+            tarr[7]
+
+    @pytest.mark.parametrize("s", [slice(2, 6), slice(None, None, -2), slice(5, 2)])
+    def test_slice(self, chunks, tarr, s):
+        sliced = tarr[s]
+        expected = torch.cat(chunks)[list(range(7)[s])]
+        assert isinstance(sliced, TArr)
+        assert len(sliced) == len(expected)
+        for i in range(len(sliced)):
+            assert torch.equal(sliced[i], expected[i])
+
+    def test_list_index(self, chunks, tarr):
+        idx = [6, 0, -1, 3]
+        got = tarr[idx]
+        expected = torch.cat(chunks)[idx]
+        assert len(got) == 4
+        for i in range(len(got)):
+            assert torch.equal(got[i], expected[i])
+
+    def test_list_index_out_of_range(self, tarr):
+        with pytest.raises(IndexError):
+            tarr[[0, 7]]
+
+    def test_setitem_int(self, tarr):
+        tarr[4] = torch.full((5,), -1.0)
+        assert torch.equal(tarr[4], torch.full((5,), -1.0))
+
+    @pytest.mark.parametrize("i", [slice(2, 5), [6, 0, 3]])
+    def test_setitem_many(self, tarr, i):
+        n = len(tarr[i])
+        value = -torch.arange(n * 5.0).view(n, 5)
+        tarr[i] = value
+        got = tarr[i]
+        for k in range(n):
+            assert torch.equal(got[k], value[k])
+        assert len(tarr) == 7
+
+    def test_setitem_length_mismatch_raises(self, tarr):
+        with pytest.raises(ValueError):
+            tarr[2:5] = torch.zeros(2, 5)
+
+    def test_append(self, chunks, tarr):
+        tarr.append(torch.full((5,), -1.0))
+        assert len(tarr) == 8
+        assert torch.equal(tarr[-1], torch.full((5,), -1.0))
+        assert torch.equal(tarr[6], torch.cat(chunks)[6])
+
+    def test_extend(self, chunks, tarr):
+        tarr.extend(torch.zeros(2, 5))
+        assert len(tarr) == 9
+        assert torch.equal(tarr[8], torch.zeros(5))
+        assert torch.equal(tarr[6], torch.cat(chunks)[6])
+
+    @pytest.mark.parametrize(
+        "bad", [torch.zeros(2, 4), torch.zeros(5), torch.zeros(1, 5, 1)]
+    )
+    def test_extend_invalid_raises(self, tarr, bad):
+        with pytest.raises(ValueError):
+            tarr.extend(bad)
+
+    def test_1d_chunks(self):
+        tarr = TArr([torch.arange(3), torch.arange(3, 4)])
+        assert len(tarr) == 4
+        assert tarr[3].item() == 3
+
+    @pytest.mark.parametrize(
+        "chunks",
+        [
+            [],
+            [torch.zeros(3, 5), torch.zeros(1, 4)],
+            [torch.zeros(3, 5), torch.zeros(3)],
+        ],
+    )
+    def test_invalid_raises(self, chunks):
+        with pytest.raises(ValueError):
+            TArr(chunks)
 
 
 class TestTSet:

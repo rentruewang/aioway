@@ -14,7 +14,7 @@ from numpy import random as npr
 from rich import traceback
 from torch import cuda
 
-from aioway.t import fake_mode, real_mode, route_aten_mode
+from aioway.t import DecomposeAtenMode, RouteAtenMode, fake_mode, real_mode
 
 _PROJECT_ROOT = pathlib.Path(__file__).parent.parent.resolve()
 _REPO = git.Repo(_PROJECT_ROOT)
@@ -189,7 +189,7 @@ def batch_size(request: pytest.FixtureRequest) -> int:
 
 @pytest.fixture
 def fake_mode_on():
-    with fake_mode(), route_aten_mode.activate():
+    with fake_mode(), RouteAtenMode().activate(), DecomposeAtenMode().activate():
         yield
 
 
@@ -202,28 +202,3 @@ def real_mode_on():
 @pytest.fixture(params=[fake_mode_on.name, real_mode_on.name])
 def maybe_fake_mode_on(request: pytest.FixtureRequest):
     yield request.getfixturevalue(request.param)
-
-
-# WIP: `Faten` for all core aten ops ====
-
-
-def faten_call(*_):
-    pytest.xfail("WIP: `FATEN_CALL` for all core aten ops.")
-
-
-def faten_flops(*_):
-    pytest.xfail("WIP: `FATEN_FLOPS` for all core aten ops.")
-
-
-def faten_repr(*_):
-    pytest.xfail("WIP: `FATEN_REPR` for all core aten ops.")
-
-
-@pytest.fixture(autouse=True)
-def _xfail_fatens(monkeypatch: pytest.MonkeyPatch):
-    "Every test that goes through a `Faten` xfails."
-    from aioway.t.faten import calls, flops, reprs
-
-    monkeypatch.setattr(calls, "FATEN_CALL", faten_call)
-    monkeypatch.setattr(flops, "FATEN_FLOPS", faten_flops)
-    monkeypatch.setattr(reprs, "FATEN_REPR", faten_repr)

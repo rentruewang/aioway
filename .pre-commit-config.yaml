@@ -1,20 +1,26 @@
 repos:
-  - repo: local
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+
+  - repo: https://github.com/PyCQA/isort
+    rev: 10.0.0b3
     hooks:
       - id: isort
-        name: isort
-        entry: isort
-        language: system
-        types: [python]
 
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 26.10.1
+    hooks:
       - id: black
-        name: black
-        entry: black
-        language: system
-        types: [python]
 
-      - id: pyrefly
+  - repo: https://github.com/facebook/pyrefly-pre-commit
+    rev: 1.5.2
+    hooks:
+      - id: pyrefly-check
         name: pyrefly
-        entry: pyrefly check
         language: system
-        types: [python]
+        pass_filenames: false

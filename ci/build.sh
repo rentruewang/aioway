@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-echo $ $@
-$@
-echo
+source "$(dirname "$0")/common.sh"
+
+run pdm build
