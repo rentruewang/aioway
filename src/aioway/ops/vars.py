@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t import NotNullDomain, TensorDomain
+from aioway.t import PureDomain, TensorDomain
 
 from .ops import ExprOp
 
@@ -22,12 +22,12 @@ class ValueOp[T](ExprOp[T]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> NotNullDomain:
-        return NotNullDomain()
+    def _infer_domain(self) -> PureDomain:
+        return PureDomain()
 
     @typing.override
     def execute(self) -> T:
@@ -51,7 +51,7 @@ class TensorOp(ExprOp[torch.Tensor]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return []
 
     @typing.override

@@ -9,7 +9,7 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from aioway.t import FloatTensorDomain, IntTensorDomain, NotNullDomain, TensorDomain
+from aioway.t import FloatTensorDomain, IntTensorDomain, PureDomain, TensorDomain
 
 from .ops import ExprOp, Op
 from .scores import ScoreOp
@@ -242,7 +242,7 @@ class _UnaryModuleOpMixin[M: nn.Module](
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
     @typing.override
@@ -322,7 +322,7 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return [IntTensorDomain()]
 
     @typing.override
@@ -408,7 +408,7 @@ class SameShapeLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return [FloatTensorDomain(), FloatTensorDomain()]
 
 
@@ -423,5 +423,5 @@ class ClassLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return [FloatTensorDomain(), IntTensorDomain()]

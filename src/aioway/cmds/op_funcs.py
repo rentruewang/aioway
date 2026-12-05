@@ -10,9 +10,9 @@ import torch
 
 from aioway._pytrees import tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.io import IdxDset
+from aioway.io import ChunkDset, IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import NotNullDomain, TArr
+from aioway.t import PureDomain
 
 from .cmds import func_cmd
 
@@ -71,25 +71,22 @@ class OpDset(IdxDset):
             return self.func.output()
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         domain = self.func.output.__domain__
-        assert isinstance(domain, NotNullDomain)
+        assert isinstance(domain, PureDomain)
         return domain
 
     def materialize(self, batch_size: int) -> IdxDset:
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        chunks: list[torch.Tensor] = []
+        chunks = []
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
-            if not isinstance(out, torch.Tensor):
-                raise TypeError(f"Output must be a tensor. Got {type(out)=}.")
-
             # On cpu to prevent oom.
-            chunks.append(out.cpu())
+            chunks.append(tree_map_only(_TENSOR_TYPES, lambda t: t.cpu(), out))
 
-        return _TArrDset(TArr(chunks), self.__domain__)
+        return ChunkDset(chunks, self.__domain__)
 
     @property
     def func(self) -> OpFunc:
@@ -98,28 +95,3 @@ class OpDset(IdxDset):
     @property
     def bound(self) -> BoundArgs:
         return self._bound
-
-
-class _TArrDset(IdxDset):
-    "In memory `IdxDset` over a `TArr` (think of it as a non contiguous tensor)."
-
-    def __init__(self, arr: TArr, domain: NotNullDomain) -> None:
-        self._arr = arr
-        self._domain = domain
-
-    def __len__(self) -> int:
-        return len(self._arr)
-
-    def __getitem__(self, index: int, /) -> torch.Tensor:
-        return self._arr[index]
-
-    def __getitems__(self, index, /) -> torch.Tensor:
-        return torch.stack([self._arr[int(i)] for i in index])
-
-    @property
-    def __domain__(self) -> NotNullDomain:
-        return self._domain
-
-    @property
-    def arr(self) -> TArr:
-        return self._arr

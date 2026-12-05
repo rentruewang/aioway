@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import NotNullDomain, TDictDomain
+from aioway.t import PureDomain, TDictDomain
 
 from .dsets import Dset, IdxDset
 
@@ -97,12 +97,12 @@ class InputTargetLikeDset(IdxDset, abc.ABC):
 
     @property
     @abc.abstractmethod
-    def input_domain(self) -> NotNullDomain:
+    def input_domain(self) -> PureDomain:
         raise NotImplementedError
 
     @property
     @abc.abstractmethod
-    def target_domain(self) -> NotNullDomain:
+    def target_domain(self) -> PureDomain:
         raise NotImplementedError
 
 
@@ -131,9 +131,9 @@ class InputTargetDset(InputTargetLikeDset):
         return self._target
 
     @property
-    def input_domain(self) -> NotNullDomain:
+    def input_domain(self) -> PureDomain:
         return self.input.__domain__
 
     @property
-    def target_domain(self) -> NotNullDomain:
+    def target_domain(self) -> PureDomain:
         return self.target.__domain__

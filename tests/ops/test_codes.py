@@ -16,14 +16,14 @@ from aioway.ops import (
     TrainStepOp,
     VarName,
 )
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 
 def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
     loss = CallOp(
-        torch.sum, (FuncInputOp(param=Param.build("x"), domain=NotNullDomain()),), {}
+        torch.sum, (FuncInputOp(param=Param.build("x"), domain=PureDomain()),), {}
     )
     backward = BackwardOp(loss, net)
     return loss, [

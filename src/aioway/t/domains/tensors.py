@@ -17,7 +17,7 @@ import torch
 
 from aioway.t.attrs import DTypeFamily, Shape, parse_attr
 
-from .domains import Extends, InvalidValueForDomain, NotNullDomain
+from .domains import Extends, InvalidValueForDomain, PureDomain
 
 __all__ = [
     "TensorDomain",
@@ -43,12 +43,12 @@ __all__ = [
 # Tensors ====
 
 
-class TensorDomain(NotNullDomain[torch.Tensor]):
+class TensorDomain(PureDomain[torch.Tensor]):
     "Any tensor."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         if not isinstance(obj, torch.Tensor):
@@ -85,7 +85,7 @@ class TensorItemDomain(SizedMixin):
     "A 0D tensor per example, where sized lists end."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
     @property
@@ -150,7 +150,7 @@ class IntTensorDomain(DTypeFamilyMixin):
     "Always int."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
 
@@ -161,7 +161,7 @@ class FloatTensorDomain(DTypeFamilyMixin):
     "Always float."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
 
@@ -169,7 +169,7 @@ class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
     "A float item per example, e.g. a loss."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [FloatTensorDomain(), TensorItemDomain()]
 
 
@@ -212,12 +212,12 @@ class AxisOrdering(Extends, enum.Enum):
         return [] if self is AxisOrdering.RANDOM else [AxisOrdering.RANDOM]
 
 
-class ListDomain(NotNullDomain):
+class ListDomain(PureDomain):
     """
     A mixin for `inner` values in order, contiguous or not.
     """
 
-    inner: NotNullDomain = NotNullDomain()
+    inner: PureDomain = PureDomain()
     "The type for the elements."
 
     ordering: AxisOrdering = AxisOrdering.RANDOM
@@ -235,7 +235,7 @@ class TensorListDomain(ListDomain, SizedMixin):
     "Tensor lists nest sized domains, ending with an item."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
     @property
@@ -273,7 +273,7 @@ class SizedListDomain(TensorListDomain):
         return str(self.inner) + f"[{self.length}]"
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorListDomain(self.inner, self.ordering)]
 
     @property
@@ -307,7 +307,7 @@ class WaveDomain(DTypeFamilyMixin, TensorListDomain):
         return f"Wave[{self.sample_rate}]"
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [TensorListDomain(self.inner, AxisOrdering.TEMPORAL)]
 
 
@@ -332,5 +332,5 @@ class SpectrogramDomain(DTypeFamilyMixin, SizedListDomain):
         return f"Spectrogram[{self.length}, {self.sample_rate}]"
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [SizedListDomain(self.inner, self.ordering, length=self.length)]

@@ -8,7 +8,7 @@ import numpy as np
 from torch.utils import data as du
 
 from aioway._utils import IntArray
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 __all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
 
@@ -22,7 +22,7 @@ class Dset[T](abc.ABC):
 
     @property
     @abc.abstractmethod
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         "The domain of the data."
 
         raise NotImplementedError
@@ -76,7 +76,7 @@ class DatasetIdxDset[T](IdxDset[T]):
     """
 
     def __init__(
-        self, dataset: du.Dataset[T], domain: NotNullDomain, collate_fn=None
+        self, dataset: du.Dataset[T], domain: PureDomain, collate_fn=None
     ) -> None:
         self._dataset = dataset
         self._domain = domain
@@ -99,7 +99,7 @@ class DatasetIdxDset[T](IdxDset[T]):
         return self
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         return self._domain
 
     @property
@@ -133,7 +133,7 @@ class _IdxDataset(du.Dataset):
         return self.dset.__getitems__(np.asarray(index))
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         return self.dset.__domain__
 
     @property
@@ -175,7 +175,7 @@ class _IterDataset(du.IterableDataset):
         yield from self.dset
 
     @property
-    def __domain__(self) -> NotNullDomain:
+    def __domain__(self) -> PureDomain:
         return self.dset.__domain__
 
     @property

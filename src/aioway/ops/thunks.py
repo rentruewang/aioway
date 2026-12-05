@@ -8,7 +8,7 @@ from torch import nn
 
 from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
-from aioway.t import NotNullDomain
+from aioway.t import PureDomain
 
 from ._utils import exec_nested_ops
 from .ops import ExprOp
@@ -38,12 +38,12 @@ class CallOp[F: cabc.Callable](ExprOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain() for _ in self.__deps__]
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain() for _ in self.__deps__]
 
     @typing.override
-    def _infer_domain(self) -> NotNullDomain:
-        return NotNullDomain()
+    def _infer_domain(self) -> PureDomain:
+        return PureDomain()
 
     @typing.override
     def execute(self):

@@ -18,6 +18,7 @@ from aioway.t import (
     TSet,
     UnaryTNode,
     is_tensor_container,
+    is_tensor_or_none_container,
 )
 
 
@@ -468,3 +469,18 @@ class _Point(td.TensorClass):
 )
 def test_is_tensor_container(make, expected):
     assert is_tensor_container(make(torch.ones(2))) == expected
+
+
+@pytest.mark.parametrize(
+    "make, expected",
+    [
+        (lambda t: t, True),
+        (lambda t: td.TensorDict(a=t), True),
+        (lambda t: (t, None), True),
+        (lambda t: {"a": None}, True),
+        (lambda t: [t, 1], False),
+        (lambda t: None, False),
+    ],
+)
+def test_is_tensor_or_none_container(make, expected):
+    assert is_tensor_or_none_container(make(torch.ones(2))) == expected

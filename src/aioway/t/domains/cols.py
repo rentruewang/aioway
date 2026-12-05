@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from aioway.t.cols import TList, TNode, TSet
 
-from .domains import InvalidValueForDomain, NotNullDomain
+from .domains import InvalidValueForDomain, PureDomain
 from .tensors import ListDomain
 
 __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]
@@ -16,8 +16,8 @@ class TListDomain(ListDomain):
     "A `TList` whose items are all in `inner`, each its own tensor."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     def check_type(self, obj: TList, /) -> None:
         super().check_type(obj)
@@ -33,15 +33,15 @@ class TListDomain(ListDomain):
             self.inner.check_data(item)
 
 
-class TSetDomain(NotNullDomain[TSet]):
+class TSetDomain(PureDomain[TSet]):
     "A `TSet` whose items are all in `inner`."
 
-    inner: NotNullDomain = NotNullDomain()
+    inner: PureDomain = PureDomain()
     "The type for the elements."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     def check_type(self, obj: TSet, /) -> None:
         super().check_type(obj)
@@ -57,15 +57,15 @@ class TSetDomain(NotNullDomain[TSet]):
             self.inner.check_data(item)
 
 
-class TNodeDomain(NotNullDomain[TNode]):
+class TNodeDomain(PureDomain[TNode]):
     "A `TNode` tree whose every node's `data` is in `data`."
 
-    data: NotNullDomain = NotNullDomain()
+    data: PureDomain = PureDomain()
     "The domain of each node's `data`, usually a `TDictDomain`."
 
     @property
-    def __extends__(self) -> cabc.Sequence[NotNullDomain]:
-        return [NotNullDomain()]
+    def __extends__(self) -> cabc.Sequence[PureDomain]:
+        return [PureDomain()]
 
     def check_type(self, obj: TNode, /) -> None:
         super().check_type(obj)
