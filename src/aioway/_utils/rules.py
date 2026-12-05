@@ -98,3 +98,9 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
 
     def insert(self, index: int, value: Rule[I, O]) -> None:
         self._rules.insert(index, value)
+
+    def adhoc(
+        self, handles: cabc.Callable[[I], bool], process: cabc.Callable[[I], O]
+    ) -> None:
+        adhoc_rule = AdHocRule(handles=handles, process=process)
+        self.append(adhoc_rule)

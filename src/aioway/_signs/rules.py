@@ -8,7 +8,7 @@ from collections import abc as cabc
 from torch import overrides
 from torch.fx import operator_schemas
 
-from aioway._utils import AdHocRule, Rule, RuleList
+from aioway._utils import Rule, RuleList
 from aioway.t import is_op_overload, is_torch_function
 
 from .signs import Sign
@@ -33,7 +33,7 @@ def register_adhoc_signatures[F: cabc.Callable](
 
     def decorator(stub: F) -> F:
         sign = Sign.from_callable(stub)
-        SIGN_RULES.append(AdHocRule(handles, lambda _: sign))
+        SIGN_RULES.adhoc(handles, lambda _: sign)
         return stub
 
     return decorator
@@ -61,7 +61,7 @@ def _op_overload_sign(op: cabc.Callable) -> Sign:
 
 
 # Torch builtins are not inspectable, so use the testing overrides' dummies.
-SIGN_RULES.append(AdHocRule(_is_torch_builtin, _torch_builtin_sign))
+SIGN_RULES.adhoc(_is_torch_builtin, _torch_builtin_sign)
 
 # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
-SIGN_RULES.append(AdHocRule(is_op_overload, _op_overload_sign))
+SIGN_RULES.adhoc(is_op_overload, _op_overload_sign)

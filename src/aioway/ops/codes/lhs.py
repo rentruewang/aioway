@@ -4,7 +4,7 @@
 
 import typing
 
-from aioway._utils import AdHocRule, RuleList
+from aioway._utils import RuleList
 from aioway.ops.ops import EffectOp, Op
 
 lazy from .codes import VarName
@@ -35,9 +35,9 @@ def _assignment(it: LhsItem) -> str:
 # Registering ====
 
 
-LHS_RULES.append(AdHocRule(lambda it: it.op is it.output, lambda _: "return "))
+LHS_RULES.adhoc(lambda it: it.op is it.output, lambda _: "return ")
 
 # Effects return `None`, no LHS.
-LHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, EffectOp), lambda _: ""))
+LHS_RULES.adhoc(lambda it: isinstance(it.op, EffectOp), lambda _: "")
 
-LHS_RULES.append(AdHocRule(lambda _: True, _assignment))
+LHS_RULES.adhoc(lambda _: True, _assignment)

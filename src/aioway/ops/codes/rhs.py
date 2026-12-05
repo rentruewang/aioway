@@ -10,7 +10,7 @@ so these only render the RHS, no special case per op kind.
 import typing
 
 from aioway._pytrees import tree_map_only
-from aioway._utils import AdHocRule, RuleList, render_fcall
+from aioway._utils import RuleList, render_fcall
 from aioway.ops.funcs import FuncInputOp
 from aioway.ops.gathers import GatherOp
 from aioway.ops.ops import EffectOp, Op
@@ -76,13 +76,13 @@ def _is_input(it: RhsItem) -> bool:
 # Registering ====
 
 # Modules first, `ModuleThunkOp` is a `CallOp`.
-RHS_RULES.append(AdHocRule(_is_module_op, _module_rhs))
+RHS_RULES.adhoc(_is_module_op, _module_rhs)
 
 
-RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs))
+RHS_RULES.adhoc(lambda it: isinstance(it.op, CallOp), _call_rhs)
 
 
-RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs))
+RHS_RULES.adhoc(lambda it: isinstance(it.op, GatherOp), _gather_rhs)
 
 # E.g. the output is an input.
-RHS_RULES.append(AdHocRule(_is_input, lambda it: it.vars[it.op]))
+RHS_RULES.adhoc(_is_input, lambda it: it.vars[it.op])
