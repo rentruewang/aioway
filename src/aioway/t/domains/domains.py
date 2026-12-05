@@ -231,7 +231,7 @@ def _field_is_covariant(ours, theirs) -> bool:
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
-    Either `PureDomain` or `UnitDomain`.
+    Either `NotNullDomain` or `UnitDomain`.
     """
 
     def __str__(self) -> str:
