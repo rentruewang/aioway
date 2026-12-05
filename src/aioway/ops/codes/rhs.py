@@ -1,0 +1,78 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+"""
+The RHS of a statement, an expression, e.g. `torch.add(a, b)`.
+
+A statement and the `return` only differ by the LHS, `var = <rhs>` vs `return <rhs>`,
+so these only render the RHS, no special case per op kind.
+"""
+
+import typing
+
+from aioway._pytrees import tree_map_only
+from aioway._utils import AdHocRule, RuleList, render_fcall
+from aioway.t import render_torch_func_name
+
+from ..funcs import FuncInputOp
+from ..gathers import GatherOp
+from ..ops import Op
+from ..thunks import CallOp, ModuleThunkOp
+lazy from .codes import VarName
+
+__all__ = ["RHS_RULES", "RhsItem"]
+
+
+class RhsItem(typing.NamedTuple):
+    "The op to render the RHS for, with its context."
+
+    op: Op
+    "The op of the statement."
+
+    vars: VarName
+    "The (local) variable manager."
+
+    modules: VarName | None
+    "The `self.<name>` manager for modules, `None` if there is no `self`."
+
+
+def _fcall(func_name: str, it: RhsItem) -> str:
+    "`func(...)`, for ops that are a single call."
+    assert isinstance(it.op, CallOp)
+    args = tree_map_only(Op, it.vars.__getitem__, it.op.args)
+    kwargs = tree_map_only(Op, it.vars.__getitem__, it.op.kwargs)
+    return render_fcall(func_name, *args, **kwargs)
+
+
+def _module_rhs(it: RhsItem) -> str:
+    "`self.<module>(...)`."
+    assert isinstance(it.op, ModuleThunkOp) and it.modules is not None
+    return _fcall("self." + it.modules.get_or_name(it.op.net), it)
+
+
+def _call_rhs(it: RhsItem) -> str:
+    "`torch.func(...)`."
+    assert isinstance(it.op, CallOp)
+    return _fcall(render_torch_func_name(it.op.func), it)
+
+
+def _gather_rhs(it: RhsItem) -> str:
+    "`(a, b, ...)`."
+    assert isinstance(it.op, GatherOp)
+    names = [it.vars[o] for o in it.op.ops]
+    return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
+
+
+RHS_RULES: RuleList[RhsItem, str] = RuleList(
+    [
+        # Modules first, `ModuleThunkOp` is a `CallOp`.
+        AdHocRule(
+            lambda it: isinstance(it.op, ModuleThunkOp) and it.modules is not None,
+            _module_rhs,
+        ),
+        AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs),
+        AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs),
+        # E.g. the output is an input.
+        AdHocRule(lambda it: isinstance(it.op, FuncInputOp), lambda it: it.vars[it.op]),
+    ]
+)
+"The RHS rules, tried in order."

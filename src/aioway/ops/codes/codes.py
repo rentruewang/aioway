@@ -1,6 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import abc
 import dataclasses as dcls
 import functools
 import itertools
@@ -13,14 +12,14 @@ import loguru as L
 import torch
 from rich import syntax
 
-from aioway._pytrees import keystr, tree_flatten_with_path, tree_map_only
+from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import Sign
-from aioway._utils import AnyDict, any_dict, render_fcall
-from aioway.t import render_torch_func_name
+from aioway._utils import AnyDict, any_dict
 
-from .funcs import FuncInputOp, OpFunc
-from .ops import Op
-from .thunks import CallOp, ModuleThunkOp
+from ..funcs import FuncInputOp, OpFunc
+from ..ops import Op
+from .lhs import LHS_RULES, LhsItem
+from .rhs import RHS_RULES, RhsItem
 
 __all__ = ["CodeRender", "render_op_func", "render_op_module", "VarName"]
 
@@ -37,8 +36,8 @@ class CodeRender(typing.Protocol):
 
 def render_op_func(func: OpFunc, name: str = "forward") -> CodeRender:
     "Render the `OpFunc` as a python function."
-    stmt_print = CallStmtPrint(vars=VarName())
-    return _FunctionRenderer(func=func, stmt_print=stmt_print, name=name)()
+    # No `modules`, there is no `self` in a plain function.
+    return _FunctionRenderer(func=func, vars=VarName(), modules=None, name=name)()
 
 
 def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
@@ -46,16 +45,7 @@ def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
     vars = VarName()
     modules = VarName()
 
-    # Modules first, they are checked in order.
-    stmt_print = StmtSwitch(
-        vars=vars,
-        cases=[
-            ModuleStmtPrint(vars=vars, modules=modules),
-            CallStmtPrint(vars=vars),
-        ],
-    )
-
-    forward = _FunctionRenderer(func=func, stmt_print=stmt_print)()
+    forward = _FunctionRenderer(func=func, vars=vars, modules=modules)()
     return _ModuleRenderer(
         name=name, modules=list(modules._vars.values()), forward=forward
     )
@@ -136,116 +126,7 @@ class VarName:
         return f"{prefix}_{next_int}"
 
 
-# Print line ====
-
-
-@dcls.dataclass(frozen=True)
-class StmtCodePrint[T: Op = typing.Any](abc.ABC):
-    """
-    Render an op as a statement. One implementation per kind of op.
-    """
-
-    vars: VarName
-    "The (local) variable manager."
-
-    @abc.abstractmethod
-    def __call__(self, op: T) -> str:
-        "Convert an op to a statement."
-
-        raise NotImplementedError
-
-    @property
-    @abc.abstractmethod
-    def op_type(self) -> type[T]:
-        "The kind of op this renders."
-
-        raise NotImplementedError
-
-
-class _FcallMixin(abc.ABC):
-    """
-    Mixin rendering an op as `lhs = func(...)`, for ops that are a single call.
-    """
-
-    vars: VarName
-
-    def __call__(self, op: CallOp) -> str:
-        "Convert an op to a `lhs = func(...)` statement."
-        # First, s.t. an op of the wrong kind fails here.
-        func_name = self.func_name(op)
-
-        args = tree_map_only(Op, self.vars.__getitem__, op.args)
-        kwargs = tree_map_only(Op, self.vars.__getitem__, op.kwargs)
-
-        lhs = self.vars.get_or_name(op)
-
-        return lhs + " = " + render_fcall(func_name, *args, **kwargs)
-
-    @abc.abstractmethod
-    def func_name(self, op: CallOp) -> str:
-        "The name of the function the op calls."
-
-        raise NotImplementedError
-
-
-@dcls.dataclass(frozen=True)
-class CallStmtPrint(_FcallMixin, StmtCodePrint[CallOp]):
-    """
-    Render a `CallOp` as a `func(...)` statement.
-    """
-
-    @property
-    def op_type(self) -> type[CallOp]:
-        "Renders `CallOp`."
-        return CallOp
-
-    def func_name(self, op: CallOp) -> str:
-        "The torch function's name."
-        assert isinstance(op, CallOp), f"Cannot render {type(op)=}."
-        return render_torch_func_name(op.func)
-
-
-@dcls.dataclass(frozen=True)
-class ModuleStmtPrint(_FcallMixin, StmtCodePrint[ModuleThunkOp]):
-    """
-    Render a `ModuleThunkOp` as a `self.<module>(...)` statement.
-    """
-
-    modules: VarName
-    "The `self.<name>` manager, for modules."
-
-    @property
-    def op_type(self) -> type[ModuleThunkOp]:
-        "Renders `ModuleThunkOp`."
-        return ModuleThunkOp
-
-    def func_name(self, op: CallOp) -> str:
-        "The module's name, `self.<module>`."
-        assert isinstance(op, ModuleThunkOp), f"Cannot render {type(op)=}."
-        return "self." + self.modules.get_or_name(op.net)
-
-
-@dcls.dataclass(frozen=True)
-class StmtSwitch(StmtCodePrint[Op]):
-    """
-    Render each op with the first of `cases` that handles its type.
-    """
-
-    cases: list[StmtCodePrint]
-    "The printers, checked in order."
-
-    @property
-    def op_type(self) -> type[Op]:
-        "Renders any op, given a printer in `cases` for it."
-        return Op
-
-    def __call__(self, op: Op) -> str:
-        "Render with the first printer whose `op_type` matches."
-        for case in self.cases:
-            if isinstance(op, case.op_type):
-                return case(op)
-
-        raise TypeError(f"Cannot render {type(op)=}.")
+# The function renderer ====
 
 
 class _FunctionRenderer:
@@ -262,12 +143,14 @@ class _FunctionRenderer:
     def __init__(
         self,
         func: OpFunc,
-        stmt_print: StmtCodePrint,
+        vars: VarName,
+        modules: VarName | None,
         name: str = "forward",
     ) -> None:
-        "Render `func`, with `stmt_print` for each statement."
+        "Render `func`, each statement is `LHS_RULES` + `RHS_RULES`."
         self._func = func
-        self._stmt_print = stmt_print
+        self._vars = vars
+        self._modules = modules
         self._name = name
 
     @typing.final
@@ -279,22 +162,29 @@ class _FunctionRenderer:
 
         L.logger.debug("Prepare walking the {} instructions.", len(self.instrs))
 
-        # Render the steps one by one in topo sorted order.
-        body_lines = [self._stmt_print(op) for op in self.instrs]
-
-        L.logger.debug("Preparing the output.")
+        # Render the steps one by one in topo sorted order, the last is the `return`.
+        body_lines = [self._stmt(op) for op in self.instrs]
 
         return _FuncRender(
-            name=self._name,
-            params=self.func.signature,
-            lines=body_lines,
-            returns=self._render_return_obj_init(),
+            name=self._name, params=self.func.signature, lines=body_lines
         )
+
+    def _stmt(self, op: Op) -> str:
+        "The statement, `lhs` + `rhs`."
+
+        # RHS first, s.t. an op that can't be rendered fails before being named.
+        if (rhs := RHS_RULES(RhsItem(op, self.vars, self._modules))) is NotImplemented:
+            raise TypeError(f"Cannot render {type(op)=}.")
+
+        if (lhs := LHS_RULES(LhsItem(op, self.vars, self.outputs))) is NotImplemented:
+            raise TypeError(f"No LHS for {type(op)=}.")
+
+        return lhs + rhs
 
     @property
     def vars(self) -> VarName:
-        "The variable manager, from the strategy."
-        return self._stmt_print.vars
+        "The variable manager."
+        return self._vars
 
     @property
     def func(self) -> OpFunc:
@@ -308,8 +198,12 @@ class _FunctionRenderer:
 
     @property
     def instrs(self) -> list[Op]:
-        "The ops rendered as statements, i.e. all but the inputs."
-        return [op for op in self.ops if not isinstance(op, FuncInputOp)]
+        "The ops rendered as statements, all but the inputs. The output (last) always is."
+        return [
+            op
+            for op in self.ops
+            if not isinstance(op, FuncInputOp) or op is self.outputs
+        ]
 
     @property
     def inputs(self) -> list[FuncInputOp]:
@@ -320,54 +214,6 @@ class _FunctionRenderer:
     def outputs(self):
         "The function's output."
         return self.func.output
-
-    def _render_return_obj_init(self) -> str:
-        "Render the output as the `return` expression."
-
-        # No pytree decomposition because some values we want may be decomposed.
-        # E.g. mapping will not show up if we use pytree.
-        def render(obj) -> str:
-            "Render `obj`, decomposing containers until a named object."
-            # If the object is named, stop decomposing.
-            if obj in self.vars:
-                return self.vars[obj]
-
-            # Tensors must be input or indexed already.
-            if isinstance(obj, torch.Tensor):
-                return self.vars[obj]
-
-            if isinstance(obj, cabc.Mapping):
-                builder = ["{"]
-                for key, val in obj.items():
-                    render_val = render(val)
-                    builder.append(f"{key!r}:{render_val}")
-                    builder.append(",")
-
-                # Drop the `,`, but be careful about empty dicts.
-                if len(builder) > 1:
-                    assert builder[-1] == ","
-                    builder.pop()
-                builder.append("}")
-                return "".join(builder)
-
-            if isinstance(obj, cabc.Set):
-                body = ", ".join(render(elem) for elem in obj)
-                return "{" + body + "}"
-
-            if isinstance(obj, cabc.Sequence):
-                body = ", ".join(render(elem) for elem in obj)
-                return "[" + body + "]"
-
-            if dcls.is_dataclass(obj):
-                obj_type = type(obj).__name__
-                fields = dcls.fields(obj)
-                body = ",".join(f"{f.name}={getattr(obj,f.name)}" for f in fields)
-                return obj_type + "(" + body + ")"
-
-            # Default, I give up trying.
-            return repr(obj)
-
-        return render(self.outputs)
 
 
 # Convenient object that can be used in different contexts ====
@@ -384,10 +230,7 @@ class _FuncRender:
     "The function signature."
 
     lines: list[str]
-    "The body statements."
-
-    returns: str
-    "The `return` expression."
+    "The body statements, the last is the `return`."
 
     def __str__(self) -> str:
         "The function's source code."
@@ -395,7 +238,6 @@ class _FuncRender:
             name=self.name,
             param_list=str(self.params),
             body=self.lines,
-            returns=self.returns,
         )
 
     def __rich__(self):
@@ -422,7 +264,6 @@ class _ModuleRenderer:
             name=self.forward.name,
             param_list=_with_self(str(self.forward.params)),
             body=self.forward.lines,
-            returns=self.forward.returns,
         )
         return _module_renderer()(name=self.name, modules=self.modules, forward=forward)
 
@@ -464,7 +305,6 @@ def _function_template():
             {% for line in body %}
             {{ line }}
             {% endfor %}
-            return {{ returns }}
 """)
 
 
