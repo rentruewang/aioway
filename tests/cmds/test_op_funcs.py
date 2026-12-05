@@ -81,6 +81,28 @@ def test_non_dset_arg_passes_through(add: Cmd):
     tt.assert_close(out.__getitems__([0, 2]), torch.tensor([10.0, 12.0]))
 
 
+def test_length_mismatch_raises(add: Cmd):
+    with pytest.raises(ValueError):
+        add(_arange(3), _arange(4))
+
+
+def test_no_dset_raises(add: Cmd):
+    with pytest.raises(ValueError):
+        add(torch.tensor(1.0), torch.tensor(2.0))
+
+
+def test_bad_args_raise(add: Cmd):
+    with pytest.raises(TypeError):
+        add(_arange(3))
+
+
+def test_gather_output():
+    pair = op_cmd(OpFunc(GatherOp((_inp("a"), _inp("b"))), "pair"))
+    a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
+    tt.assert_close(a, torch.tensor([0.0, 2.0]))
+    tt.assert_close(b, torch.zeros(2))
+
+
 class TestMaterialize:
     def test_matches_lazy(self, add: Cmd):
         lazy = add(_arange(7), _arange(7))
@@ -118,25 +140,3 @@ class TestMaterialize:
         tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
         with pytest.raises(InvalidValueForDomain):
             tolist(_arange(3)).materialize(batch_size=2)
-
-
-def test_length_mismatch_raises(add: Cmd):
-    with pytest.raises(ValueError):
-        add(_arange(3), _arange(4))
-
-
-def test_no_dset_raises(add: Cmd):
-    with pytest.raises(ValueError):
-        add(torch.tensor(1.0), torch.tensor(2.0))
-
-
-def test_bad_args_raise(add: Cmd):
-    with pytest.raises(TypeError):
-        add(_arange(3))
-
-
-def test_gather_output():
-    pair = op_cmd(OpFunc(GatherOp((_inp("a"), _inp("b"))), "pair"))
-    a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
-    tt.assert_close(a, torch.tensor([0.0, 2.0]))
-    tt.assert_close(b, torch.zeros(2))
