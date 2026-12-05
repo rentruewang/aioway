@@ -8,17 +8,11 @@ import numpy as np
 import tensordict as td
 import torch
 
-from aioway._pytrees import (
-    DEFAULT_COLLATE,
-    tree_leaves,
-    tree_leaves_typed,
-    tree_map,
-    tree_map_only,
-)
+from aioway._pytrees import tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.io import IdxDset
+from aioway.io import ChunkDset, IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import NotNullDomain, is_tensor_container
+from aioway.t import NotNullDomain
 
 from .cmds import func_cmd
 
@@ -89,11 +83,8 @@ class OpDset(IdxDset):
         chunks = []
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
-            if not is_tensor_container(out):
-                raise TypeError(f"Output must be a tensor container. Got {type(out)=}.")
-
             # On cpu to prevent oom.
-            chunks.append(tree_map(lambda t: t.cpu(), out, is_leaf=_is_leaf))
+            chunks.append(tree_map_only(_TENSOR_TYPES, lambda t: t.cpu(), out))
 
         return ChunkDset(chunks, self.__domain__)
 
@@ -104,38 +95,3 @@ class OpDset(IdxDset):
     @property
     def bound(self) -> BoundArgs:
         return self._bound
-
-
-class ChunkDset(IdxDset):
-    "In memory `IdxDset` over tensor container chunks, routing each index to its chunk."
-
-    def __init__(self, chunks: list, domain: NotNullDomain) -> None:
-        self._chunks = chunks
-        self._domain = domain
-        self._ends = np.cumsum([_cont_len(c) for c in chunks])
-
-    def __len__(self) -> int:
-        return int(self._ends[-1]) if len(self._ends) else 0
-
-    def __getitem__(self, index: int, /):
-        # Normalizes negative indices, raises `IndexError` if out of range.
-        index = range(len(self))[index]
-        chunk = int(np.searchsorted(self._ends, index, side="right"))
-        offset = index - (int(self._ends[chunk - 1]) if chunk else 0)
-        return tree_map(lambda t: t[offset], self._chunks[chunk], is_leaf=_is_leaf)
-
-    def __getitems__(self, index, /):
-        return DEFAULT_COLLATE([self[int(i)] for i in index])
-
-    @property
-    def __domain__(self) -> NotNullDomain:
-        return self._domain
-
-
-def _is_leaf(x: object) -> bool:
-    # Index tensordicts as a whole, not leaf by leaf.
-    return isinstance(x, _TENSOR_TYPES)
-
-
-def _cont_len(cont) -> int:
-    return len(tree_leaves(cont, is_leaf=_is_leaf)[0])

@@ -7,7 +7,11 @@ import torch
 
 from aioway._pytrees import tree_all
 
-__all__ = ["register_tensor_container", "is_tensor_container"]
+__all__ = [
+    "register_tensor_container",
+    "is_tensor_container",
+    "is_tensor_or_none_container",
+]
 
 _REGISTRY: set[type] = set()
 "Types registered as tensor containers."
@@ -37,3 +41,18 @@ def is_tensor_container(obj: object) -> bool:
         return True
 
     return tree_all(lambda x: isinstance(x, torch.Tensor), obj)
+
+
+def is_tensor_or_none_container(obj: object) -> bool:
+    """
+    If `obj` is a tensor container, or a pytree whose leaves are tensors or `None`.
+    `None` itself is not, it belongs to `UnitDomain`.
+    """
+
+    if obj is None:
+        return False
+
+    if is_tensor_container(obj):
+        return True
+
+    return tree_all(lambda x: x is None or isinstance(x, torch.Tensor), obj)

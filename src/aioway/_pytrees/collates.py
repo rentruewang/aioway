@@ -18,6 +18,7 @@ class PyTreeCollate:
     """
     Collate trees of the same spec into 1 tree of that spec.
     `agg` combines the matching leaves of every tree, e.g. `torch.stack`.
+    A leaf that is `None` in every tree stays `None`.
 
     Usage::
 
@@ -42,7 +43,13 @@ class PyTreeCollate:
             raise ValueError(f"Specs differ. Got {set(specs)}.") from None
 
         # Aggregate the matching leaves, then reconstruct.
-        return tree_unflatten([self.agg(list(ls)) for ls in zip(*leaves)], spec)
+        return tree_unflatten([self._agg_leaves(list(ls)) for ls in zip(*leaves)], spec)
+
+    def _agg_leaves(self, leaves: list) -> torch.Tensor | None:
+        if all(leaf is None for leaf in leaves):
+            return None
+
+        return self.agg(leaves)
 
 
 DEFAULT_COLLATE = PyTreeCollate(torch.stack)

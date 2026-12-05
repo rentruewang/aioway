@@ -7,7 +7,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-from aioway.t.cols import is_tensor_container
+from aioway.t.cols import is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
 __all__ = [
@@ -146,7 +146,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
 class NotNullDomain[T = typing.Any](Domain[T]):
     """
-    Any non null value, i.e. a tensor container.
+    Any non null value, i.e. a tensor container, whose leaves may be `None`.
     The base of the data domains.
     """
 
@@ -155,7 +155,7 @@ class NotNullDomain[T = typing.Any](Domain[T]):
 
     @typing.final
     def check(self, obj: T, /) -> None:
-        if not is_tensor_container(obj):
+        if not is_tensor_or_none_container(obj):
             raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
         self.check_type(obj)
@@ -224,7 +224,7 @@ class AnyDomain(Domain):
         NotNullDomain().check(obj)
 
 
-class TupleDomain(Domain[tuple]):
+class TupleDomain(NotNullDomain[tuple]):
     """
     A fixed length tuple, each item in its own domain (may be `UnitDomain`).
     E.g. the output of `GatherOp`.
@@ -236,7 +236,7 @@ class TupleDomain(Domain[tuple]):
     def __str__(self) -> str:
         return "(" + ", ".join(str(d) for d in self.domains) + ")"
 
-    def check(self, obj, /) -> None:
+    def check_type(self, obj, /) -> None:
         if not isinstance(obj, tuple) or len(obj) != len(self.domains):
             raise InvalidValueForDomain(
                 f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."

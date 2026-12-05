@@ -11,7 +11,7 @@ from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
-from aioway.t import NotNullDomain
+from aioway.t import InvalidValueForDomain, NotNullDomain
 
 
 class _Tensors(IdxDset):
@@ -105,19 +105,36 @@ def test_bad_args_raise(add: Cmd):
 
 
 def test_materialize_container_matches_lazy():
-    # `torch.sort` gives a `(values, indices)` named tuple.
-    sort = op_cmd(OpFunc(CallOp(torch.sort, (_inp("a"),), {}), "sort"))
-    lazy = sort(_arange(5))
+    # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
+    frexp = op_cmd(OpFunc(CallOp(torch.frexp, (_inp("a"),), {}), "frexp"))
+    lazy = frexp(_arange(5))
     eager = lazy.materialize(batch_size=2)
     idx = np.array([0, 3, 4])
     tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
     tt.assert_close(tuple(eager[3]), tuple(lazy[3]))
 
 
+@pytest.mark.parametrize("batch_size", [1, 3, 7, 100])
+def test_materialize_keeps_len_and_domain(add: Cmd, batch_size: int):
+    lazy = add(_arange(7), _arange(7))
+    eager = lazy.materialize(batch_size=batch_size)
+    assert len(eager) == len(lazy)
+    assert eager.__domain__ == lazy.__domain__
+    tt.assert_close(eager[-1], lazy[6])
+
+
+def test_materialize_gather_output():
+    pair = op_cmd(OpFunc(GatherOp((_inp("a"), _inp("b"))), "pair"))
+    lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
+    eager = lazy.materialize(batch_size=2)
+    idx = np.array([4, 1])
+    tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
+
+
 def test_materialize_non_tensor_raises():
     # `tolist` gives floats, not tensors.
     tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
-    with pytest.raises(TypeError, match="must be a tensor container"):
+    with pytest.raises(InvalidValueForDomain):
         tolist(_arange(3)).materialize(batch_size=2)
 
 
