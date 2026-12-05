@@ -44,7 +44,11 @@ class Dedup:
 
         idx = np.arange(self._pos, min(self._pos + self.batch_size, len(self.dset)))
         batch = self.dset.__getitems__(idx)
-        keep = [i for i, j in enumerate(idx) if self._add(self._row(batch, i), int(j))]
+
+        keep: list[int] = []
+        for in_batch_idx, actual_idx in enumerate(idx):
+            if self._check_if_new(self._row(batch, in_batch_idx), int(actual_idx)):
+                keep.append(in_batch_idx)
 
         self._pos += len(idx)
         return tree_map(lambda t: t[keep], batch)
@@ -52,7 +56,7 @@ class Dedup:
     def __length_hint__(self) -> int:
         return -(-(len(self.dset) - self._pos) // self.batch_size)
 
-    def _add(self, row: typing.Any, index: int) -> bool:
+    def _check_if_new(self, row: typing.Any, index: int) -> bool:
         "Record `row` at `index`, false if it's a duplicate."
 
         key = TKey(row)
