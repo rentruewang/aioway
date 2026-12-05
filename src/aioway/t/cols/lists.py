@@ -226,6 +226,7 @@ class TArr:
             return
 
         # Iteratively call `.__setitem__(int)`.
+
         indices = self._indices(i)
         if len(value) != len(indices):
             raise ValueError(f"Expected {len(indices)} rows. Got {len(value)}.")
