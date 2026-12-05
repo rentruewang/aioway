@@ -58,6 +58,7 @@ class Dedup:
         key = TKey(row)
         same = self._seen.setdefault(hash(key), [])
 
+        # The equal actually comapres the content of the tensors.
         if any(key == TKey(self.dset[j]) for j in same):
             return False
 
