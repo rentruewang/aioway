@@ -241,7 +241,7 @@ class AnyDomain(Domain):
         if obj is None:
             return
 
-        PureDomain().check(obj)
+        NotNullDomain().check(obj)
 
 
 class TupleDomain(NotNullDomain[tuple]):
