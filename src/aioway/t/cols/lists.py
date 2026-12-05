@@ -173,6 +173,9 @@ class TArr:
 
     Backed by `TDictList`, the first (data) dim moved to last,
     s.t. the shared `shape[1:]` is the `td.TensorDict.batch_size`.
+
+    For get / set item, the items are gotten one by one, then stacked.
+    Future optimization is possible.
     """
 
     def __init__(self, chunks: cabc.Sequence[torch.Tensor], /) -> None:
@@ -198,18 +201,31 @@ class TArr:
     def __getitem__(self, i: int) -> torch.Tensor: ...
 
     @typing.overload
-    def __getitem__(self, i: slice) -> typing.Self: ...
+    def __getitem__(self, i: slice | list[int]) -> typing.Self: ...
 
     def __getitem__(self, i):
-        if isinstance(i, slice):
-            return self._slice(i)
+        if isinstance(i, int):
+            loc = self._locate(i)
+            return self._chunks[loc.chunk][..., loc.offset]
 
-        # Normalizes negative indices, raises `IndexError` if out of range.
-        i = range(len(self))[i]
-        ends = np.cumsum(self._lens)
-        chunk = int(np.searchsorted(ends, i, side="right"))
-        start = int(ends[chunk - 1]) if chunk else 0
-        return self._chunks[chunk][..., i - start]
+        # Copies the rows into 1 chunk.
+        rows = [self[j] for j in self._indices(i)]
+        return type(self)([torch.stack(rows) if rows else self._empty()])
+
+    def __setitem__(self, i: int | slice | list[int], value: torch.Tensor) -> None:
+        "Replace rows in place, never resizes. Writes through to the original chunks."
+
+        if isinstance(i, int):
+            loc = self._locate(i)
+            self._chunks[loc.chunk][..., loc.offset] = value
+            return
+
+        indices = self._indices(i)
+        if len(value) != len(indices):
+            raise ValueError(f"Expected {len(indices)} rows. Got {len(value)}.")
+
+        for j, row in zip(indices, value):
+            self[j] = row
 
     def append(self, row: torch.Tensor, /) -> None:
         "Add 1 row, as a chunk of length 1."
@@ -229,11 +245,28 @@ class TArr:
         self._chunks.append(chunk.movedim(0, -1))
         self._lens.append(len(chunk))
 
-    def _slice(self, s: slice) -> typing.Self:
-        "Copy the rows into 1 chunk, an empty slice gives a chunk of length 0."
+    def _locate(self, i: int) -> _Loc:
+        # Normalizes negative indices, raises `IndexError` if out of range.
+        i = range(len(self))[i]
+        ends = np.cumsum(self._lens)
+        chunk = int(np.searchsorted(ends, i, side="right"))
+        return _Loc(chunk, i - (int(ends[chunk - 1]) if chunk else 0))
 
-        rows = [self[j] for j in range(len(self))[s]]
-        if not rows:
-            return type(self)([self._chunks[0][..., :0].movedim(-1, 0)])
+    def _indices(self, i: slice | list[int]) -> list[int]:
+        r = range(len(self))
+        return list(r[i]) if isinstance(i, slice) else [r[j] for j in i]
 
-        return type(self)([torch.stack(rows)])
+    def _empty(self) -> torch.Tensor:
+        "A chunk of length 0, same shape, dtype and device."
+
+        ref = self._chunks[0]
+        shape = self._chunks.tdict.batch_size
+        return torch.empty(0, *shape, dtype=ref.dtype, device=ref.device)
+
+
+class _Loc(typing.NamedTuple):
+    chunk: int
+    "Which chunk."
+
+    offset: int
+    "The row inside the chunk."

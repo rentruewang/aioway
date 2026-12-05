@@ -221,6 +221,36 @@ class TestTArr:
         for i in range(len(sliced)):
             assert torch.equal(sliced[i], expected[i])
 
+    def test_list_index(self, chunks, tarr):
+        idx = [6, 0, -1, 3]
+        got = tarr[idx]
+        expected = torch.cat(chunks)[idx]
+        assert len(got) == 4
+        for i in range(len(got)):
+            assert torch.equal(got[i], expected[i])
+
+    def test_list_index_out_of_range(self, tarr):
+        with pytest.raises(IndexError):
+            tarr[[0, 7]]
+
+    def test_setitem_int(self, tarr):
+        tarr[4] = torch.full((5,), -1.0)
+        assert torch.equal(tarr[4], torch.full((5,), -1.0))
+
+    @pytest.mark.parametrize("i", [slice(2, 5), [6, 0, 3]])
+    def test_setitem_many(self, tarr, i):
+        n = len(tarr[i])
+        value = -torch.arange(n * 5.0).view(n, 5)
+        tarr[i] = value
+        got = tarr[i]
+        for k in range(n):
+            assert torch.equal(got[k], value[k])
+        assert len(tarr) == 7
+
+    def test_setitem_length_mismatch_raises(self, tarr):
+        with pytest.raises(ValueError):
+            tarr[2:5] = torch.zeros(2, 5)
+
     def test_append(self, chunks, tarr):
         tarr.append(torch.full((5,), -1.0))
         assert len(tarr) == 8
