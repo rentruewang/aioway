@@ -4,10 +4,13 @@
 
 from .tensors import (
     AxisOrdering,
+    IntRangeItemDomain,
+    ScoreTensorDomain,
     SizedListDomain,
     SizedMixin,
     TensorItemDomain,
     TensorListDomain,
+    WaveDomain,
 )
 
 __all__ = [
@@ -17,6 +20,13 @@ __all__ = [
     "sized_image",
     "video",
     "sized_video",
+    "wave",
+    "spectrogram",
+    "tokens",
+    "dist",
+    "dists",
+    "boxes",
+    "padded_set",
 ]
 
 
@@ -64,3 +74,51 @@ def sized_video(frames: int, channels: int, height: int, width: int) -> SizedLis
 
     image = sized_image(channels, height, width)
     return SizedListDomain(image, AxisOrdering.TEMPORAL, length=frames)
+
+
+def wave(sample_rate: int) -> WaveDomain:
+    "Mono audio sampled at `sample_rate` Hz, `[S]`."
+
+    return WaveDomain(sample_rate=sample_rate)
+
+
+def spectrogram(bins: int) -> SizedListDomain:
+    "`List[Temporal]`, `[bins, frames]`, e.g. Whisper's log-mel `input_features`."
+
+    frames = TensorListDomain(ordering=AxisOrdering.TEMPORAL)
+    return SizedListDomain(frames, length=bins)
+
+
+def tokens(vocab: int) -> TensorListDomain:
+    "`Temporal[int]`, `[T]`, token ids in `[0, vocab)`."
+
+    token = IntRangeItemDomain(low=0, high=vocab - 1)
+    return TensorListDomain(token, AxisOrdering.TEMPORAL)
+
+
+def dist(size: int) -> SizedListDomain:
+    "Logits over `size` choices, `[size]`."
+
+    return SizedListDomain(ScoreTensorDomain(), AxisOrdering.DISTRIBUTION, length=size)
+
+
+def dists(size: int) -> TensorListDomain:
+    "`Temporal[dist]`, `[T, size]`, logits per step, e.g. a language model's."
+
+    return TensorListDomain(dist(size), AxisOrdering.TEMPORAL)
+
+
+def boxes() -> SizedListDomain:
+    "A box, `[4]`."
+
+    return SizedListDomain(length=4)
+
+
+def padded_set(inner: SizedMixin, size: int = -1) -> SizedListDomain:
+    """
+    An unordered list padded to `size`, `[size, ...]`, e.g. detection queries.
+
+    Empty slots are marked by the producer, e.g. a "no object" class.
+    """
+
+    return SizedListDomain(inner, AxisOrdering.RANDOM, length=size)
