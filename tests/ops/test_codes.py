@@ -34,10 +34,10 @@ def _effects():
     ]
 
 
-@pytest.mark.parametrize("fields", [VarName(), None], ids=["self", "no_self"])
+@pytest.mark.parametrize("members", [VarName(), None], ids=["self", "no_self"])
 @pytest.mark.parametrize("idx", range(4))
-def test_effect_renders(fields, idx):
+def test_effect_renders(members, idx):
     loss, effects = _effects()
     vars = VarName()
     vars[loss] = "loss"
-    assert isinstance(RHS_RULES(RhsItem(effects[idx], vars, fields)), str)
+    assert isinstance(RHS_RULES(RhsItem(effects[idx], vars, members)), str)
