@@ -1,15 +1,18 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"The LHS of a statement, e.g. `var = ` or `return `."
+"The LHS of a statement, e.g. `var = `, `return ` or none (effects)."
 
 import typing
 
 from aioway._utils import AdHocRule, RuleList
 
-from ..ops import Op
+from ..ops import EffectOp, Op
 lazy from .codes import VarName
 
 __all__ = ["LHS_RULES", "LhsItem"]
+
+LHS_RULES: RuleList[LhsItem, str] = RuleList()
+"The LHS rules, tried in order. Register with `append` / `insert`."
 
 
 class LhsItem(typing.NamedTuple):
@@ -25,10 +28,11 @@ class LhsItem(typing.NamedTuple):
     "The function's output."
 
 
-LHS_RULES: RuleList[LhsItem, str] = RuleList(
-    [
-        AdHocRule(lambda it: it.op is it.output, lambda _: "return "),
-        AdHocRule(lambda _: True, lambda it: it.vars.get_or_name(it.op) + " = "),
-    ]
+LHS_RULES.append(AdHocRule(lambda it: it.op is it.output, lambda _: "return "))
+
+# Effects return `None`, no LHS.
+LHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, EffectOp), lambda _: ""))
+
+LHS_RULES.append(
+    AdHocRule(lambda _: True, lambda it: it.vars.get_or_name(it.op) + " = ")
 )
-"The LHS rules, tried in order."

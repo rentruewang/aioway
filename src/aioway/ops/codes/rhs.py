@@ -15,11 +15,14 @@ from aioway.t import render_torch_func_name
 
 from ..funcs import FuncInputOp
 from ..gathers import GatherOp
-from ..ops import Op
+from ..ops import EffectOp, Op
 from ..thunks import CallOp, ModuleThunkOp
 lazy from .codes import VarName
 
 __all__ = ["RHS_RULES", "RhsItem"]
+
+RHS_RULES: RuleList[RhsItem, str] = RuleList()
+"The RHS rules, tried in order. Register with `append` / `insert`."
 
 
 class RhsItem(typing.NamedTuple):
@@ -49,30 +52,34 @@ def _module_rhs(it: RhsItem) -> str:
     return _fcall("self." + it.modules.get_or_name(it.op.net), it)
 
 
+# Modules first, `ModuleThunkOp` is a `CallOp`.
+RHS_RULES.append(
+    AdHocRule(
+        lambda it: isinstance(it.op, ModuleThunkOp) and it.modules is not None,
+        _module_rhs,
+    )
+)
+
+
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
     assert isinstance(it.op, CallOp)
     return _fcall(render_torch_func_name(it.op.func), it)
 
 
+RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs))
+
+
 def _gather_rhs(it: RhsItem) -> str:
-    "`(a, b, ...)`."
+    "`(a, b, ...)`, effects are `None` (no LHS, so not named)."
     assert isinstance(it.op, GatherOp)
-    names = [it.vars[o] for o in it.op.ops]
+    names = ["None" if isinstance(o, EffectOp) else it.vars[o] for o in it.op.ops]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
 
-RHS_RULES: RuleList[RhsItem, str] = RuleList(
-    [
-        # Modules first, `ModuleThunkOp` is a `CallOp`.
-        AdHocRule(
-            lambda it: isinstance(it.op, ModuleThunkOp) and it.modules is not None,
-            _module_rhs,
-        ),
-        AdHocRule(lambda it: isinstance(it.op, CallOp), _call_rhs),
-        AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs),
-        # E.g. the output is an input.
-        AdHocRule(lambda it: isinstance(it.op, FuncInputOp), lambda it: it.vars[it.op]),
-    ]
+RHS_RULES.append(AdHocRule(lambda it: isinstance(it.op, GatherOp), _gather_rhs))
+
+# E.g. the output is an input.
+RHS_RULES.append(
+    AdHocRule(lambda it: isinstance(it.op, FuncInputOp), lambda it: it.vars[it.op])
 )
-"The RHS rules, tried in order."
