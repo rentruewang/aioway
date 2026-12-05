@@ -2,8 +2,6 @@
 
 "Convert an `OpFunc` to a `Cmd`: input `Op`s take `Dset`s, the output is a `Dset`."
 
-import typing
-
 import numpy as np
 import tensordict as td
 import torch
@@ -72,7 +70,9 @@ class OpDset(IdxDset):
 
     @property
     def __domain__(self) -> NotNullDomain:
-        return typing.cast(NotNullDomain, self.func.output.__domain__)
+        domain = self.func.output.__domain__
+        assert isinstance(domain, NotNullDomain)
+        return domain
 
     def materialize(self, batch_size: int) -> IdxDset:
         "Run every batch now, the eager version. Store the result in memory."
