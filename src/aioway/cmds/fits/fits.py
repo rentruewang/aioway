@@ -1,53 +1,23 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`fit`: the epoch loop, train, eval, then checkpoint."
+"`FitIter`: the epoch loop, train, eval, then checkpoint."
 
 import dataclasses as dcls
 from collections import abc as cabc
 
 from torch import nn, optim
 
-from aioway.cmds.cmds import CmdIter, iter_cmd
+from aioway.cmds.cmds import iter_cmd
 from aioway.cmds.metrics import Metric
 from aioway.io import Dset
 from aioway.io.weights import WeightStore
 
 from .loops import Eval, Train
 
-__all__ = ["fit", "FitIter"]
+__all__ = ["FitIter"]
 
 
 @iter_cmd()
-def fit(
-    model: nn.Module,
-    optimizer: optim.Optimizer,
-    loss: cabc.Callable,
-    train_dset: Dset,
-    eval_dset: Dset,
-    metric: Metric | None = None,
-    /,
-    *,
-    train: Train,
-    eval: Eval,
-    epochs: int,
-    store: WeightStore | None = None,
-) -> CmdIter[float]:
-    "Fit `model` for `epochs`, one epoch per step, yielding the eval loss. See `FitIter`."
-
-    return FitIter(
-        model=model,
-        optimizer=optimizer,
-        loss=loss,
-        train_dset=train_dset,
-        eval_dset=eval_dset,
-        metric=metric,
-        train=train,
-        eval=eval,
-        epochs=epochs,
-        store=store,
-    )
-
-
 @dcls.dataclass(eq=False)
 class FitIter:
     """
@@ -62,13 +32,14 @@ class FitIter:
     loss: cabc.Callable
     train_dset: Dset
     eval_dset: Dset
-    metric: Metric | None
+    metric: Metric | None = None
+    _: dcls.KW_ONLY
     train: Train
     eval: Eval
     epochs: int
     store: WeightStore | None = None
     "Where to save a version each epoch, `None` for no checkpoints."
-    done: int = 0
+    done: int = dcls.field(default=0, init=False)
     "Epochs run so far."
 
     def __iter__(self):
