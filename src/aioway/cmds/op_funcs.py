@@ -12,14 +12,14 @@ from aioway.io import IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
 from aioway.t import NotNullDomain, TArr
 
-from .cmds import Cmd, cmd
+from .cmds import Cmd, func_cmd
 
 __all__ = ["op_cmd", "OpDset"]
 
 _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 
 
-@cmd()
+@func_cmd()
 def op_cmd(func: OpFunc) -> Cmd:
     """
     The `Cmd` of `func`, with the same name and signature.
