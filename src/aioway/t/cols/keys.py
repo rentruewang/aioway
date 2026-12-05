@@ -35,16 +35,19 @@ class TKey:
         if self.tree is other.tree:
             return True
 
-        leaves, spec = tree_flatten(self.tree)
+        leaves, self_spec = tree_flatten(self.tree)
         others, other_spec = tree_flatten(other.tree)
 
-        if spec != other_spec:
+        if self_spec != other_spec:
             return False
 
-        return all(
-            parse_attr(a) == parse_attr(b) and torch.equal(a, b)
-            for a, b in zip(leaves, others)
-        )
+        for a, b in zip(leaves, others):
+            if parse_attr(a) != parse_attr(b):
+                return False
+            if not torch.equal(a, b):
+                return False
+
+        return True
 
 
 # Hashing. ====
