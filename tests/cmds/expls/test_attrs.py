@@ -12,6 +12,8 @@ from aioway.cmds import (
     BuildKernelShap,
     BuildSaliency,
     CaptumAttrTask,
+    explain_attr,
+    list_cmds,
 )
 
 
@@ -43,11 +45,12 @@ def batch_size():
     return 8
 
 
-def test_attr_on_module(
+def test_explain_attr_cmd(
     linear: nn.Module,
     dset: du.Dataset,
     build: CaptumAttrTask.Strategy,
     batch_size: int,
 ):
-    attribution = CaptumAttrTask(build, batch_size=batch_size)(dset, linear)
+    assert explain_attr in list_cmds()
+    attribution = explain_attr(dset, linear, build, batch_size=batch_size)
     assert attribution.shape == (4,)
