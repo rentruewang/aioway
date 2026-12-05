@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+import tensordict as td
 import torch
 from torch import testing as tt
 
@@ -45,6 +46,14 @@ def test_tuple_container():
     out = dset.__getitems__(np.array([1, 5]))
     assert isinstance(out, tuple)
     tt.assert_close(out, (torch.tensor([1.0, 5.0]), torch.tensor([10.0, 50.0])))
+
+
+def test_tensordict_container():
+    chunks = [td.TensorDict(a=c, batch_size=[len(c)]) for c in _chunks()]
+    dset = ChunkDset(chunks, PureDomain())
+    out = dset.__getitems__(np.array([6, 1, 4]))
+    assert out.batch_size == torch.Size([3])
+    tt.assert_close(out["a"], torch.tensor([6.0, 1.0, 4.0]))
 
 
 def test_domain(dset: ChunkDset):
