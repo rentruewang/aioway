@@ -25,6 +25,7 @@ from aioway.t import (
     TNodeDomain,
     TSet,
     TSetDomain,
+    batch_size_of,
     fake_mode,
     grid_of,
     image,
@@ -117,7 +118,6 @@ class TestExtends:
 class TestShape:
     def test_sized_image(self):
         assert sized_image(3, 4, 5).shape == (3, 4, 5)
-        assert sized_image(3, 4, 5).ndim == 3
 
     def test_sized_video(self):
         assert sized_video(2, 3, 4, 5).shape == (2, 3, 4, 5)
@@ -129,7 +129,7 @@ class TestShape:
     @pytest.mark.parametrize("batch", [(), (2,), (6, 2)])
     def test_batch_size_of(self, batch):
         value = torch.rand(*batch, 3, 4, 5)
-        assert sized_image(3, 4, 5).batch_size_of(value) == batch
+        assert batch_size_of(sized_image(3, 4, 5), value) == batch
 
 
 class TestRealValues:

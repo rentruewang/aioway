@@ -8,7 +8,6 @@ from aioway.t.attrs import Shape
 from aioway.t.cols import TList, TNode, TSet
 
 from .domains import InvalidValueForDomain, PureDomain
-from .sized import SizedMixin
 from .tensors import ListDomain
 
 __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]
@@ -20,6 +19,11 @@ class TListDomain(ListDomain):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
+
+    @property
+    def shape(self) -> Shape:
+        "Every dim is batch."
+        return Shape.parse([])
 
     def check_type(self, obj: TList, /) -> None:
         super().check_type(obj)
@@ -45,6 +49,11 @@ class TSetDomain(PureDomain[TSet]):
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
+    @property
+    def shape(self) -> Shape:
+        "Every dim is batch."
+        return Shape.parse([])
+
     def check_type(self, obj: TSet, /) -> None:
         super().check_type(obj)
         if not isinstance(obj, TSet):
@@ -59,7 +68,7 @@ class TSetDomain(PureDomain[TSet]):
             self.inner.check_data(item)
 
 
-class TNodeDomain(SizedMixin, PureDomain[TNode]):
+class TNodeDomain(PureDomain[TNode]):
     "A `TNode` tree whose every node's `data` is in `data`."
 
     data: PureDomain = PureDomain()

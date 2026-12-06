@@ -114,6 +114,10 @@ class TDictList[T](cabc.MutableSequence[T]):
     def batch_size(self) -> torch.Size:
         return self.tdict.batch_size
 
+    @property
+    def shape(self) -> torch.Size:
+        return self.batch_size
+
     def to(self, device: torch.device | int | str) -> typing.Self:
         self.tdict.to(device)
         return self

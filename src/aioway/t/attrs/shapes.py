@@ -10,11 +10,15 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape"]
+__all__ = ["ShapeLike", "Shape", "HasShape", "WrongNdim", "ndim_of", "batch_size_of"]
 
 
 type ShapeLike = int | cabc.Iterable[int] | Shape
 "Types convertible to `Shape`s. Note that `int` can be converted as well."
+
+
+class WrongNdim(ValueError):
+    "Raised if a value has fewer or more dims than a shape describes."
 
 
 _is_tuple_of_int = is_tuple_of(int)
@@ -197,3 +201,25 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
                 return cls(torch.Size(dims_array))
 
         raise ValueError
+
+
+@typing.runtime_checkable
+class HasShape(typing.Protocol):
+    "Anything with a `shape`, e.g. a tensor, `TensorDict`, or a sized domain (shape per example)."
+
+    @property
+    def shape(self) -> cabc.Sequence[int]: ...
+
+
+def ndim_of(obj: HasShape, /) -> int:
+    return len(obj.shape)
+
+
+def batch_size_of(sized: HasShape, obj: HasShape, /) -> Shape:
+    "The leading dims of `obj`, in front of the ones `sized.shape` describes."
+
+    shape = list(obj.shape)
+    if len(shape) < (ndim := ndim_of(sized)):
+        raise WrongNdim(f"Needs {ndim} dims, got {shape=}")
+
+    return Shape.parse(shape[: len(shape) - ndim])

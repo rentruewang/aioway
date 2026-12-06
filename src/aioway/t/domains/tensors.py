@@ -14,10 +14,9 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t.attrs import DTypeFamily, Shape, parse_attr
+from aioway.t.attrs import DTypeFamily, Shape, ndim_of, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
-from .sized import SizedMixin
 
 __all__ = [
     "TensorDomain",
@@ -30,6 +29,7 @@ __all__ = [
     "ScoreTensorDomain",
     "IntItemDomain",
     "IntRangeItemDomain",
+    "SizedTensorDomain",
     "AxisOrdering",
     "ListDomain",
     "TensorListDomain",
@@ -54,7 +54,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class TensorItemDomain(SizedMixin, TensorDomain):
+class TensorItemDomain(TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
     @property
@@ -157,6 +157,10 @@ class IntRangeItemDomain(RangeMixin, IntItemDomain):
     "One int per example, values in `[low, high]`, e.g. a class id."
 
 
+type SizedTensorDomain = TensorItemDomain | TensorListDomain
+"A tensor domain with a known `shape` per example."
+
+
 # Lists ====
 
 
@@ -197,14 +201,14 @@ class ListDomain(PureDomain):
     "The ordering of this axis."
 
 
-class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
+class TensorListDomain(ListDomain, TensorDomain):
     """
     `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
 
     `inner` values in order, `[L, ...]`.
     """
 
-    inner: SizedMixin = TensorItemDomain()
+    inner: SizedTensorDomain = TensorItemDomain()
     "Tensor lists nest sized domains, ending with an item."
 
     @property
@@ -219,12 +223,12 @@ class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
         super().check_type(obj)
 
         shape = parse_attr(obj).shape
-        if len(shape) < self.ndim:
-            raise InvalidValueForDomain(f"needs {self.ndim} dims, got {shape=}")
+        if len(shape) < ndim_of(self):
+            raise InvalidValueForDomain(f"needs {ndim_of(self)} dims, got {shape=}")
 
         # Removing this list's dimension keeps the batch in front for `inner`.
-        if shape[-self.ndim]:
-            self.inner.check_type(obj.select(-self.ndim, 0))
+        if shape[-ndim_of(self)]:
+            self.inner.check_type(obj.select(-ndim_of(self), 0))
 
     def check_data(self, obj: torch.Tensor, /) -> None:
         super().check_data(obj)
@@ -256,7 +260,7 @@ class SizedListDomain(TensorListDomain):
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
 
-        length = parse_attr(obj).shape[-self.ndim]
+        length = parse_attr(obj).shape[-ndim_of(self)]
         if self.length != -1 and length != self.length:
             raise InvalidValueForDomain(f"length {length}, expected {self.length}")
 
@@ -290,7 +294,7 @@ class SpectrogramDomain(DTypeFamilyMixin, SizedListDomain):
     family: DTypeFamily = dcls.field(default="float", init=False)
     "Always float, complex later."
 
-    inner: SizedMixin = dcls.field(
+    inner: SizedTensorDomain = dcls.field(
         default=TensorListDomain(ordering=AxisOrdering.TEMPORAL), init=False
     )
     "Frames."

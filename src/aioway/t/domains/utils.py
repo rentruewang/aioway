@@ -2,12 +2,12 @@
 
 "Utilities to build tensor domains."
 
-from .sized import SizedMixin
 from .tensors import (
     AxisOrdering,
     IntRangeItemDomain,
     ScoreTensorDomain,
     SizedListDomain,
+    SizedTensorDomain,
     SpectrogramDomain,
     TensorItemDomain,
     TensorListDomain,
@@ -31,10 +31,10 @@ __all__ = [
 ]
 
 
-def sized_of(*shape: int) -> SizedMixin:
+def sized_of(*shape: int) -> SizedTensorDomain:
     "Nested sized lists of `shape`, ending with an item."
 
-    domain: SizedMixin = TensorItemDomain()
+    domain: SizedTensorDomain = TensorItemDomain()
 
     for length in reversed(shape):
         domain = SizedListDomain(domain, length=length)
@@ -42,7 +42,7 @@ def sized_of(*shape: int) -> SizedMixin:
     return domain
 
 
-def grid_of(inner: SizedMixin = TensorItemDomain()) -> TensorListDomain:
+def grid_of(inner: SizedTensorDomain = TensorItemDomain()) -> TensorListDomain:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     spatial = AxisOrdering.SPATIAL
@@ -114,7 +114,7 @@ def boxes() -> SizedListDomain:
     return SizedListDomain(length=4)
 
 
-def padded_set(inner: SizedMixin, size: int = -1) -> SizedListDomain:
+def padded_set(inner: SizedTensorDomain, size: int = -1) -> SizedListDomain:
     """
     An unordered list padded to `size`, `[size, ...]`, e.g. detection queries.
 

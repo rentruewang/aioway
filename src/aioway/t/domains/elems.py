@@ -12,7 +12,6 @@ from aioway.t import tcol_to_tdict
 from aioway.t.attrs import Shape
 
 from .domains import InvalidValueForDomain, PureDomain
-from .sized import SizedMixin
 
 __all__ = [
     "Pair",
@@ -35,7 +34,7 @@ class Pair(td.TensorClass):
     """
 
 
-class PairDomain(SizedMixin, PureDomain[Pair]):
+class PairDomain(PureDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
     input: PureDomain = PureDomain()
@@ -67,7 +66,7 @@ class PairDomain(SizedMixin, PureDomain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(SizedMixin, PureDomain[td.TensorDictBase]):
+class TDictDomain(PureDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
     domains: frozendict[str, PureDomain] = frozendict()
