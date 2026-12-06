@@ -8,7 +8,6 @@ An image is `List[Spatial[Spatial]]`, `[C, H, W]`.
 Batch is implicit: any leading dimensions in front of the ones a domain describes.
 """
 
-import abc
 import dataclasses as dcls
 import enum
 from collections import abc as cabc
@@ -18,6 +17,7 @@ import torch
 from aioway.t.attrs import DTypeFamily, Shape, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
+from .sized import SizedMixin
 
 __all__ = [
     "TensorDomain",
@@ -30,7 +30,6 @@ __all__ = [
     "ScoreTensorDomain",
     "IntItemDomain",
     "IntRangeItemDomain",
-    "SizedMixin",
     "AxisOrdering",
     "ListDomain",
     "TensorListDomain",
@@ -55,33 +54,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class SizedMixin(TensorDomain, abc.ABC):
-    """
-    A tensor domain with a known `shape` per example.
-
-    Batch is not part of `shape`: any leading dimensions in front of it.
-    """
-
-    @property
-    @abc.abstractmethod
-    def shape(self) -> Shape:
-        raise NotImplementedError
-
-    @property
-    def ndim(self) -> int:
-        return len(self.shape)
-
-    def batch_size_of(self, obj: torch.Tensor, /) -> Shape:
-        "The leading dimensions of `obj`, in front of the ones `shape` describes."
-
-        shape = parse_attr(obj).shape
-        if len(shape) < self.ndim:
-            raise InvalidValueForDomain(f"needs {self.ndim} dims, got {shape=}")
-
-        return Shape.parse(list(shape)[: len(shape) - self.ndim])
-
-
-class TensorItemDomain(SizedMixin):
+class TensorItemDomain(SizedMixin, TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
     @property
@@ -224,7 +197,7 @@ class ListDomain(PureDomain):
     "The ordering of this axis."
 
 
-class TensorListDomain(ListDomain, SizedMixin):
+class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
     """
     `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
 

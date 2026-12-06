@@ -9,8 +9,10 @@ import tensordict as td
 import torch
 
 from aioway.t import tcol_to_tdict
+from aioway.t.attrs import Shape
 
 from .domains import InvalidValueForDomain, PureDomain
+from .sized import SizedMixin
 
 __all__ = [
     "Pair",
@@ -33,7 +35,7 @@ class Pair(td.TensorClass):
     """
 
 
-class PairDomain(PureDomain[Pair]):
+class PairDomain(SizedMixin, PureDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
     input: PureDomain = PureDomain()
@@ -45,6 +47,11 @@ class PairDomain(PureDomain[Pair]):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
+
+    @property
+    def shape(self) -> Shape:
+        "Every dim is batch."
+        return Shape.parse([])
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -60,7 +67,7 @@ class PairDomain(PureDomain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(PureDomain[td.TensorDictBase]):
+class TDictDomain(SizedMixin, PureDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
     domains: frozendict[str, PureDomain] = frozendict()
@@ -74,6 +81,11 @@ class TDictDomain(PureDomain[td.TensorDictBase]):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
+
+    @property
+    def shape(self) -> Shape:
+        "Every dim is batch."
+        return Shape.parse([])
 
     @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:

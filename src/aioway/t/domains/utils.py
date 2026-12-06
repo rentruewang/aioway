@@ -2,12 +2,12 @@
 
 "Utilities to build tensor domains."
 
+from .sized import SizedMixin
 from .tensors import (
     AxisOrdering,
     IntRangeItemDomain,
     ScoreTensorDomain,
     SizedListDomain,
-    SizedMixin,
     SpectrogramDomain,
     TensorItemDomain,
     TensorListDomain,
