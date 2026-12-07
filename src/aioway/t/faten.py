@@ -12,7 +12,7 @@ from collections import abc as cabc
 
 import loguru as L
 import torch
-from torch import nn, optim
+from torch import _ops, nn, optim
 from torch.distributed._tools.mem_tracker import MemTracker
 from torch.utils.flop_counter import FlopCounterMode
 
@@ -32,7 +32,7 @@ FATEN_RULES: RuleList[TorchDispThunk, object] = RuleList()
 # Rules ====
 
 
-def _is(op: torch._ops.OpOverload) -> cabc.Callable[[TorchDispThunk], bool]:
+def _thunk_is_func(op: _ops.OpOverload) -> cabc.Callable[[TorchDispThunk], bool]:
     return lambda thunk: thunk.func is op
 
 
@@ -80,8 +80,8 @@ def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
 
 
 FATEN_RULES.adhoc(_is_bool_index, _index)
-FATEN_RULES.adhoc(_is(aten.nonzero.default), _nonzero)
-FATEN_RULES.adhoc(_is(aten._local_scalar_dense.default), _local_scalar_dense)
+FATEN_RULES.adhoc(_thunk_is_func(aten.nonzero.default), _nonzero)
+FATEN_RULES.adhoc(_thunk_is_func(aten._local_scalar_dense.default), _local_scalar_dense)
 
 # Mode ====
 

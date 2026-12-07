@@ -136,5 +136,16 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
     def adhoc(
         self, handles: cabc.Callable[[I], bool], process: cabc.Callable[[I], O]
     ) -> None:
+        "Register an ad-hoc rule."
+
         adhoc_rule = AdHocRule(handles=handles, process=process)
         self.append(adhoc_rule)
+
+    def register_adhoc(self, handles: cabc.Callable[[I], bool]):
+        "Decorator to register an ad-hoc rule."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.adhoc(handles, process)
+            return process
+
+        return decorator
