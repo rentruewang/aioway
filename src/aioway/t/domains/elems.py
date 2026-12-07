@@ -9,7 +9,6 @@ import tensordict as td
 import torch
 
 from aioway.t._utils import tcol_to_tdict
-from aioway.t.attrs import ShapeGlob
 
 from .domains import InvalidValueForDomain, PureDomain
 
@@ -42,11 +41,6 @@ class PairDomain(PureDomain[Pair]):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -81,11 +75,6 @@ class TDictDomain(PureDomain[td.TensorDictBase]):
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
         "Each key's domain: same keys, each entry a sub domain."
         return self.domains
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
 
     def check_type(self, obj: td.TensorDictBase, /) -> None:
         super().check_type(obj)

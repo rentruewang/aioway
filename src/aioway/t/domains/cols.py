@@ -4,7 +4,6 @@
 
 from collections import abc as cabc
 
-from aioway.t.attrs import ShapeGlob
 from aioway.t.cols import TList, TNode, TSet
 
 from .domains import InvalidValueForDomain, PureDomain
@@ -19,11 +18,6 @@ class TListDomain(ListDomain):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
 
     def check_type(self, obj: TList, /) -> None:
         super().check_type(obj)
@@ -49,11 +43,6 @@ class TSetDomain(PureDomain[TSet]):
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
-
     def check_type(self, obj: TSet, /) -> None:
         super().check_type(obj)
         if not isinstance(obj, TSet):
@@ -77,11 +66,6 @@ class TNodeDomain(PureDomain[TNode]):
     @property
     def __extends__(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
 
     def check_type(self, obj: TNode, /) -> None:
         super().check_type(obj)

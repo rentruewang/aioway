@@ -233,22 +233,25 @@ class ShapeGlob:
     def __le__(self, other: ShapeGlob) -> bool:
         "Every shape `self` matches, `other` matches too."
 
-        pre, suf = _split(self.dims)
-        other_pre, other_suf = _split(other.dims)
+        pre_0, suf_0 = _split(self.dims)
+        pre_1, suf_1 = _split(other.dims)
 
-        if other_suf is None:
-            return suf is None and _fits(pre, other_pre)
+        if ... not in other.dims:
+            return ... not in self.dims and _fits(pre_0, pre_1)
 
         # Fixed `self`: both ends from the same dims, not overlapping.
-        if suf is None:
-            return len(pre) >= len(other_pre) + len(other_suf) and _ends_fit(
-                pre, pre, other_pre, other_suf
+        if ... not in self.dims:
+            return (
+                True
+                and len(pre_0) >= len(pre_1) + len(suf_1)
+                and _ends_fit(pre_0, pre_0, pre_1, suf_1)
             )
 
         return (
-            len(pre) >= len(other_pre)
-            and len(suf) >= len(other_suf)
-            and _ends_fit(pre, suf, other_pre, other_suf)
+            True
+            and len(pre_0) >= len(pre_1)
+            and len(suf_0) >= len(suf_1)
+            and _ends_fit(pre_0, suf_0, pre_1, suf_1)
         )
 
     @property
@@ -276,10 +279,6 @@ class ShapeGlob:
         return cls(dims)
 
     @classmethod
-    def any(cls) -> typing.Self:
-        return cls((...,))
-
-    @classmethod
     def empty(cls) -> typing.Self:
         return cls(())
 
@@ -287,30 +286,24 @@ class ShapeGlob:
 # Util functions for globbing ====
 
 
-def _split(dims: tuple[GlobDim, ...]) -> tuple[tuple[int, ...], tuple[int, ...] | None]:
-    "Dims before and after `...`, None after if no `...`."
+def _split(dims):
+    "Dims before and after `...`, after is `()` if no `...`."
 
-    if ... not in dims:
-        return typing.cast(tuple[int, ...], dims), None
+    idx = dims.index(...) if ... in dims else len(dims)
+    return dims[:idx], dims[idx + 1 :]
 
-    idx = dims.index(...)
-    return typing.cast(tuple[int, ...], dims[:idx]), typing.cast(
-        tuple[int, ...], dims[idx + 1 :]
+
+def _ends_fit(pre_0, suf_0, pre_1, suf_1) -> bool:
+    return (
+        True
+        and _fits(pre_0[: len(pre_1)], pre_1)
+        and _fits(suf_0[len(suf_0) - len(suf_1) :], suf_1)
     )
 
 
-def _ends_fit(
-    pre: tuple[int, ...],
-    suf: tuple[int, ...],
-    other_pre: tuple[int, ...],
-    other_suf: tuple[int, ...],
-) -> bool:
-    return _fits(pre[: len(other_pre)], other_pre) and _fits(
-        suf[len(suf) - len(other_suf) :], other_suf
-    )
-
-
-def _fits(dims: tuple[int, ...], pattern: tuple[int, ...]) -> bool:
-    return len(dims) == len(pattern) and all(
-        p == -1 or d == p for d, p in zip(dims, pattern)
+def _fits(dims, pattern) -> bool:
+    return (
+        True
+        and len(dims) == len(pattern)
+        and all(p == -1 or d == p for d, p in zip(dims, pattern))
     )

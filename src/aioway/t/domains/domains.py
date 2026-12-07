@@ -165,7 +165,7 @@ class NotNullDomain[T = typing.Any](Domain[T]):
     def shape_glob(self) -> ShapeGlob:
         "The shape per example. Batch is any leading dims in front of it. Default `...`, any shape."
 
-        return ShapeGlob.any()
+        return ShapeGlob()
 
     @property
     def shape(self) -> Shape:

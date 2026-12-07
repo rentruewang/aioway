@@ -42,10 +42,6 @@ class TSet(PyTreeMixin, cabc.MutableSet[torch.Tensor]):
     def __len__(self) -> int:
         return len(self._tdict.keys())
 
-    @property
-    def shape(self) -> torch.Size:
-        return self._tdict.batch_size
-
     def __iter__(self) -> cabc.Iterator[torch.Tensor]:
         values: typing.Any = self._tdict.values()
         return iter(values)
@@ -55,6 +51,10 @@ class TSet(PyTreeMixin, cabc.MutableSet[torch.Tensor]):
             return False
 
         return _key(value) in self._tdict.keys()
+
+    @property
+    def shape(self) -> torch.Size:
+        return self._tdict.batch_size
 
     def add(self, value: torch.Tensor) -> None:
         self._tdict[_key(value)] = value
