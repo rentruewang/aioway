@@ -16,7 +16,7 @@ from torch import nn, optim
 from torch.distributed._tools.mem_tracker import MemTracker
 from torch.utils.flop_counter import FlopCounterMode
 
-from aioway._utils import AdHocRule, RuleList
+from aioway._utils import RuleList
 
 from .overrides import TorchDispMode, TorchDispThunk, fake_mode
 from .routes import DecomposeAtenMode
@@ -24,6 +24,9 @@ from .routes import DecomposeAtenMode
 __all__ = ["FATEN_RULES", "RouteAtenMode", "fake_memtracker", "fake_flop_counter"]
 
 aten = torch.ops.aten
+
+FATEN_RULES: RuleList[TorchDispThunk, object] = RuleList()
+"Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
 
 
 # Rules ====
@@ -76,15 +79,9 @@ def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
         return 1
 
 
-FATEN_RULES: RuleList[TorchDispThunk, object] = RuleList(
-    [
-        AdHocRule(_is_bool_index, _index),
-        AdHocRule(_is(aten.nonzero.default), _nonzero),
-        AdHocRule(_is(aten._local_scalar_dense.default), _local_scalar_dense),
-    ]
-)
-"Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
-
+FATEN_RULES.adhoc(_is_bool_index, _index)
+FATEN_RULES.adhoc(_is(aten.nonzero.default), _nonzero)
+FATEN_RULES.adhoc(_is(aten._local_scalar_dense.default), _local_scalar_dense)
 
 # Mode ====
 
