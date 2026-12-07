@@ -13,11 +13,7 @@ from aioway.t.attrs import ShapeGlob, SizedMixin
 
 from .domains import InvalidValueForDomain, PureDomain
 
-__all__ = [
-    "Pair",
-    "PairDomain",
-    "TDictDomain",
-]
+__all__ = ["Pair", "PairDomain", "TDictDomain"]
 
 
 class Pair(td.TensorClass):
