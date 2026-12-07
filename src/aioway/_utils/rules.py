@@ -6,7 +6,7 @@ import types
 import typing
 from collections import abc as cabc
 
-__all__ = ["Rule", "AdHocRule", "RuleList"]
+__all__ = ["Rule", "AdHocRule", "EqRule", "TypeRule", "KeyRule", "RuleList"]
 
 
 # The rules themselves ====
@@ -46,6 +46,40 @@ class AdHocRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
 
     handles: cabc.Callable[[I], bool]
     process: cabc.Callable[[I], O]
+
+
+class EqRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
+    "Handles items `== target`."
+
+    target: I
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: item == self.target
+
+
+class TypeRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
+    "Handles items that are `isinstance(item, types)`."
+
+    types: type | tuple[type, ...]
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: isinstance(item, self.types)
+
+
+class KeyRule[I = typing.Any, O = typing.Any, K = typing.Any](typing.NamedTuple):
+    "Handles items with `key(item) == target`."
+
+    key: cabc.Callable[[I], K]
+    target: K
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: self.key(item) == self.target
 
 
 # The list of rules ====
