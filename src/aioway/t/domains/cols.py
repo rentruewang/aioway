@@ -21,7 +21,7 @@ class TListDomain(SizedMixin, ListDomain):
         return [PureDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
         return ShapeGlob()
 
@@ -50,7 +50,7 @@ class TSetDomain(SizedMixin, PureDomain[TSet]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
         return ShapeGlob()
 
@@ -79,7 +79,7 @@ class TNodeDomain(SizedMixin, PureDomain[TNode]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
         return ShapeGlob()
 

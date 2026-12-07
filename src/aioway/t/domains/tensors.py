@@ -62,7 +62,7 @@ class TensorItemDomain(SizedMixin, TensorDomain):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         return ShapeGlob()
 
 
@@ -216,8 +216,8 @@ class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
-        return ShapeGlob((-1, *self.inner.shape.dims))
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob((-1, *self.inner.shape_glob.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -254,8 +254,8 @@ class SizedListDomain(TensorListDomain):
         return [TensorListDomain(self.inner, self.ordering)]
 
     @property
-    def shape(self) -> ShapeGlob:
-        return ShapeGlob((self.length, *self.inner.shape.dims))
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob((self.length, *self.inner.shape_glob.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)

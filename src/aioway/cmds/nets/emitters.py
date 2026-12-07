@@ -10,7 +10,7 @@ from aioway._signs import Sign
 from aioway._utils import AnySet, any_set
 from aioway.cmds.cmds import func_cmd
 from aioway.ops import OpFunc
-from aioway.t import PureDomain
+from aioway.t import InexactShape, PureDomain
 
 __all__ = [
     "EmitterLike",
@@ -83,7 +83,11 @@ class Emitter[O: PureDomain, A: PureDomain](_EmitterDclsMixin, EmitterLike, abc.
         if not isinstance(action, self.action_type):
             return NotImplemented
 
-        return self.emit(observ, action)
+        # Emitters need exact shapes, a glob means unsupported.
+        try:
+            return self.emit(observ, action)
+        except InexactShape:
+            return NotImplemented
 
     @property
     def observ_type(self) -> type[O]:

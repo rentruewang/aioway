@@ -13,7 +13,7 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape", "ShapeGlob", "SizedMixin", "WrongNdim"]
+__all__ = ["ShapeLike", "Shape", "ShapeGlob", "SizedMixin", "WrongNdim", "InexactShape"]
 
 type GlobDim = int | types.EllipsisType
 
@@ -23,6 +23,10 @@ type ShapeLike = int | cabc.Iterable[int] | Shape
 
 class WrongNdim(ValueError):
     "Raised if a value has fewer or more dims than a shape describes."
+
+
+class InexactShape(ValueError):
+    "Raised if a `ShapeGlob` matches more than 1 shape, where an exact `Shape` is needed."
 
 
 _is_tuple_of_int = is_tuple_of(int)
@@ -307,15 +311,22 @@ class SizedMixin(abc.ABC):
 
     @property
     @abc.abstractmethod
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "No `...`, s.t. `ndim` is fixed."
 
         raise NotImplementedError
 
     @property
+    def shape(self) -> Shape:
+        if (shape := self.shape_glob.exact_shape) is None:
+            raise InexactShape(f"{self.shape_glob} is not exact")
+
+        return shape
+
+    @property
     def ndim(self) -> int:
-        if (ndim := self.shape.ndim) is None:
-            raise WrongNdim(f"{self.shape} has no fixed ndim")
+        if (ndim := self.shape_glob.ndim) is None:
+            raise WrongNdim(f"{self.shape_glob} has no fixed ndim")
 
         return ndim
 

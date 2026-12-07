@@ -48,7 +48,7 @@ class PairDomain(SizedMixin, PureDomain[Pair]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
         return ShapeGlob()
 
@@ -82,7 +82,7 @@ class TDictDomain(SizedMixin, PureDomain[td.TensorDictBase]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> ShapeGlob:
+    def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
         return ShapeGlob()
 
