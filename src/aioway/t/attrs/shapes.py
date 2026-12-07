@@ -1,6 +1,8 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
+import dataclasses as dcls
+import types
 import typing
 from collections import abc as cabc
 
@@ -11,8 +13,9 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape", "SizedMixin", "WrongNdim"]
+__all__ = ["ShapeLike", "Shape", "ShapeGlob", "SizedMixin", "WrongNdim"]
 
+type GlobDim = int | types.EllipsisType
 
 type ShapeLike = int | cabc.Iterable[int] | Shape
 "Types convertible to `Shape`s. Note that `int` can be converted as well."
@@ -204,17 +207,117 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
         raise ValueError
 
 
+@dcls.dataclass(frozen=True)
+class ShapeGlob:
+    """
+    A pattern of `Shape`s, e.g. `(-1, ..., 3, 2)`.
+
+    `-1` matches any one dim, `...` zero or more dims (at most once).
+    """
+
+    dims: tuple[GlobDim, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.dims.count(...) > 1:
+            raise ValueError(f"`...` at most once, got {self.dims}")
+
+    def __str__(self) -> str:
+        return "(" + ", ".join("..." if d is ... else str(d) for d in self.dims) + ")"
+
+    def __contains__(self, shape: cabc.Sequence[int]) -> bool:
+        return ShapeGlob(tuple(shape)) <= self
+
+    def __le__(self, other: ShapeGlob) -> bool:
+        "Every shape `self` matches, `other` matches too."
+
+        pre, suf = _split(self.dims)
+        other_pre, other_suf = _split(other.dims)
+
+        if other_suf is None:
+            return suf is None and _fits(pre, other_pre)
+
+        # Fixed `self`: both ends from the same dims, not overlapping.
+        if suf is None:
+            return len(pre) >= len(other_pre) + len(other_suf) and _ends_fit(
+                pre, pre, other_pre, other_suf
+            )
+
+        return (
+            len(pre) >= len(other_pre)
+            and len(suf) >= len(other_suf)
+            and _ends_fit(pre, suf, other_pre, other_suf)
+        )
+
+    @property
+    def exact_shape(self) -> Shape | None:
+        """
+        Return the `Shape` if the `ShapeGlob` only matches 1 shape, `None` otherwise.
+        """
+
+        if is_tuple_of(int)(self.dims) and all(d >= 0 for d in self.dims):
+            return Shape.parse(*self.dims)
+        else:
+            return None
+
+    @property
+    def ndim(self) -> int | None:
+        "None if `...`, i.e. any number of dims."
+
+        return None if ... in self.dims else len(self.dims)
+
+    @classmethod
+    def parse(cls, *dims: GlobDim) -> typing.Self:
+        return cls(dims)
+
+
+# Util functions for globbing ====
+
+
+def _split(dims: tuple[GlobDim, ...]) -> tuple[tuple[int, ...], tuple[int, ...] | None]:
+    "Dims before and after `...`, None after if no `...`."
+
+    if ... not in dims:
+        return typing.cast(tuple[int, ...], dims), None
+
+    idx = dims.index(...)
+    return typing.cast(tuple[int, ...], dims[:idx]), typing.cast(
+        tuple[int, ...], dims[idx + 1 :]
+    )
+
+
+def _ends_fit(
+    pre: tuple[int, ...],
+    suf: tuple[int, ...],
+    other_pre: tuple[int, ...],
+    other_suf: tuple[int, ...],
+) -> bool:
+    return _fits(pre[: len(other_pre)], other_pre) and _fits(
+        suf[len(suf) - len(other_suf) :], other_suf
+    )
+
+
+def _fits(dims: tuple[int, ...], pattern: tuple[int, ...]) -> bool:
+    return len(dims) == len(pattern) and all(
+        p == -1 or d == p for d, p in zip(dims, pattern)
+    )
+
+
 class SizedMixin(abc.ABC):
     "Has a known `shape`, e.g. a domain's shape per example. Batch is any leading dims in front of it."
 
     @property
     @abc.abstractmethod
-    def shape(self) -> Shape:
+    def shape(self) -> ShapeGlob:
+        "No `...`, s.t. `ndim` is fixed."
+
         raise NotImplementedError
 
     @property
     def ndim(self) -> int:
-        return len(self.shape)
+        if (ndim := self.shape.ndim) is None:
+            raise WrongNdim(f"{self.shape} has no fixed ndim")
+
+        return ndim
 
     def batch_size_of(self, obj: typing.Any, /) -> Shape:
         "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape` describes."

@@ -9,7 +9,7 @@ import tensordict as td
 import torch
 
 from aioway.t import tcol_to_tdict
-from aioway.t.attrs import Shape, SizedMixin
+from aioway.t.attrs import ShapeGlob, SizedMixin
 
 from .domains import InvalidValueForDomain, PureDomain
 
@@ -48,9 +48,9 @@ class PairDomain(SizedMixin, PureDomain[Pair]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> Shape:
+    def shape(self) -> ShapeGlob:
         "Every dim is batch."
-        return Shape.parse([])
+        return ShapeGlob()
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -82,9 +82,9 @@ class TDictDomain(SizedMixin, PureDomain[td.TensorDictBase]):
         return [PureDomain()]
 
     @property
-    def shape(self) -> Shape:
+    def shape(self) -> ShapeGlob:
         "Every dim is batch."
-        return Shape.parse([])
+        return ShapeGlob()
 
     @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:

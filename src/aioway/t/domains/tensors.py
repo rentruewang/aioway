@@ -14,7 +14,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t.attrs import DTypeFamily, Shape, SizedMixin, parse_attr
+from aioway.t.attrs import DTypeFamily, ShapeGlob, SizedMixin, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
 
@@ -62,8 +62,8 @@ class TensorItemDomain(SizedMixin, TensorDomain):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([])
+    def shape(self) -> ShapeGlob:
+        return ShapeGlob()
 
 
 # Tensor mixins ====
@@ -216,8 +216,8 @@ class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([-1, *self.inner.shape])
+    def shape(self) -> ShapeGlob:
+        return ShapeGlob((-1, *self.inner.shape.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -254,8 +254,8 @@ class SizedListDomain(TensorListDomain):
         return [TensorListDomain(self.inner, self.ordering)]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([self.length, *self.inner.shape])
+    def shape(self) -> ShapeGlob:
+        return ShapeGlob((self.length, *self.inner.shape.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)

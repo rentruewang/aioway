@@ -116,14 +116,14 @@ class TestExtends:
 
 class TestShape:
     def test_sized_image(self):
-        assert sized_image(3, 4, 5).shape == (3, 4, 5)
+        assert sized_image(3, 4, 5).shape.dims == (3, 4, 5)
 
     def test_sized_video(self):
-        assert sized_video(2, 3, 4, 5).shape == (2, 3, 4, 5)
+        assert sized_video(2, 3, 4, 5).shape.dims == (2, 3, 4, 5)
 
     def test_item(self):
-        assert TensorItemDomain().shape == ()
-        assert SizedListDomain(length=2).shape == (2,)
+        assert TensorItemDomain().shape.dims == ()
+        assert SizedListDomain(length=2).shape.dims == (2,)
 
     @pytest.mark.parametrize("batch", [(), (2,), (6, 2)])
     def test_batch_size_of(self, batch):
