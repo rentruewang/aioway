@@ -117,6 +117,7 @@ class TestExtends:
 class TestShape:
     def test_sized_image(self):
         assert sized_image(3, 4, 5).shape == (3, 4, 5)
+        assert sized_image(3, 4, 5).ndim == 3
 
     def test_sized_video(self):
         assert sized_video(2, 3, 4, 5).shape == (2, 3, 4, 5)
