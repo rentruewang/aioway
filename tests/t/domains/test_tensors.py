@@ -15,6 +15,7 @@ from aioway.t import (
     RangeMixin,
     RequiresGradMixin,
     ScoreTensorDomain,
+    ShapeGlob,
     SizedListDomain,
     TDictDomain,
     TensorDomain,
@@ -25,6 +26,7 @@ from aioway.t import (
     TNodeDomain,
     TSet,
     TSetDomain,
+    WrongNdim,
     fake_mode,
     grid_of,
     image,
@@ -130,6 +132,28 @@ class TestShape:
     def test_batch_size_of(self, batch):
         value = torch.rand(*batch, 3, 4, 5)
         assert sized_image(3, 4, 5).batch_size_of(value) == batch
+
+    def test_batch_tail_glob(self):
+        assert _TailDomain().batch_size_of(torch.rand(8, 4, 3)) == (8, 4)
+
+    def test_batch_any_glob(self):
+        assert TensorDomain().batch_size_of(torch.rand(8, 4, 3)) == (8, 4, 3)
+
+    def test_batch_tdict(self):
+        value = td.TensorDict({"a": torch.rand(2, 3, 5)}, batch_size=[2, 3])
+        assert TDictDomain().batch_size_of(value) == (2, 3)
+
+    def test_batch_mismatch(self):
+        with pytest.raises(WrongNdim):
+            sized_image(3, 4, 5).batch_size_of(torch.rand(2, 3, 4, 6))
+
+
+class _TailDomain(TensorDomain):
+    "Item = any dims ending with 3."
+
+    @property
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob((..., 3))
 
 
 class TestRealValues:
