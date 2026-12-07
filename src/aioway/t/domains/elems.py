@@ -78,14 +78,14 @@ class TDictDomain(PureDomain[td.TensorDictBase]):
         return [PureDomain()]
 
     @property
-    def shape_glob(self) -> ShapeGlob:
-        "Every dim is batch."
-        return ShapeGlob()
-
-    @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
         "Each key's domain: same keys, each entry a sub domain."
         return self.domains
+
+    @property
+    def shape_glob(self) -> ShapeGlob:
+        "Every dim is batch."
+        return ShapeGlob()
 
     def check_type(self, obj: td.TensorDictBase, /) -> None:
         super().check_type(obj)
