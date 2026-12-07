@@ -91,7 +91,7 @@ class RouteFatenMode(TorchDispMode):
     Route data dependent `torch.aten` calls to `FATEN_RULES`, the rest run as is.
     Enter it after fake mode, else fake mode raises on these ops first.
 
-    This is used to route things inside aten, so canonical usage is:
+    This is used to route things inside aten in fake mode, so canonical usage is:
 
         with fake_mode(), RouteFatenMode().activate():
             ...
