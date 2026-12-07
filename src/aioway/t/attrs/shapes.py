@@ -230,28 +230,26 @@ class ShapeGlob:
     def __contains__(self, shape: cabc.Sequence[int]) -> bool:
         return ShapeGlob(tuple(shape)) <= self
 
-    def __le__(self, other: ShapeGlob) -> bool:
+    def __le__(self, pattern: ShapeGlob) -> bool:
         "Every shape `self` matches, `other` matches too."
 
-        pre_0, suf_0 = _split(self.dims)
-        pre_1, suf_1 = _split(other.dims)
+        if ... not in pattern.dims:
+            return ... not in self.dims and _applies_to_pattern(self.dims, pattern.dims)
 
-        if ... not in other.dims:
-            return ... not in self.dims and _fits(pre_0, pre_1)
+        pre_1, suf_1 = _split(pattern.dims)
 
-        # Fixed `self`: both ends from the same dims, not overlapping.
-        if ... not in self.dims:
-            return (
-                True
-                and len(pre_0) >= len(pre_1) + len(suf_1)
-                and _ends_fit(pre_0, pre_0, pre_1, suf_1)
-            )
+        # Fixed `self`: split where `other`'s prefix ends, s.t. the ends don't overlap.
+        if ... in self.dims:
+            pre_0, suf_0 = _split(self.dims)
+        else:
+            pre_0, suf_0 = self.dims[: len(pre_1)], self.dims[len(pre_1) :]
 
+        # Check head and tails (before and after `...`).
+        # So check if `self`'s dims can map to `pattern`'s dimension.
         return (
             True
-            and len(pre_0) >= len(pre_1)
-            and len(suf_0) >= len(suf_1)
-            and _ends_fit(pre_0, suf_0, pre_1, suf_1)
+            and _applies_to_pattern(pre_0[: len(pre_1)], pre_1)
+            and _applies_to_pattern(suf_0[len(suf_0) - len(suf_1) :], suf_1)
         )
 
     @property
@@ -286,22 +284,16 @@ class ShapeGlob:
 # Util functions for globbing ====
 
 
-def _split(dims):
+def _split(dims: tuple[GlobDim, ...]):
     "Dims before and after `...`, after is `()` if no `...`."
 
     idx = dims.index(...) if ... in dims else len(dims)
     return dims[:idx], dims[idx + 1 :]
 
 
-def _ends_fit(pre_0, suf_0, pre_1, suf_1) -> bool:
-    return (
-        True
-        and _fits(pre_0[: len(pre_1)], pre_1)
-        and _fits(suf_0[len(suf_0) - len(suf_1) :], suf_1)
-    )
-
-
-def _fits(dims, pattern) -> bool:
+def _applies_to_pattern(
+    dims: tuple[GlobDim, ...], pattern: tuple[GlobDim, ...]
+) -> bool:
     return (
         True
         and len(dims) == len(pattern)
