@@ -46,7 +46,7 @@ class PairDomain(PureDomain[Pair]):
     @property
     def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
-        return ShapeGlob.empty()
+        return ShapeGlob()
 
     def check_type(self, obj: Pair, /) -> None:
         super().check_type(obj)
@@ -80,7 +80,7 @@ class TDictDomain(PureDomain[td.TensorDictBase]):
     @property
     def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
-        return ShapeGlob.empty()
+        return ShapeGlob()
 
     @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:

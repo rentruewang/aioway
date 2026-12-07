@@ -23,7 +23,7 @@ class TListDomain(ListDomain):
     @property
     def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
-        return ShapeGlob.empty()
+        return ShapeGlob()
 
     def check_type(self, obj: TList, /) -> None:
         super().check_type(obj)
@@ -52,7 +52,7 @@ class TSetDomain(PureDomain[TSet]):
     @property
     def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
-        return ShapeGlob.empty()
+        return ShapeGlob()
 
     def check_type(self, obj: TSet, /) -> None:
         super().check_type(obj)
@@ -81,7 +81,7 @@ class TNodeDomain(PureDomain[TNode]):
     @property
     def shape_glob(self) -> ShapeGlob:
         "Every dim is batch."
-        return ShapeGlob.empty()
+        return ShapeGlob()
 
     def check_type(self, obj: TNode, /) -> None:
         super().check_type(obj)
