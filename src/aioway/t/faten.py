@@ -21,7 +21,7 @@ from aioway._utils import RuleList
 from .overrides import TorchDispMode, TorchDispThunk, fake_mode
 from .routes import DecomposeAtenMode
 
-__all__ = ["FATEN_RULES", "RouteAtenMode", "fake_mem_tracker", "fake_flop_counter"]
+__all__ = ["FATEN_RULES", "RouteFatenMode", "fake_mem_tracker", "fake_flop_counter"]
 
 aten = torch.ops.aten
 
@@ -86,7 +86,7 @@ def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
 
 
 @dcls.dataclass
-class RouteAtenMode(TorchDispMode):
+class RouteFatenMode(TorchDispMode):
     """
     Route data dependent `torch.aten` calls to `FATEN_RULES`, the rest run as is.
     Enter it after fake mode, else fake mode raises on these ops first.
@@ -119,7 +119,7 @@ def fake_mem_tracker(
     mt = MemTracker()
 
     # Under decomposition, else the tracker misses temporaries of decomposed ops.
-    with fake_mode(), RouteAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate():
         mt.track_external(*track)
         with mt, DecomposeAtenMode().activate():
             yield mt
@@ -132,5 +132,5 @@ def fake_flop_counter() -> cabc.Generator[FlopCounterMode]:
     fc = FlopCounterMode(display=False)
 
     # Under decomposition, else the counter misses ops in decompositions.
-    with fake_mode(), RouteAtenMode().activate(), fc, DecomposeAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate(), fc, DecomposeAtenMode().activate():
         yield fc

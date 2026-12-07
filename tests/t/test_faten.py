@@ -3,7 +3,7 @@
 import torch
 from torch import nn
 
-from aioway.t import RouteAtenMode, fake_flop_counter, fake_mem_tracker, fake_mode
+from aioway.t import RouteFatenMode, fake_flop_counter, fake_mem_tracker, fake_mode
 
 
 def _peak(mt) -> int:
@@ -11,7 +11,7 @@ def _peak(mt) -> int:
 
 
 def test_nonzero_worst_case():
-    with fake_mode(), RouteAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate():
         out = torch.nonzero(torch.zeros(4, 3))
 
     assert out.shape == (12, 2)
@@ -19,7 +19,7 @@ def test_nonzero_worst_case():
 
 
 def test_bool_mask_worst_case():
-    with fake_mode(), RouteAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate():
         x = torch.zeros(4, 3, 5)
         full = x[torch.zeros(4, 3, dtype=torch.bool)]
         cols = x[:, torch.zeros(3, dtype=torch.bool)]
@@ -29,14 +29,14 @@ def test_bool_mask_worst_case():
 
 
 def test_int_index():
-    with fake_mode(), RouteAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate():
         out = torch.zeros(4, 3)[torch.zeros(2, dtype=torch.long)]
 
     assert out.shape == (2, 3)
 
 
 def test_item_placeholder():
-    with fake_mode(), RouteAtenMode().activate():
+    with fake_mode(), RouteFatenMode().activate():
         out = torch.zeros(()).item()
 
     assert out == 1.0
