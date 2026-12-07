@@ -33,7 +33,7 @@ def register_adhoc_signatures[F: cabc.Callable](
 
     def decorator(stub: F) -> F:
         sign = Sign.from_callable(stub)
-        SIGN_RULES.append_adhoc(handles, lambda _: sign)
+        SIGN_RULES.register_adhoc(handles)(lambda _: sign)
         return stub
 
     return decorator

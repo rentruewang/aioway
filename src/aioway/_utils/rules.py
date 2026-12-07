@@ -133,19 +133,38 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
     def insert(self, index: int, value: Rule[I, O]) -> None:
         self._rules.insert(index, value)
 
-    def append_adhoc(
-        self, handles: cabc.Callable[[I], bool], process: cabc.Callable[[I], O]
-    ) -> None:
-        "Register an ad-hoc rule."
-
-        adhoc_rule = AdHocRule(handles=handles, process=process)
-        self.append(adhoc_rule)
-
     def register_adhoc(self, handles: cabc.Callable[[I], bool]):
         "Decorator to register an ad-hoc rule."
 
         def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append_adhoc(handles, process)
+            self.append(AdHocRule(handles, process))
+            return process
+
+        return decorator
+
+    def register_eq(self, target: I, /):
+        "Decorator to register a rule for items `== target`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(EqRule(target, process))
+            return process
+
+        return decorator
+
+    def register_type(self, types: type | tuple[type, ...], /):
+        "Decorator to register a rule for items `isinstance(item, types)`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(TypeRule(types, process))
+            return process
+
+        return decorator
+
+    def register_key[K](self, key: cabc.Callable[[I], K], target: K, /):
+        "Decorator to register a rule for items `key(item) == target`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(KeyRule(key, target, process))
             return process
 
         return decorator
