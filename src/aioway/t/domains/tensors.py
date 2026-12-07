@@ -63,7 +63,7 @@ class TensorItemDomain(TensorDomain):
 
     @property
     def shape_glob(self) -> ShapeGlob:
-        return ShapeGlob()
+        return ShapeGlob.empty()
 
 
 # Tensor mixins ====

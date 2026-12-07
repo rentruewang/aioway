@@ -218,7 +218,7 @@ class ShapeGlob:
     `-1` matches any one dim, `...` zero or more dims (at most once).
     """
 
-    dims: tuple[GlobDim, ...] = ()
+    dims: tuple[GlobDim, ...] = (...,)
 
     def __post_init__(self) -> None:
         if self.dims.count(...) > 1:
@@ -278,6 +278,10 @@ class ShapeGlob:
     @classmethod
     def any(cls) -> typing.Self:
         return cls((...,))
+
+    @classmethod
+    def empty(cls) -> typing.Self:
+        return cls(())
 
 
 # Util functions for globbing ====
