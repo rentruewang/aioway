@@ -3,7 +3,7 @@
 import torch
 from torch import nn
 
-from aioway.t import RouteAtenMode, fake_flop_counter, fake_memtracker, fake_mode
+from aioway.t import RouteAtenMode, fake_flop_counter, fake_mem_tracker, fake_mode
 
 
 def _peak(mt) -> int:
@@ -48,7 +48,7 @@ def test_memtracker_sees_decomposed():
     # hardswish(x) = x * clamp(x + 3, 0, 6) / 6, so the peak holds x + 2 temporaries.
     n = 256 * 1024
 
-    with fake_memtracker() as mt:
+    with fake_mem_tracker() as mt:
         torch.ops.aten.hardswish(torch.randn(n))
 
     assert _peak(mt) == 3 * n * 4
@@ -56,7 +56,7 @@ def test_memtracker_sees_decomposed():
 
 def test_memtracker_bool_mask():
     # Worst case: every element selected.
-    with fake_memtracker() as mt:
+    with fake_mem_tracker() as mt:
         x = torch.randn(256, 1024)
         x[x > 0]
 

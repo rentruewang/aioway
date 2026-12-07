@@ -21,7 +21,7 @@ from aioway._utils import RuleList
 from .overrides import TorchDispMode, TorchDispThunk, fake_mode
 from .routes import DecomposeAtenMode
 
-__all__ = ["FATEN_RULES", "RouteAtenMode", "fake_memtracker", "fake_flop_counter"]
+__all__ = ["FATEN_RULES", "RouteAtenMode", "fake_mem_tracker", "fake_flop_counter"]
 
 aten = torch.ops.aten
 
@@ -108,7 +108,7 @@ class RouteAtenMode(TorchDispMode):
 
 
 @ctxl.contextmanager
-def fake_memtracker(
+def fake_mem_tracker(
     *track: nn.Module | optim.Optimizer | torch.Tensor,
 ) -> cabc.Generator[MemTracker]:
     """
