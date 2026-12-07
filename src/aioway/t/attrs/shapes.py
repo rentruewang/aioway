@@ -263,10 +263,13 @@ class ShapeGlob:
             return None
 
     @property
-    def ndim(self) -> int | None:
-        "None if `...`, i.e. any number of dims."
+    def ndim(self) -> int:
+        "Raises `WrongNdim` if `...`, i.e. any number of dims."
 
-        return None if ... in self.dims else len(self.dims)
+        if ... in self.dims:
+            raise WrongNdim(f"{self} has no fixed ndim")
+
+        return len(self.dims)
 
     @classmethod
     def parse(cls, *dims: GlobDim) -> typing.Self:

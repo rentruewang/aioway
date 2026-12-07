@@ -176,10 +176,7 @@ class NotNullDomain[T = typing.Any](Domain[T]):
 
     @property
     def ndim(self) -> int:
-        if (ndim := self.shape_glob.ndim) is None:
-            raise WrongNdim(f"{self.shape_glob} has no fixed ndim")
-
-        return ndim
+        return self.shape_glob.ndim
 
     def batch_size_of(self, obj: typing.Any, /) -> Shape:
         "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape_glob` describes."
