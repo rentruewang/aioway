@@ -15,6 +15,7 @@ from aioway.t import (
     RangeMixin,
     RequiresGradMixin,
     ScoreTensorDomain,
+    ShapeGlob,
     SizedListDomain,
     TDictDomain,
     TensorDomain,
@@ -25,6 +26,7 @@ from aioway.t import (
     TNodeDomain,
     TSet,
     TSetDomain,
+    WrongNdim,
     fake_mode,
     grid_of,
     image,
@@ -130,6 +132,34 @@ class TestShape:
     def test_batch_size_of(self, batch):
         value = torch.rand(*batch, 3, 4, 5)
         assert sized_image(3, 4, 5).batch_size_of(value) == batch
+
+    @pytest.mark.parametrize(
+        "dims, shape, batch",
+        [
+            ((..., 3), (8, 4, 3), (8, 4)),
+            ((2, ..., 3), (8, 2, 4, 3), (8,)),
+        ],
+    )
+    def test_batch_lazy_glob(self, dims, shape, batch):
+        assert _glob_domain(ShapeGlob(dims)).batch_size_of(torch.rand(*shape)) == batch
+
+    def test_batch_any_glob(self):
+        assert TensorDomain().batch_size_of(torch.rand(8, 4, 3)) == (8, 4, 3)
+
+    def test_batch_tdict(self):
+        value = td.TensorDict({"a": torch.rand(2, 3, 5)}, batch_size=[2, 3])
+        assert TDictDomain().batch_size_of(value) == (2, 3)
+
+    def test_batch_mismatch(self):
+        with pytest.raises(WrongNdim):
+            sized_image(3, 4, 5).batch_size_of(torch.rand(2, 3, 4, 6))
+
+
+def _glob_domain(glob: ShapeGlob) -> TensorDomain:
+    "A `TensorDomain` whose item shape is `glob`."
+
+    cls = type("_GlobDomain", (TensorDomain,), {"shape_glob": property(lambda _: glob)})
+    return cls()
 
 
 class TestRealValues:

@@ -179,13 +179,28 @@ class NotNullDomain[T = typing.Any](Domain[T]):
         return self.shape_glob.ndim
 
     def batch_size_of(self, obj: typing.Any, /) -> Shape:
-        "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape_glob` describes."
+        """
+        The leading dims of `obj.shape`, in front of the trailing ones `shape_glob` matches.
 
-        shape = list(obj.shape)
-        if len(shape) < self.ndim:
-            raise WrongNdim(f"Needs {self.ndim} dims, got {shape=}")
+        `...` matches as few dims as possible, s.t. the batch is as big as possible.
+        E.g. `shape_glob` `(..., 3)` on `(8, 4, 3)` -> `(8, 4)`, the default `(...,)` -> the whole shape.
 
-        return Shape.parse(shape[: len(shape) - self.ndim])
+        Raises:
+            WrongNdim: If no trailing dims of `obj.shape` match `shape_glob`.
+        """
+
+        dims = tuple(obj.shape)
+        glob = self.shape_glob
+
+        # Item dims if `...` matches none.
+        fewest = len(glob.dims) - (not glob.fixed_ndim)
+
+        # Attempt every sizes.
+        for cut in range(len(dims) - fewest, -1, -1):
+            if dims[cut:] in glob:
+                return Shape.parse(dims[:cut])
+
+        raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
 
 
 class PureDomain[T = typing.Any](NotNullDomain[T]):

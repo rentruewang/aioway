@@ -68,6 +68,16 @@ class TestShape:
         assert shape != np.array([[3, 5, 7]])
 
 
+@pytest.mark.parametrize("dims", [(-1,), (3, -1)])
+def test_neg_dim(dims):
+    with pytest.raises(ValueError):
+        Shape.parse(dims)
+
+
+def test_zero_dim():
+    assert Shape.parse(0, 3) == (0, 3)
+
+
 class TestShapeGlob:
     def test_le(self, glob_pair):
         sub, sup = glob_pair
@@ -80,6 +90,27 @@ class TestShapeGlob:
     def test_contains(self, glob_shape):
         glob, shape, matches = glob_shape
         assert (shape in glob) == matches
+
+    @pytest.mark.parametrize(
+        "dims, fixed",
+        [((), True), ((-1, 3), True), ((...,), False), ((1, ..., 2), False)],
+    )
+    def test_fixed_ndim(self, dims, fixed):
+        assert ShapeGlob(dims).fixed_ndim == fixed
+
+    @pytest.mark.parametrize(
+        "dims, shape, matched",
+        [
+            ((1, ..., 2), (1, 2), ()),
+            ((1, ..., 2), (1, 5, 6, 2), (5, 6)),
+            ((...,), (4, 5), (4, 5)),
+            ((-1, 3), (5, 3), ()),
+            ((-1, 3), (5, 4), None),
+            ((1, ..., 2), (2,), None),
+        ],
+    )
+    def test_match(self, dims, shape, matched):
+        assert ShapeGlob(dims).match(shape) == matched
 
     @pytest.fixture(params=_glob_pairs())
     def glob_pair(self, request: pytest.FixtureRequest) -> tuple[ShapeGlob, ShapeGlob]:
