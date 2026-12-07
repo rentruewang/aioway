@@ -133,8 +133,15 @@ class TestShape:
         value = torch.rand(*batch, 3, 4, 5)
         assert sized_image(3, 4, 5).batch_size_of(value) == batch
 
-    def test_batch_tail_glob(self):
-        assert _TailDomain().batch_size_of(torch.rand(8, 4, 3)) == (8, 4)
+    @pytest.mark.parametrize(
+        "dims, shape, batch",
+        [
+            ((..., 3), (8, 4, 3), (8, 4)),
+            ((2, ..., 3), (8, 2, 4, 3), (8,)),
+        ],
+    )
+    def test_batch_lazy_glob(self, dims, shape, batch):
+        assert _glob_domain(ShapeGlob(dims)).batch_size_of(torch.rand(*shape)) == batch
 
     def test_batch_any_glob(self):
         assert TensorDomain().batch_size_of(torch.rand(8, 4, 3)) == (8, 4, 3)
@@ -148,12 +155,11 @@ class TestShape:
             sized_image(3, 4, 5).batch_size_of(torch.rand(2, 3, 4, 6))
 
 
-class _TailDomain(TensorDomain):
-    "Item = any dims ending with 3."
+def _glob_domain(glob: ShapeGlob) -> TensorDomain:
+    "A `TensorDomain` whose item shape is `glob`."
 
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        return ShapeGlob((..., 3))
+    cls = type("_GlobDomain", (TensorDomain,), {"shape_glob": property(lambda _: glob)})
+    return cls()
 
 
 class TestRealValues:
