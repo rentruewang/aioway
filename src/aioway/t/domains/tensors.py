@@ -8,14 +8,13 @@ An image is `List[Spatial[Spatial]]`, `[C, H, W]`.
 Batch is implicit: any leading dimensions in front of the ones a domain describes.
 """
 
-import abc
 import dataclasses as dcls
 import enum
 from collections import abc as cabc
 
 import torch
 
-from aioway.t.attrs import DTypeFamily, Shape, parse_attr
+from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
 
@@ -30,7 +29,7 @@ __all__ = [
     "ScoreTensorDomain",
     "IntItemDomain",
     "IntRangeItemDomain",
-    "SizedMixin",
+    "SizedTensorDomain",
     "AxisOrdering",
     "ListDomain",
     "TensorListDomain",
@@ -55,33 +54,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class SizedMixin(TensorDomain, abc.ABC):
-    """
-    A tensor domain with a known `shape` per example.
-
-    Batch is not part of `shape`: any leading dimensions in front of it.
-    """
-
-    @property
-    @abc.abstractmethod
-    def shape(self) -> Shape:
-        raise NotImplementedError
-
-    @property
-    def ndim(self) -> int:
-        return len(self.shape)
-
-    def batch_size_of(self, obj: torch.Tensor, /) -> Shape:
-        "The leading dimensions of `obj`, in front of the ones `shape` describes."
-
-        shape = parse_attr(obj).shape
-        if len(shape) < self.ndim:
-            raise InvalidValueForDomain(f"needs {self.ndim} dims, got {shape=}")
-
-        return Shape.parse(list(shape)[: len(shape) - self.ndim])
-
-
-class TensorItemDomain(SizedMixin):
+class TensorItemDomain(TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
     @property
@@ -89,8 +62,8 @@ class TensorItemDomain(SizedMixin):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([])
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob.empty()
 
 
 # Tensor mixins ====
@@ -184,6 +157,10 @@ class IntRangeItemDomain(RangeMixin, IntItemDomain):
     "One int per example, values in `[low, high]`, e.g. a class id."
 
 
+type SizedTensorDomain = TensorItemDomain | TensorListDomain
+"A tensor domain with a known `shape` per example."
+
+
 # Lists ====
 
 
@@ -224,14 +201,14 @@ class ListDomain(PureDomain):
     "The ordering of this axis."
 
 
-class TensorListDomain(ListDomain, SizedMixin):
+class TensorListDomain(ListDomain, TensorDomain):
     """
-    `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
+    `TensorListDomain` mainly serves as a marker for the leading dim of a tensor.
 
     `inner` values in order, `[L, ...]`.
     """
 
-    inner: SizedMixin = TensorItemDomain()
+    inner: SizedTensorDomain = TensorItemDomain()
     "Tensor lists nest sized domains, ending with an item."
 
     @property
@@ -239,8 +216,8 @@ class TensorListDomain(ListDomain, SizedMixin):
         return [TensorDomain()]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([-1, *self.inner.shape])
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob((-1, *self.inner.shape_glob.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -277,8 +254,8 @@ class SizedListDomain(TensorListDomain):
         return [TensorListDomain(self.inner, self.ordering)]
 
     @property
-    def shape(self) -> Shape:
-        return Shape.parse([self.length, *self.inner.shape])
+    def shape_glob(self) -> ShapeGlob:
+        return ShapeGlob((self.length, *self.inner.shape_glob.dims))
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
@@ -317,7 +294,7 @@ class SpectrogramDomain(DTypeFamilyMixin, SizedListDomain):
     family: DTypeFamily = dcls.field(default="float", init=False)
     "Always float, complex later."
 
-    inner: SizedMixin = dcls.field(
+    inner: SizedTensorDomain = dcls.field(
         default=TensorListDomain(ordering=AxisOrdering.TEMPORAL), init=False
     )
     "Frames."

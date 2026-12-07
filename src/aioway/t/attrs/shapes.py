@@ -1,5 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import dataclasses as dcls
+import types
 import typing
 from collections import abc as cabc
 
@@ -10,11 +12,20 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape"]
+__all__ = ["ShapeLike", "Shape", "ShapeGlob", "WrongNdim", "InexactShape"]
 
+type GlobDim = int | types.EllipsisType
 
 type ShapeLike = int | cabc.Iterable[int] | Shape
 "Types convertible to `Shape`s. Note that `int` can be converted as well."
+
+
+class WrongNdim(ValueError):
+    "Raised if a value has fewer or more dims than a shape describes."
+
+
+class InexactShape(ValueError):
+    "Raised if a `ShapeGlob` matches more than 1 shape, where an exact `Shape` is needed."
 
 
 _is_tuple_of_int = is_tuple_of(int)
@@ -197,3 +208,94 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
                 return cls(torch.Size(dims_array))
 
         raise ValueError
+
+
+@dcls.dataclass(frozen=True)
+class ShapeGlob:
+    """
+    A pattern of `Shape`s, e.g. `(-1, ..., 3, 2)`.
+
+    `-1` matches any one dim, `...` zero or more dims (at most once).
+    """
+
+    dims: tuple[GlobDim, ...] = (...,)
+
+    def __post_init__(self) -> None:
+        if self.dims.count(...) > 1:
+            raise ValueError(f"`...` at most once, got {self.dims}")
+
+    def __str__(self) -> str:
+        return "(" + ", ".join("..." if d is ... else str(d) for d in self.dims) + ")"
+
+    def __contains__(self, shape: cabc.Sequence[int]) -> bool:
+        return ShapeGlob(tuple(shape)) <= self
+
+    def __le__(self, pattern: ShapeGlob) -> bool:
+        "Every shape `self` matches, `other` matches too."
+
+        if ... not in pattern.dims:
+            return ... not in self.dims and _applies_to_pattern(self.dims, pattern.dims)
+
+        pre_1, suf_1 = _split(pattern.dims)
+
+        # Fixed `self`: split where `other`'s prefix ends, s.t. the ends don't overlap.
+        if ... in self.dims:
+            pre_0, suf_0 = _split(self.dims)
+        else:
+            pre_0, suf_0 = self.dims[: len(pre_1)], self.dims[len(pre_1) :]
+
+        # Check head and tails (before and after `...`).
+        # So check if `self`'s dims can map to `pattern`'s dimension.
+        return (
+            True
+            and _applies_to_pattern(pre_0[: len(pre_1)], pre_1)
+            and _applies_to_pattern(suf_0[len(suf_0) - len(suf_1) :], suf_1)
+        )
+
+    @property
+    def exact_shape(self) -> Shape | None:
+        """
+        Return the `Shape` if the `ShapeGlob` only matches 1 shape, `None` otherwise.
+        """
+
+        if is_tuple_of(int)(self.dims) and all(d >= 0 for d in self.dims):
+            return Shape.parse(*self.dims)
+        else:
+            return None
+
+    @property
+    def ndim(self) -> int:
+        "Raises `WrongNdim` if `...`, i.e. any number of dims."
+
+        if ... in self.dims:
+            raise WrongNdim(f"{self} has no fixed ndim")
+
+        return len(self.dims)
+
+    @classmethod
+    def parse(cls, *dims: GlobDim) -> typing.Self:
+        return cls(dims)
+
+    @classmethod
+    def empty(cls) -> typing.Self:
+        return cls(())
+
+
+# Util functions for globbing ====
+
+
+def _split(dims: tuple[GlobDim, ...]):
+    "Dims before and after `...`, after is `()` if no `...`."
+
+    idx = dims.index(...) if ... in dims else len(dims)
+    return dims[:idx], dims[idx + 1 :]
+
+
+def _applies_to_pattern(
+    dims: tuple[GlobDim, ...], pattern: tuple[GlobDim, ...]
+) -> bool:
+    return (
+        True
+        and len(dims) == len(pattern)
+        and all(p == -1 or d == p for d, p in zip(dims, pattern))
+    )

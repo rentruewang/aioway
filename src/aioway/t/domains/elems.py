@@ -8,15 +8,11 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import tcol_to_tdict
+from aioway.t._utils import tcol_to_tdict
 
 from .domains import InvalidValueForDomain, PureDomain
 
-__all__ = [
-    "Pair",
-    "PairDomain",
-    "TDictDomain",
-]
+__all__ = ["Pair", "PairDomain", "TDictDomain"]
 
 
 class Pair(td.TensorClass):
