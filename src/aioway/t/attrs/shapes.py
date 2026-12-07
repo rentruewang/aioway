@@ -1,6 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import abc
 import dataclasses as dcls
 import types
 import typing
@@ -13,7 +12,7 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape", "ShapeGlob", "SizedMixin", "WrongNdim", "InexactShape"]
+__all__ = ["ShapeLike", "Shape", "ShapeGlob", "WrongNdim", "InexactShape"]
 
 type GlobDim = int | types.EllipsisType
 
@@ -273,6 +272,10 @@ class ShapeGlob:
     def parse(cls, *dims: GlobDim) -> typing.Self:
         return cls(dims)
 
+    @classmethod
+    def any(cls) -> typing.Self:
+        return cls((...,))
+
 
 # Util functions for globbing ====
 
@@ -304,37 +307,3 @@ def _fits(dims: tuple[int, ...], pattern: tuple[int, ...]) -> bool:
     return len(dims) == len(pattern) and all(
         p == -1 or d == p for d, p in zip(dims, pattern)
     )
-
-
-class SizedMixin(abc.ABC):
-    "Has a known `shape`, e.g. a domain's shape per example. Batch is any leading dims in front of it."
-
-    @property
-    @abc.abstractmethod
-    def shape_glob(self) -> ShapeGlob:
-        "No `...`, s.t. `ndim` is fixed."
-
-        raise NotImplementedError
-
-    @property
-    def shape(self) -> Shape:
-        if (shape := self.shape_glob.exact_shape) is None:
-            raise InexactShape(f"{self.shape_glob} is not exact")
-
-        return shape
-
-    @property
-    def ndim(self) -> int:
-        if (ndim := self.shape_glob.ndim) is None:
-            raise WrongNdim(f"{self.shape_glob} has no fixed ndim")
-
-        return ndim
-
-    def batch_size_of(self, obj: typing.Any, /) -> Shape:
-        "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape` describes."
-
-        shape = list(obj.shape)
-        if len(shape) < self.ndim:
-            raise WrongNdim(f"Needs {self.ndim} dims, got {shape=}")
-
-        return Shape.parse(shape[: len(shape) - self.ndim])

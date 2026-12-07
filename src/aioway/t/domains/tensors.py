@@ -14,7 +14,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t.attrs import DTypeFamily, ShapeGlob, SizedMixin, parse_attr
+from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
 
@@ -54,7 +54,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class TensorItemDomain(SizedMixin, TensorDomain):
+class TensorItemDomain(TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
     @property
@@ -201,7 +201,7 @@ class ListDomain(PureDomain):
     "The ordering of this axis."
 
 
-class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
+class TensorListDomain(ListDomain, TensorDomain):
     """
     `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
 

@@ -7,6 +7,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
+from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
@@ -159,6 +160,35 @@ class NotNullDomain[T = typing.Any](Domain[T]):
             raise InvalidValueForDomain(
                 f"Not a tensor or none container: {type(obj)=}."
             )
+
+    @property
+    def shape_glob(self) -> ShapeGlob:
+        "The shape per example. Batch is any leading dims in front of it. Default `...`, any shape."
+
+        return ShapeGlob.any()
+
+    @property
+    def shape(self) -> Shape:
+        if (shape := self.shape_glob.exact_shape) is None:
+            raise InexactShape(f"{self.shape_glob} is not exact")
+
+        return shape
+
+    @property
+    def ndim(self) -> int:
+        if (ndim := self.shape_glob.ndim) is None:
+            raise WrongNdim(f"{self.shape_glob} has no fixed ndim")
+
+        return ndim
+
+    def batch_size_of(self, obj: typing.Any, /) -> Shape:
+        "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape_glob` describes."
+
+        shape = list(obj.shape)
+        if len(shape) < self.ndim:
+            raise WrongNdim(f"Needs {self.ndim} dims, got {shape=}")
+
+        return Shape.parse(shape[: len(shape) - self.ndim])
 
 
 class PureDomain[T = typing.Any](NotNullDomain[T]):

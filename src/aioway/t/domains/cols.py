@@ -4,7 +4,7 @@
 
 from collections import abc as cabc
 
-from aioway.t.attrs import ShapeGlob, SizedMixin
+from aioway.t.attrs import ShapeGlob
 from aioway.t.cols import TList, TNode, TSet
 
 from .domains import InvalidValueForDomain, PureDomain
@@ -13,7 +13,7 @@ from .tensors import ListDomain
 __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]
 
 
-class TListDomain(SizedMixin, ListDomain):
+class TListDomain(ListDomain):
     "A `TList` whose items are all in `inner`, each its own tensor."
 
     @property
@@ -39,7 +39,7 @@ class TListDomain(SizedMixin, ListDomain):
             self.inner.check_data(item)
 
 
-class TSetDomain(SizedMixin, PureDomain[TSet]):
+class TSetDomain(PureDomain[TSet]):
     "A `TSet` whose items are all in `inner`."
 
     inner: PureDomain = PureDomain()
@@ -68,7 +68,7 @@ class TSetDomain(SizedMixin, PureDomain[TSet]):
             self.inner.check_data(item)
 
 
-class TNodeDomain(SizedMixin, PureDomain[TNode]):
+class TNodeDomain(PureDomain[TNode]):
     "A `TNode` tree whose every node's `data` is in `data`."
 
     data: PureDomain = PureDomain()
