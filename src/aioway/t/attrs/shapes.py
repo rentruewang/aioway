@@ -1,5 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import abc
 import typing
 from collections import abc as cabc
 
@@ -10,7 +11,7 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape", "HasShape", "WrongNdim", "ndim_of", "batch_size_of"]
+__all__ = ["ShapeLike", "Shape", "SizedMixin", "WrongNdim"]
 
 
 type ShapeLike = int | cabc.Iterable[int] | Shape
@@ -203,23 +204,23 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
         raise ValueError
 
 
-@typing.runtime_checkable
-class HasShape(typing.Protocol):
-    "Anything with a `shape`, e.g. a tensor, `TensorDict`, or a sized domain (shape per example)."
+class SizedMixin(abc.ABC):
+    "Has a known `shape`, e.g. a domain's shape per example. Batch is any leading dims in front of it."
 
     @property
-    def shape(self) -> cabc.Sequence[int]: ...
+    @abc.abstractmethod
+    def shape(self) -> Shape:
+        raise NotImplementedError
 
+    @property
+    def ndim(self) -> int:
+        return len(self.shape)
 
-def ndim_of(obj: HasShape, /) -> int:
-    return len(obj.shape)
+    def batch_size_of(self, obj: typing.Any, /) -> Shape:
+        "The leading dims of `obj` (anything with `.shape`), in front of the ones `shape` describes."
 
+        shape = list(obj.shape)
+        if len(shape) < self.ndim:
+            raise WrongNdim(f"Needs {self.ndim} dims, got {shape=}")
 
-def batch_size_of(sized: HasShape, obj: HasShape, /) -> Shape:
-    "The leading dims of `obj`, in front of the ones `sized.shape` describes."
-
-    shape = list(obj.shape)
-    if len(shape) < (ndim := ndim_of(sized)):
-        raise WrongNdim(f"Needs {ndim} dims, got {shape=}")
-
-    return Shape.parse(shape[: len(shape) - ndim])
+        return Shape.parse(shape[: len(shape) - self.ndim])

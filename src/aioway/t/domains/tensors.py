@@ -14,7 +14,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t.attrs import DTypeFamily, Shape, ndim_of, parse_attr
+from aioway.t.attrs import DTypeFamily, Shape, SizedMixin, parse_attr
 
 from .domains import Extends, InvalidValueForDomain, PureDomain
 
@@ -54,7 +54,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class TensorItemDomain(TensorDomain):
+class TensorItemDomain(SizedMixin, TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
     @property
@@ -201,7 +201,7 @@ class ListDomain(PureDomain):
     "The ordering of this axis."
 
 
-class TensorListDomain(ListDomain, TensorDomain):
+class TensorListDomain(ListDomain, SizedMixin, TensorDomain):
     """
     `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
 
@@ -223,12 +223,12 @@ class TensorListDomain(ListDomain, TensorDomain):
         super().check_type(obj)
 
         shape = parse_attr(obj).shape
-        if len(shape) < ndim_of(self):
-            raise InvalidValueForDomain(f"needs {ndim_of(self)} dims, got {shape=}")
+        if len(shape) < self.ndim:
+            raise InvalidValueForDomain(f"needs {self.ndim} dims, got {shape=}")
 
         # Removing this list's dimension keeps the batch in front for `inner`.
-        if shape[-ndim_of(self)]:
-            self.inner.check_type(obj.select(-ndim_of(self), 0))
+        if shape[-self.ndim]:
+            self.inner.check_type(obj.select(-self.ndim, 0))
 
     def check_data(self, obj: torch.Tensor, /) -> None:
         super().check_data(obj)
@@ -260,7 +260,7 @@ class SizedListDomain(TensorListDomain):
     def check_type(self, obj: torch.Tensor, /) -> None:
         super().check_type(obj)
 
-        length = parse_attr(obj).shape[-ndim_of(self)]
+        length = parse_attr(obj).shape[-self.ndim]
         if self.length != -1 and length != self.length:
             raise InvalidValueForDomain(f"length {length}, expected {self.length}")
 

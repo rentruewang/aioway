@@ -9,7 +9,7 @@ import tensordict as td
 import torch
 
 from aioway.t import tcol_to_tdict
-from aioway.t.attrs import Shape
+from aioway.t.attrs import Shape, SizedMixin
 
 from .domains import InvalidValueForDomain, PureDomain
 
@@ -34,7 +34,7 @@ class Pair(td.TensorClass):
     """
 
 
-class PairDomain(PureDomain[Pair]):
+class PairDomain(SizedMixin, PureDomain[Pair]):
     "A `Pair` whose `input` and `target` are in these domains."
 
     input: PureDomain = PureDomain()
@@ -66,7 +66,7 @@ class PairDomain(PureDomain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(PureDomain[td.TensorDictBase]):
+class TDictDomain(SizedMixin, PureDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
     domains: frozendict[str, PureDomain] = frozendict()
