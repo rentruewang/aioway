@@ -33,7 +33,7 @@ from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
     DecomposeAtenMode,
-    RouteAtenMode,
+    RouteFatenMode,
     TensorDomain,
     TorchDispMode,
     TorchFuncMode,
@@ -235,7 +235,7 @@ def fake_aten_op_dag() -> cabc.Generator[OpHist]:
 
     with (
         fake_mode(),
-        RouteAtenMode().activate(),
+        RouteFatenMode().activate(),
         dag.activate(),
         DecomposeAtenMode().activate(),
     ):

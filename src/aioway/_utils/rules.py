@@ -6,7 +6,7 @@ import types
 import typing
 from collections import abc as cabc
 
-__all__ = ["Rule", "AdHocRule", "RuleList"]
+__all__ = ["Rule", "AdHocRule", "EqRule", "TypeRule", "KeyRule", "RuleList"]
 
 
 # The rules themselves ====
@@ -46,6 +46,40 @@ class AdHocRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
 
     handles: cabc.Callable[[I], bool]
     process: cabc.Callable[[I], O]
+
+
+class EqRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
+    "Handles items `== target`."
+
+    target: I
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: item == self.target
+
+
+class TypeRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
+    "Handles items that are `isinstance(item, types)`."
+
+    types: type | tuple[type, ...]
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: isinstance(item, self.types)
+
+
+class KeyRule[I = typing.Any, O = typing.Any, K = typing.Any](typing.NamedTuple):
+    "Handles items with `key(item) == target`."
+
+    key: cabc.Callable[[I], K]
+    target: K
+    process: cabc.Callable[[I], O]
+
+    @property
+    def handles(self) -> cabc.Callable[[I], bool]:
+        return lambda item: self.key(item) == self.target
 
 
 # The list of rules ====
@@ -99,8 +133,38 @@ class RuleList[I = typing.Any, O = typing.Any](cabc.MutableSequence[Rule[I, O]])
     def insert(self, index: int, value: Rule[I, O]) -> None:
         self._rules.insert(index, value)
 
-    def adhoc(
-        self, handles: cabc.Callable[[I], bool], process: cabc.Callable[[I], O]
-    ) -> None:
-        adhoc_rule = AdHocRule(handles=handles, process=process)
-        self.append(adhoc_rule)
+    def register_adhoc(self, handles: cabc.Callable[[I], bool]):
+        "Decorator to register an ad-hoc rule."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(AdHocRule(handles, process))
+            return process
+
+        return decorator
+
+    def register_eq(self, target: I, /):
+        "Decorator to register a rule for items `== target`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(EqRule(target, process))
+            return process
+
+        return decorator
+
+    def register_type(self, types: type | tuple[type, ...], /):
+        "Decorator to register a rule for items `isinstance(item, types)`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(TypeRule(types, process))
+            return process
+
+        return decorator
+
+    def register_key[K](self, key: cabc.Callable[[I], K], target: K, /):
+        "Decorator to register a rule for items `key(item) == target`."
+
+        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+            self.append(KeyRule(key, target, process))
+            return process
+
+        return decorator

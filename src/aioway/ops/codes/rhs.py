@@ -51,12 +51,15 @@ def _is_module_op(it: RhsItem) -> bool:
     return isinstance(it.op, ModuleThunkOp) and it.members is not None
 
 
+# Modules first, `ModuleThunkOp` is a `CallOp`.
+@RHS_RULES.register_adhoc(_is_module_op)
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
     assert isinstance(it.op, ModuleThunkOp) and it.members is not None
     return _fcall("self." + it.members.get_or_name(it.op.net), it)
 
 
+@RHS_RULES.register_adhoc(lambda it: isinstance(it.op, CallOp))
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
     assert isinstance(it.op, CallOp)
@@ -68,11 +71,22 @@ def _ref(op: Op, it: RhsItem) -> str:
     return "None" if isinstance(op, EffectOp) else it.vars[op]
 
 
+@RHS_RULES.register_adhoc(lambda it: isinstance(it.op, GatherOp))
 def _gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
     assert isinstance(it.op, GatherOp)
     names = [_ref(o, it) for o in it.op.ops]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
+
+
+def _is_input(it: RhsItem) -> bool:
+    return isinstance(it.op, FuncInputOp)
+
+
+# E.g. the output is an input.
+@RHS_RULES.register_adhoc(_is_input)
+def _input_rhs(it: RhsItem) -> str:
+    return it.vars[it.op]
 
 
 def _has_members(it: RhsItem, typ: type) -> bool:
@@ -89,6 +103,8 @@ def _has_members(it: RhsItem, typ: type) -> bool:
     return isinstance(it.op, typ) and it.members is not None
 
 
+# Effects, the specific ones (need `self`) first, then the generic fallback.
+@RHS_RULES.register_adhoc(lambda it: _has_members(it, BackwardOp))
 def _backward_rhs(it: RhsItem) -> str:
     "`self.<module>.zero_grad(); loss.backward()`."
     assert isinstance(it.op, BackwardOp) and it.members is not None
@@ -96,6 +112,7 @@ def _backward_rhs(it: RhsItem) -> str:
     return f"self.{module}.zero_grad(); {it.vars[it.op.loss]}.backward()"
 
 
+@RHS_RULES.register_adhoc(lambda it: _has_members(it, ClipGradNormOp))
 def _clip_rhs(it: RhsItem) -> str:
     "`nn.utils.clip_grad_norm_(self.<module>.parameters(), max_norm)`."
     assert isinstance(it.op, ClipGradNormOp) and it.members is not None
@@ -103,38 +120,15 @@ def _clip_rhs(it: RhsItem) -> str:
     return f"nn.utils.clip_grad_norm_(self.{module}.parameters(), {it.op.max_norm})"
 
 
+@RHS_RULES.register_adhoc(lambda it: _has_members(it, StepOp))
 def _step_rhs(it: RhsItem) -> str:
     "`self.<optimizer>.step()`."
     assert isinstance(it.op, StepOp) and it.members is not None
     return f"self.{it.members.get_or_name(it.op.optimizer)}.step()"
 
 
+@RHS_RULES.register_adhoc(lambda it: isinstance(it.op, EffectOp))
 def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
     deps = [_ref(d, it) for d in it.op.__deps__]
     return render_fcall(type(it.op).__name__.lower(), *deps)
-
-
-def _is_input(it: RhsItem) -> bool:
-    return isinstance(it.op, FuncInputOp)
-
-
-# Registering ====
-
-# Modules first, `ModuleThunkOp` is a `CallOp`.
-RHS_RULES.adhoc(_is_module_op, _module_rhs)
-
-
-RHS_RULES.adhoc(lambda it: isinstance(it.op, CallOp), _call_rhs)
-
-
-RHS_RULES.adhoc(lambda it: isinstance(it.op, GatherOp), _gather_rhs)
-
-# E.g. the output is an input.
-RHS_RULES.adhoc(_is_input, lambda it: it.vars[it.op])
-
-# Effects, the specific ones (need `self`) first, then the generic fallback.
-RHS_RULES.adhoc(lambda it: _has_members(it, BackwardOp), _backward_rhs)
-RHS_RULES.adhoc(lambda it: _has_members(it, ClipGradNormOp), _clip_rhs)
-RHS_RULES.adhoc(lambda it: _has_members(it, StepOp), _step_rhs)
-RHS_RULES.adhoc(lambda it: isinstance(it.op, EffectOp), _effect_rhs)

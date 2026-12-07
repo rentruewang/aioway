@@ -28,16 +28,18 @@ class LhsItem(typing.NamedTuple):
     "The function's output."
 
 
-def _assignment(it: LhsItem) -> str:
-    return it.vars.get_or_name(it.op) + " = "
+@LHS_RULES.register_adhoc(lambda it: it.op is it.output)
+def _return(it: LhsItem) -> str:
+    return "return "
 
-
-# Registering ====
-
-
-LHS_RULES.adhoc(lambda it: it.op is it.output, lambda _: "return ")
 
 # Effects return `None`, no LHS.
-LHS_RULES.adhoc(lambda it: isinstance(it.op, EffectOp), lambda _: "")
+@LHS_RULES.register_adhoc(lambda it: isinstance(it.op, EffectOp))
+def _effect(it: LhsItem) -> str:
+    return ""
 
-LHS_RULES.adhoc(lambda _: True, _assignment)
+
+# Fallback, keep last.
+@LHS_RULES.register_adhoc(lambda _: True)
+def _assignment(it: LhsItem) -> str:
+    return it.vars.get_or_name(it.op) + " = "

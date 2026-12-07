@@ -11,7 +11,6 @@ import rich
 from torch import _decomp
 
 from .attrs import replace_tensors_with_attr
-from .faten import FatenThunk
 from .guards import is_aten_op, is_core_aten_op
 from .overrides import (
     TorchDispMode,
@@ -21,40 +20,12 @@ from .overrides import (
 )
 
 __all__ = [
-    "RouteAtenMode",
     "DecomposeAtenMode",
     "PrintTorchFunc",
     "PrintTorchDisp",
     "LogTorchFunc",
     "LogTorchDisp",
 ]
-
-
-@dcls.dataclass
-class RouteAtenMode(TorchDispMode):
-    """
-    Route `torch.aten` calls to `FatenThunk` for some `aioway` specific functionalities.
-    """
-
-    @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
-        fn: FatenThunk | TorchDispThunk
-
-        if (found := FatenThunk.from_thunk(thunk)) is not None:
-            fn = found
-
-        # Cannot find corresponding operator, set it to the input `thunk`.
-        else:
-            fn = thunk
-
-        assert isinstance(fn, TorchDispThunk | FatenThunk), type(fn)
-
-        # Here, `FatenThunk` would do its magic and overwrite functions.
-        try:
-            return fn()
-        except Exception as e:
-            L.logger.error("{} raises an error.", fn)
-            raise RuntimeError(f"{fn!r}") from e
 
 
 @dcls.dataclass
