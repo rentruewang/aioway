@@ -33,7 +33,7 @@ def register_adhoc_signatures[F: cabc.Callable](
 
     def decorator(stub: F) -> F:
         sign = Sign.from_callable(stub)
-        SIGN_RULES.adhoc(handles, lambda _: sign)
+        SIGN_RULES.append_adhoc(handles, lambda _: sign)
         return stub
 
     return decorator
@@ -43,10 +43,14 @@ def _is_torch_builtin(func: cabc.Callable) -> bool:
     return is_torch_function(func) and func in overrides.get_testing_overrides()
 
 
+# Torch builtins are not inspectable, so use the testing overrides' dummies.
+@SIGN_RULES.register_adhoc(_is_torch_builtin)
 def _torch_builtin_sign(func: cabc.Callable) -> Sign:
     return Sign(inspect.signature(overrides.get_testing_overrides()[func]))
 
 
+# `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
+@SIGN_RULES.register_adhoc(is_op_overload)
 def _op_overload_sign(op: cabc.Callable) -> Sign:
     assert is_op_overload(op), op
     signs = operator_schemas.get_signature_for_torch_op(op)
@@ -58,10 +62,3 @@ def _op_overload_sign(op: cabc.Callable) -> Sign:
         sign = sign.rename(input="self")
 
     return sign
-
-
-# Torch builtins are not inspectable, so use the testing overrides' dummies.
-SIGN_RULES.adhoc(_is_torch_builtin, _torch_builtin_sign)
-
-# `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
-SIGN_RULES.adhoc(is_op_overload, _op_overload_sign)

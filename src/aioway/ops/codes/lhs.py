@@ -35,9 +35,9 @@ def _assignment(it: LhsItem) -> str:
 # Registering ====
 
 
-LHS_RULES.adhoc(lambda it: it.op is it.output, lambda _: "return ")
+LHS_RULES.append_adhoc(lambda it: it.op is it.output, lambda _: "return ")
 
 # Effects return `None`, no LHS.
-LHS_RULES.adhoc(lambda it: isinstance(it.op, EffectOp), lambda _: "")
+LHS_RULES.append_adhoc(lambda it: isinstance(it.op, EffectOp), lambda _: "")
 
-LHS_RULES.adhoc(lambda _: True, _assignment)
+LHS_RULES.append_adhoc(lambda _: True, _assignment)

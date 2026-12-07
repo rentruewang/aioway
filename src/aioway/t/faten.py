@@ -44,6 +44,7 @@ def _is_bool_index(thunk: TorchDispThunk) -> bool:
     return any(i is not None and i.dtype == torch.bool for i in indices)
 
 
+@FATEN_RULES.register_adhoc(_is_bool_index)
 def _index(thunk: TorchDispThunk) -> torch.Tensor:
     # Boolean masks are data dependent. Worst case: every element is selected,
     # i.e. a `k` dim mask is `k` long indices, each of the mask's `numel`.
@@ -59,12 +60,14 @@ def _index(thunk: TorchDispThunk) -> torch.Tensor:
     return aten.index.Tensor(x, out)
 
 
+@FATEN_RULES.register_adhoc(_thunk_is_func(aten.nonzero.default))
 def _nonzero(thunk: TorchDispThunk) -> torch.Tensor:
     # Data dependent. Worst case: every element is nonzero.
     (x,) = thunk.args
     return x.new_empty((x.numel(), x.ndim), dtype=torch.long)
 
 
+@FATEN_RULES.register_adhoc(_thunk_is_func(aten._local_scalar_dense.default))
 def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
     # `.item()` is data dependent. Placeholder: one of the dtype (zero breaks division).
     (x,) = thunk.args
@@ -78,10 +81,6 @@ def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
     else:
         return 1
 
-
-FATEN_RULES.adhoc(_is_bool_index, _index)
-FATEN_RULES.adhoc(_thunk_is_func(aten.nonzero.default), _nonzero)
-FATEN_RULES.adhoc(_thunk_is_func(aten._local_scalar_dense.default), _local_scalar_dense)
 
 # Mode ====
 
