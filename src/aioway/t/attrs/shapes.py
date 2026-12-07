@@ -43,6 +43,12 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
     __match_args__ = ("shape",)
     TYPE = torch.Size
 
+    def __init__(self, data: torch.Size) -> None:
+        super().__init__(data)
+
+        if any(d < 0 for d in data):
+            raise ValueError(f"Dims must be >= 0, got {list(data)}")
+
     def __getstate__(self) -> object:
         return tuple(self._data)
 
@@ -236,11 +242,11 @@ class ShapeGlob:
         if ... not in pattern.dims:
             return ... not in self.dims and _applies_to_pattern(self.dims, pattern.dims)
 
-        pre_1, suf_1 = _split(pattern.dims)
+        pre_1, suf_1 = pattern.split_dims()
 
         # Fixed `self`: split where `other`'s prefix ends, s.t. the ends don't overlap.
         if ... in self.dims:
-            pre_0, suf_0 = _split(self.dims)
+            pre_0, suf_0 = self.split_dims()
         else:
             pre_0, suf_0 = self.dims[: len(pre_1)], self.dims[len(pre_1) :]
 
@@ -264,6 +270,22 @@ class ShapeGlob:
             return None
 
     @property
+    def fixed_ndim(self) -> bool:
+        "If the number of dims is fixed, i.e. no `...`."
+
+        return ... not in self.dims
+
+    def match(self, shape: cabc.Sequence[int], /) -> Shape | None:
+        "Like `re.match`: the dims `...` matched (`()` if no `...`), `None` if no match."
+
+        if shape not in self:
+            return None
+
+        pre, suf = self.split_dims()
+        dims = tuple(shape)
+        return Shape.parse(dims[len(pre) : len(dims) - len(suf)])
+
+    @property
     def ndim(self) -> int:
         "Raises `WrongNdim` if `...`, i.e. any number of dims."
 
@@ -271,6 +293,13 @@ class ShapeGlob:
             raise WrongNdim(f"{self} has no fixed ndim")
 
         return len(self.dims)
+
+    def split_dims(self):
+        "Dims before and after `...`, after is `()` if no `...`."
+
+        dims = self.dims
+        idx = dims.index(...) if ... in dims else len(dims)
+        return dims[:idx], dims[idx + 1 :]
 
     @classmethod
     def parse(cls, *dims: GlobDim) -> typing.Self:
@@ -282,13 +311,6 @@ class ShapeGlob:
 
 
 # Util functions for globbing ====
-
-
-def _split(dims: tuple[GlobDim, ...]):
-    "Dims before and after `...`, after is `()` if no `...`."
-
-    idx = dims.index(...) if ... in dims else len(dims)
-    return dims[:idx], dims[idx + 1 :]
 
 
 def _applies_to_pattern(
