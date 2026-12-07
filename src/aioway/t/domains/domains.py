@@ -191,11 +191,11 @@ class NotNullDomain[T = typing.Any](Domain[T]):
 
         dims = tuple(obj.shape)
         glob = self.shape_glob
-        fewest = len(glob.dims) - (
-            not glob.fixed_ndim
-        )  # Item dims if `...` matches none.
 
-        # Biggest batch first.
+        # Item dims if `...` matches none.
+        fewest = len(glob.dims) - (not glob.fixed_ndim)
+
+        # Attempt every sizes.
         for cut in range(len(dims) - fewest, -1, -1):
             if dims[cut:] in glob:
                 return Shape.parse(dims[:cut])
