@@ -203,7 +203,7 @@ class ListDomain(PureDomain):
 
 class TensorListDomain(ListDomain, TensorDomain):
     """
-    `TensorListDomain` mainly serves as a marker for a dimension of a tensor.
+    `TensorListDomain` mainly serves as a marker for the leading dim of a tensor.
 
     `inner` values in order, `[L, ...]`.
     """
