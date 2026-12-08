@@ -2,10 +2,10 @@
 
 "`TDictList` (items in a tensordict) and `TCat` (concatenated chunks)."
 
-import bisect
 import typing
 from collections import abc as cabc
 
+import numpy as np
 import tensordict as td
 import torch
 
@@ -135,20 +135,28 @@ class TDictList[T](cabc.MutableSequence[T]):
         return type(self)(tdict)
 
 
-@register_tensor_container
 class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
     """
-    Conceptually, `torch.cat(chunks)` without copying. View only, rows cannot be replaced.
-    An item `I` is a `torch.Tensor`, `td.TensorDictBase` or `td.TensorClass`, indexed directly.
-    The chunks are homogeneous outside dim 0, e.g. shapes `[3, 5], [3, 5], [1, 5]`
-    give `len` 7, each item of shape `[5]`.
+    Conceptually, `torch.cat(chunks)` without copying, chunks are homogeneous outside dim 0.
+    E.g. shapes `[3, 5], [3, 5], [1, 5]` give `len` 7, each item of shape `[5]`.
+    An item `I` is a `torch.Tensor`, `td.TensorDictBase` or `td.TensorClass`. View only.
+
+    Backed by `TDictList`, the first (data) dim moved to last,
+    s.t. the shared `shape[1:]` is the `td.TensorDict.batch_size`.
+
+    For get / set item, the items are gotten one by one, then stacked.
+    Future optimization is possible.
     """
 
-    def __init__(self, chunks: cabc.Iterable[I] = (), /) -> None:
-        self._chunks: list[I] = []
-        self._ends: list[int] = []
-        "The end (exclusive) of each chunk, cumulative."
+    def __init__(self, chunks: cabc.Sequence[I], /) -> None:
+        if not chunks:
+            raise ValueError("Needs at least 1 chunk.")
 
+        self._chunks = TDictList[I](td.TensorDict(batch_size=chunks[0].shape[1:]))
+        self._lens: list[int] = []
+        "The length of each chunk."
+
+        # This has logic to handle internal tensordicts.
         for chunk in chunks:
             self.extend(chunk)
 
@@ -156,7 +164,7 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
         return f"{type(self).__name__}(len={len(self)}, chunks={len(self._chunks)})"
 
     def __len__(self) -> int:
-        return self._ends[-1] if self._ends else 0
+        return sum(self._lens)
 
     @typing.overload
     def __getitem__(self, i: int) -> I: ...
@@ -166,53 +174,71 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
 
     def __getitem__(self, i):
         if isinstance(i, int):
-            chunk, offset = self._locate(i)
-            return chunk[offset]
+            loc = self._locate(i)
+            return self._chunks[loc.chunk][..., loc.offset]
 
         # Copies the rows into 1 chunk.
         rows: list[typing.Any] = [self[j] for j in self._indices(i)]
-        return type(self)([torch.stack(rows)] if rows else [])
+        return type(self)([torch.stack(rows) if rows else self._empty_chunk()])
 
     def append(self, row: I, /) -> None:
         "Add 1 row, as a chunk of length 1."
 
-        self.extend(typing.cast(I, row.unsqueeze(0)))
+        self.extend(typing.cast(I, row[None]))
 
     def extend(self, chunk: I, /) -> None:
-        "Add `chunk` of shape `[n, *shape]` as a new entry, no copy."
+        "Add `chunk` of shape `[n, *shape]` as a new entry."
 
-        if self._chunks and chunk.shape[1:] != (shape := self._chunks[0].shape[1:]):
+        shape = self._chunks.tdict.batch_size
+        if len(chunk.shape) != len(shape) + 1 or chunk.shape[1:] != shape:
             raise ValueError(
                 f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}."
             )
 
-        self._chunks.append(chunk)
-        self._ends.append(len(self) + len(chunk))
+        # TensorDict has `.batch_size`, but it requires first few dims to be the same, and don't care about last few dims.
+        # Here we are the opposite, last few dims is the same, first dim can be different.
+        # So, we do `movedim` last to first.
+        self._chunks.append(typing.cast(I, chunk.movedim(0, -1)))
+        self._lens.append(len(chunk))
 
-    @property
-    def chunks(self) -> list[I]:
-        return self._chunks
-
-    def to(self, device: torch.device | int | str) -> typing.Self:
-        self._chunks = [typing.cast(I, chunk.to(device)) for chunk in self._chunks]
-        return self
-
-    def _locate(self, i: int) -> tuple[I, int]:
-        "The chunk and the row offset inside it. Raises `IndexError` if out of range."
-
+    def _locate(self, i: int) -> _Loc:
+        # Normalizes negative indices, raises `IndexError` if out of range.
         i = range(len(self))[i]
-        chunk = bisect.bisect_right(self._ends, i)
-        start = self._ends[chunk - 1] if chunk else 0
-        return self._chunks[chunk], i - start
+        ends = np.cumsum(self._lens)
+        chunk = int(np.searchsorted(ends, i, side="right"))
+        return _Loc(chunk, i - (int(ends[chunk - 1]) if chunk else 0))
 
     def _indices(self, i: slice | list[int]) -> list[int]:
         r = range(len(self))
         return list(r[i]) if isinstance(i, slice) else [r[j] for j in i]
 
+    def _empty_chunk(self) -> torch.Tensor:
+        "A chunk of length 0, same shape, dtype and device."
+
+        ref = self._chunks[0]
+        shape = self._internal_shape
+        return torch.empty(0, *shape, dtype=ref.dtype, device=ref.device)
+
+    @property
+    def _internal_shape(self):
+        return self._chunks.batch_size
+
     @property
     def shape(self) -> torch.Size:
-        return torch.Size([len(self), *self._chunks[0].shape[1:]])
+        return torch.Size([len(self), *self._internal_shape])
 
     @property
     def ndim(self) -> int:
         return len(self.shape)
+
+    def to(self, device: torch.device | int | str) -> typing.Self:
+        self._chunks.to(device)
+        return self
+
+
+class _Loc(typing.NamedTuple):
+    chunk: int
+    "Which chunk."
+
+    offset: int
+    "The row inside the chunk."

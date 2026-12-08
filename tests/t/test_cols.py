@@ -197,14 +197,12 @@ class TestTCat:
         tcat = TCat(chunks)
         assert len(tcat) == 4
         assert torch.equal(tcat[3]["a"], chunks[1]["a"][0])
-        assert tcat[1:3].chunks[0].batch_size == torch.Size([2])
-
-    def test_empty(self):
-        assert len(TCat()) == 0
+        assert tcat[1:3].shape == torch.Size([2])
 
     @pytest.mark.parametrize(
         "chunks",
         [
+            [],
             [torch.zeros(3, 5), torch.zeros(1, 4)],
             [torch.zeros(3, 5), torch.zeros(3)],
         ],
