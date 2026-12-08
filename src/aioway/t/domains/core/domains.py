@@ -222,11 +222,18 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         if not isinstance(domain, KindDomain):
             return False
 
+        # Don't compare the first few dimensions.
+        # It's treated as batch in this check.
         ours: KindDomain | None = self
         while ours is not None and ours.ndim > domain.ndim:
             ours = ours._peel()
 
-        return ours is not None and (ours == domain or Domain._is_sub(ours, domain))
+        # Fewer dims, cannot be sub.
+        if ours is None:
+            return False
+
+        # More dims, compare inner / fields.
+        return ours == domain or super()._is_sub(domain)
 
     def check_type(self, obj: T, /) -> None:
         self.refine.check_type(obj)

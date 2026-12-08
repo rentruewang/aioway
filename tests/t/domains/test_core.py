@@ -107,7 +107,9 @@ class TestSeq:
 
     def test_tdict(self):
         row = DictDomain.from_mapping({"a": ItemDomain()})
-        assert td.TensorDict(a=torch.zeros(2, 3), batch_size=[2, 3]) in seq(row, length=3)
+        assert td.TensorDict(a=torch.zeros(2, 3), batch_size=[2, 3]) in seq(
+            row, length=3
+        )
         assert td.TensorDict(a=torch.zeros(2, 4), batch_size=[2, 4]) not in seq(
             row, length=3
         )
@@ -145,7 +147,9 @@ class TestSet:
 
 class TestTree:
     def test_data(self):
-        node = Leaf(data=td.TensorDict(a=torch.zeros(4), batch_size=[4]), batch_size=[4])
+        node = Leaf(
+            data=td.TensorDict(a=torch.zeros(4), batch_size=[4]), batch_size=[4]
+        )
         assert node in TreeDomain(DictDomain.from_mapping({"a": ItemDomain()}))
         assert node not in TreeDomain(DictDomain.from_mapping({"b": ItemDomain()}))
 
