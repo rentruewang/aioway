@@ -71,13 +71,11 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
 
-    def is_sub(self, domain: Domain, /) -> bool:
-        "Is `self` a sub domain of `domain` (or equal)."
+    def _is_sub(self, domain: typing.Any, /) -> bool:
+        "Strict sub domain. `AnyDomain` is the top, else structural."
 
-        return self == domain or isinstance(domain, AnyDomain) or self._is_sub(domain)
-
-    def _is_sub(self, domain: Domain[T], /) -> bool:
-        "`is_sub` after the shared checks (equal, `AnyDomain`). Default: structural."
+        if isinstance(domain, AnyDomain):
+            return True
 
         # If type is not equal, must be a super type.
         if type(self) is not type(domain):
@@ -230,7 +228,7 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         return None
 
     def _is_sub(self, domain: Domain, /) -> bool:
-        if type(domain) in (PureDomain, NotNullDomain):
+        if isinstance(domain, AnyDomain) or type(domain) in (PureDomain, NotNullDomain):
             return True
 
         if not isinstance(domain, KindDomain):

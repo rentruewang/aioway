@@ -2,7 +2,7 @@
 
 """
 `Extends`: the base of every covariantly compared domain field. Only `is_sub`.
-Either search (`SearchExtends`, walk `_extends_bases()`) or override `is_sub` directly (e.g. `TypeWrap`).
+`is_sub` = `==` or the strict `_is_sub`; subclasses override `_is_sub` only (search: `SearchExtends`, direct: `TypeWrap`).
 """
 
 import abc
@@ -14,13 +14,19 @@ from collections import abc as cabc
 __all__ = ["ABCEnumMeta", "Extends", "Refine", "SearchExtends", "TypeWrap"]
 
 
-class Extends:
-    "Covariant comparison: `is_sub` only. Subclass `SearchExtends`, or override `is_sub`."
+class Extends(abc.ABC):
+    "Covariant comparison: `is_sub` = `==` or `_is_sub`. Subclasses override `_is_sub` only."
 
+    @typing.final
     def is_sub(self, other: typing.Any, /) -> bool:
         "If `self` is under `other` (or equal)."
 
-        raise NotImplementedError
+        return self == other or self._is_sub(other)
+
+    def _is_sub(self, other: typing.Any, /) -> bool:
+        "If `self` is strictly under `other`. Default: nothing is."
+
+        return False
 
 
 class SearchExtends(Extends, metaclass=abc.ABCMeta):
@@ -32,10 +38,8 @@ class SearchExtends(Extends, metaclass=abc.ABCMeta):
 
         raise NotImplementedError
 
-    def is_sub(self, other: typing.Any, /) -> bool:
-        return self == other or any(
-            base.is_sub(other) for base in self._extends_bases()
-        )
+    def _is_sub(self, other: typing.Any, /) -> bool:
+        return any(base.is_sub(other) for base in self._extends_bases())
 
 
 class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
@@ -48,7 +52,7 @@ class TypeWrap(Extends):
 
     cls: type
 
-    def is_sub(self, other: typing.Any, /) -> bool:
+    def _is_sub(self, other: typing.Any, /) -> bool:
         return isinstance(other, TypeWrap) and issubclass(self.cls, other.cls)
 
 
@@ -75,7 +79,7 @@ class Refine(Extends, _RefineDclsMixin):
 
     Subclasses become frozen, kw-only dataclasses automatically.
     Fields hold simple values only (`bool`, `int`, `float`, `str`, enums).
-    Compared by value: `is_sub` is `==`.
+    Compared by value (`==`). Override `_is_sub` for more, e.g. range containment.
     """
 
     def __post_init__(self) -> None:
@@ -84,9 +88,6 @@ class Refine(Extends, _RefineDclsMixin):
                 raise TypeError(
                     f"Refine field {key!r} must be a simple type, got {type(val)=}."
                 )
-
-    def is_sub(self, other: typing.Any, /) -> bool:
-        return self == other
 
     def check_type(self, obj: typing.Any, /) -> None:
         "Checks on metadata (dtype, shape), safe on fake tensors."
