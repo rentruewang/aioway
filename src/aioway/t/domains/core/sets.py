@@ -7,7 +7,6 @@ A `TSet` (items on their own), or padded (list dim at `-ndim`, empty slots marke
 
 from aioway.t.cols import TSet
 
-from .domains import check_data_of, check_type_of
 from .seqs import ListKindDomain
 
 __all__ = ["SetDomain"]
@@ -25,11 +24,11 @@ class SetDomain(ListKindDomain):
 
         self._check_length(len(obj))
         for item in obj:
-            check_type_of(self.inner, item)
+            self.inner.check_type(item)
 
     def check_data(self, obj, /) -> None:
         if not isinstance(obj, TSet):
             return super().check_data(obj)
 
         for item in obj:
-            check_data_of(self.inner, item)
+            self.inner.check_data(item)

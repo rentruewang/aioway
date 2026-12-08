@@ -9,8 +9,6 @@ from .domains import (
     Domain,
     InvalidValueForDomain,
     KindDomain,
-    check_data_of,
-    check_type_of,
 )
 
 __all__ = ["TreeDomain"]
@@ -30,8 +28,12 @@ class TreeDomain(KindDomain[TNode]):
             raise InvalidValueForDomain(f"expected a TNode, got {type(obj).__name__}")
 
         for node in obj.post_order():
-            check_type_of(self.data, node.data)
+            self.data.check_type(node.data)
+
+        super().check_type(obj)
 
     def check_data(self, obj: TNode, /) -> None:
         for node in obj.post_order():
-            check_data_of(self.data, node.data)
+            self.data.check_data(node.data)
+
+        super().check_data(obj)

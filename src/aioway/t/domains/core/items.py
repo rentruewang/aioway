@@ -20,8 +20,6 @@ from .domains import (
     InvalidValueForDomain,
     KindDomain,
     PureDomain,
-    check_data_of,
-    check_type_of,
 )
 from .extends import Fields, Refine, TypeWrap
 
@@ -67,6 +65,8 @@ class ItemDomain(KindDomain[torch.Tensor]):
         if not isinstance(obj, torch.Tensor):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
+        super().check_type(obj)
+
 
 class FieldsDomain[T](KindDomain[T]):
     "Shared by struct and dict: these fields, each in its domain."
@@ -75,11 +75,15 @@ class FieldsDomain[T](KindDomain[T]):
 
     def check_type(self, obj: T, /) -> None:
         for key, domain in self.fields.items.items():
-            check_type_of(domain, self._field(obj, key))
+            domain.check_type(self._field(obj, key))
+
+        super().check_type(obj)
 
     def check_data(self, obj: T, /) -> None:
         for key, domain in self.fields.items.items():
-            check_data_of(domain, self._field(obj, key))
+            domain.check_data(self._field(obj, key))
+
+        super().check_data(obj)
 
     def _field(self, obj: T, key: str, /):
         raise NotImplementedError

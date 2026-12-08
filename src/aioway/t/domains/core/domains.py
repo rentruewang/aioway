@@ -21,8 +21,6 @@ __all__ = [
     "KindDomain",
     "UnitDomain",
     "AnyDomain",
-    "check_type_of",
-    "check_data_of",
 ]
 
 
@@ -108,6 +106,16 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
+    def check_type(self, obj: T, /) -> None:
+        """
+        Checks that can be run on fake values.
+        """
+
+    def check_data(self, obj: T, /) -> None:
+        """
+        Checks that should be run on real values.
+        """
+
 
 class NotNullDomain[T = typing.Any](Domain[T]):
     """
@@ -186,16 +194,6 @@ class PureDomain[T = typing.Any](NotNullDomain[T]):
         if has_real(obj):
             self.check_data(obj)
 
-    def check_type(self, obj: T, /) -> None:
-        """
-        Checks that can be run on fake values.
-        """
-
-    def check_data(self, obj: T, /) -> None:
-        """
-        Checks that should be run on real values.
-        """
-
 
 class KindDomain[T = typing.Any](PureDomain[T]):
     """
@@ -230,12 +228,11 @@ class KindDomain[T = typing.Any](PureDomain[T]):
 
         return ours is not None and (ours == domain or Domain._is_sub(ours, domain))
 
-    def check(self, obj: T, /) -> None:
-        super().check(obj)
+    def check_type(self, obj: T, /) -> None:
         self.refine.check_type(obj)
 
-        if has_real(obj):
-            self.refine.check_data(obj)
+    def check_data(self, obj: T, /) -> None:
+        self.refine.check_data(obj)
 
 
 class UnitDomain(Domain[None]):
@@ -268,28 +265,3 @@ class AnyDomain(Domain):
             return
 
         NotNullDomain().check(obj)
-
-
-# Inner checks (an inner may be `AnyDomain`, which only has `check`) ====
-
-
-def check_type_of(domain: Domain, obj, /) -> None:
-    "`check_type` for a `PureDomain`, `check` otherwise (e.g. `AnyDomain`)."
-
-    if isinstance(domain, PureDomain):
-        domain.check_type(obj)
-    else:
-        domain.check(obj)
-
-    if isinstance(domain, KindDomain):
-        domain.refine.check_type(obj)
-
-
-def check_data_of(domain: Domain, obj, /) -> None:
-    "`check_data` for a `PureDomain`, nothing otherwise."
-
-    if isinstance(domain, PureDomain):
-        domain.check_data(obj)
-
-    if isinstance(domain, KindDomain):
-        domain.refine.check_data(obj)

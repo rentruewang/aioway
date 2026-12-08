@@ -20,8 +20,6 @@ from .domains import (
     Domain,
     InvalidValueForDomain,
     KindDomain,
-    check_data_of,
-    check_type_of,
 )
 from .extends import ABCEnumMeta, Refine, SearchExtends
 
@@ -94,11 +92,14 @@ class ListKindDomain(KindDomain):
         self._check_length(dims[-ndim])
 
         if dims[-ndim]:
-            check_type_of(self.inner, obj[(..., 0, *[slice(None)] * (ndim - 1))])
+            self.inner.check_type(obj[(..., 0, *[slice(None)] * (ndim - 1))])
+
+        super().check_type(obj)
 
     def check_data(self, obj, /) -> None:
         # Values don't change when a dim is peeled.
-        check_data_of(self.inner, obj)
+        self.inner.check_data(obj)
+        super().check_data(obj)
 
     def _check_length(self, length: int) -> None:
         if self.length != -1 and length != self.length:
