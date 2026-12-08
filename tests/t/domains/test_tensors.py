@@ -65,6 +65,7 @@ class TestExtends:
             (sized_video(2, 3, 4, 5), video()),
             (TensorListDomain(ordering=TEMPORAL), TensorListDomain()),
             (TensorListDomain(ordering=SPATIAL), TensorListDomain()),
+            (TensorListDomain(ordering=TEMPORAL), TensorListDomain(ordering=SPATIAL)),
             (
                 SizedListDomain(ordering=SPATIAL, length=4),
                 TensorListDomain(ordering=SPATIAL),
@@ -98,7 +99,7 @@ class TestExtends:
             (image(), sized_image(3, 4, 5)),
             (sized_image(3, 4, 5), sized_image(3, 5, 4)),
             (sized_image(3, 4, 5), video()),
-            (TensorListDomain(ordering=TEMPORAL), TensorListDomain(ordering=SPATIAL)),
+            (TensorListDomain(ordering=SPATIAL), TensorListDomain(ordering=TEMPORAL)),
             (TensorListDomain(), TensorListDomain(ordering=TEMPORAL)),
             (
                 SizedListDomain(ordering=SPATIAL, length=4),
