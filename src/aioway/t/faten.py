@@ -16,7 +16,7 @@ from torch import _ops, nn, optim
 from torch.distributed._tools.mem_tracker import MemTracker
 from torch.utils.flop_counter import FlopCounterMode
 
-from aioway._utils import RuleList
+from aioway._utils import RegRuleList, reg_rule_list
 
 from .overrides import TorchDispMode, TorchDispThunk, fake_mode
 from .routes import DecomposeAtenMode
@@ -25,7 +25,7 @@ __all__ = ["FATEN_RULES", "RouteFatenMode", "fake_mem_tracker", "fake_flop_count
 
 aten = torch.ops.aten
 
-FATEN_RULES: RuleList[TorchDispThunk, object] = RuleList()
+FATEN_RULES: RegRuleList[TorchDispThunk, object] = reg_rule_list()
 "Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
 
 

@@ -10,12 +10,8 @@ from collections import abc as cabc
 import tensordict as td
 from torch import _ops
 
-from aioway._utils import AdHocRule, RuleList, is_nn_type
-from aioway.t.guards import (
-    is_op_overload_packet,
-    is_tensor_method,
-    is_torch_function,
-)
+from aioway._utils import AdHocRule, RuleList, is_nn_type, rule_list
+from aioway.t.guards import is_op_overload_packet, is_tensor_method, is_torch_function
 
 from .guards import is_op_overload
 
@@ -77,14 +73,12 @@ def _render_op_overload_packet(f: _ops.OpOverloadPacket) -> str:
     return f"torch.ops.{f!s}"
 
 
-_FUNC_NAME_RULES: RuleList[typing.Any, str] = RuleList(
-    [
-        AdHocRule(_is_descriptor, _render_descriptor),
-        AdHocRule(is_op_overload, _render_op_overload),
-        AdHocRule(is_op_overload_packet, _render_op_overload_packet),
-        AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
-        AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
-        AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
-    ]
+_FUNC_NAME_RULES: RuleList[typing.Any, str] = rule_list(
+    AdHocRule(_is_descriptor, _render_descriptor),
+    AdHocRule(is_op_overload, _render_op_overload),
+    AdHocRule(is_op_overload_packet, _render_op_overload_packet),
+    AdHocRule(is_nn_type, lambda f: f"nn.{f.__name__}"),
+    AdHocRule(is_torch_function, lambda f: f"torch.{f.__name__}"),
+    AdHocRule(is_tensor_method, lambda f: f"torch.Tensor.{f.__name__}"),
 )
 "The rules `render_torch_func_name` tries in order."

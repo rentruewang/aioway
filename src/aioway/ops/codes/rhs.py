@@ -10,7 +10,7 @@ so these only render the RHS, no special case per op kind.
 import typing
 
 from aioway._pytrees import tree_map_only
-from aioway._utils import RuleList, render_fcall
+from aioway._utils import RegRuleList, render_fcall
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import FuncInputOp
 from aioway.ops.gathers import GatherOp
@@ -22,7 +22,7 @@ lazy from .codes import VarName
 
 __all__ = ["RHS_RULES", "RhsItem"]
 
-RHS_RULES: RuleList[RhsItem, str] = RuleList()
+RHS_RULES: RegRuleList[RhsItem, str] = RegRuleList()
 "The RHS rules, tried in order. Register with `append` / `insert`."
 
 
