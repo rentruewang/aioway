@@ -77,14 +77,12 @@ class Refine(Extends, _RefineDclsMixin):
     Value facts that narrow a domain, e.g. `AudioRefine(sample_rate=16000)`, a dtype, a range.
     This is the value part of a dependent type (which `Domain`s are).
 
+    Refine uses `==` as `is_sub`.
+
     Named after refinement types (`{x: T | P(x)}`: a base type plus a predicate on its values),
     as the domain is the base type and this is the predicate. Alternatives rejected:
     `Meta` (vague), `Param` (clashes with torch `nn.Parameter`), `Tag` / `Label` (read as
     descriptive, ignored by compare), `Ref` (reads as reference), `Index` (jargon).
-
-    Subclasses become frozen, kw-only dataclasses automatically.
-    Fields hold simple values only (`bool`, `int`, `float`, `str`, enums, `None`).
-    Compared by `==` only.
     """
 
     def __post_init__(self) -> None:
