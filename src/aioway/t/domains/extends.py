@@ -52,7 +52,7 @@ class TypeWrap(Extends):
         return isinstance(other, TypeWrap) and issubclass(self.cls, other.cls)
 
 
-_SIMPLE = (bool, int, float, str, enum.Enum)
+_SIMPLE = bool, int, float, str, enum.Enum
 "The only value types a `Refine` field may hold."
 
 

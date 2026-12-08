@@ -8,9 +8,9 @@ from aioway.t.cols import TNode, TSet
 from aioway.t.domains.core import (
     AnyDomain,
     AxisOrdering,
+    CoreIntItemDomain,
     DictDomain,
     FloatItemDomain,
-    CoreIntItemDomain,
     ItemDomain,
     SeqDomain,
     SetDomain,
