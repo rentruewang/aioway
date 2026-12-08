@@ -208,3 +208,11 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
     def _indices(self, i: slice | list[int]) -> list[int]:
         r = range(len(self))
         return list(r[i]) if isinstance(i, slice) else [r[j] for j in i]
+
+    @property
+    def shape(self) -> torch.Size:
+        return torch.Size([len(self), *self._chunks[0].shape[1:]])
+
+    @property
+    def ndim(self) -> int:
+        return len(self.shape)
