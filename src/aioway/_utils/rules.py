@@ -97,8 +97,8 @@ class KeyRule[I = typing.Any, O = typing.Any, K = typing.Any](typing.NamedTuple)
 # The lists of rules ====
 
 
-class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.MutableSequence[R]):
-    "Rules tried in order, the first that `handles` an item `process`es it."
+class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R]):
+    "Rules tried one by one, the first that `handles` an item `process`es it."
 
     def __init__(self, rules: cabc.Iterable[R] = (), /) -> None:
         self._rules = list(rules)
@@ -130,24 +130,12 @@ class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.MutableSeque
 
         return self._rules[index]
 
-    @typing.overload
-    def __setitem__(self, index: int, value: R) -> None: ...
-
-    @typing.overload
-    def __setitem__(self, index: slice, value: cabc.Iterable[R]) -> None: ...
-
-    def __setitem__(self, index, value):
-        self._rules[index] = value
-
-    def __delitem__(self, index: int | slice) -> None:
-        del self._rules[index]
-
-    def insert(self, index: int, value: R) -> None:
-        self._rules.insert(index, value)
-
 
 class RegRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, Rule[I, O]]):
-    "A `RuleList` of any rules, with a decorator to register each kind."
+    "A `RuleList` that can `append`, with a decorator to register each kind."
+
+    def append(self, rule: Rule[I, O], /) -> None:
+        self._rules.append(rule)
 
     def register_adhoc(self, handles: cabc.Callable[[I], bool]):
         "Decorator to register an ad-hoc rule."
@@ -186,31 +174,73 @@ class RegRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, Rule[I, O]]):
         return decorator
 
 
-class TypeRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, TypeRule[I, O]]):
-    "A mux on type: only `TypeRule`s (type checked), and can be inspected."
+class TypeRuleList[I = typing.Any, O = typing.Any](
+    cabc.Mapping[type, cabc.Callable[[I], O]]
+):
+    """
+    A mux on type: a read only `Mapping` from each registered type to its `process`.
+
+    - `keys()` are the registered types, in order.
+    - `mux[cls]` is the `process` used for instances of `cls` (first match, subclasses too).
+    - `groups()` shows which types share a `process`.
+    """
+
+    def __init__(self, rules: cabc.Iterable[TypeRule[I, O]] = (), /) -> None:
+        self._rules = list(rules)
+
+    def __call__(self, item: I, /) -> O | types.NotImplementedType:
+        "`NotImplemented` if no rule handles `item`."
+
+        for rule in self._rules:
+            if rule.handles(item):
+                return rule.process(item)
+
+        return NotImplemented
 
     def register_type(self, types: type | tuple[type, ...], /):
         "Decorator to register a rule for items `isinstance(item, types)`."
 
         def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append(TypeRule(types, process))
+            self._rules.append(TypeRule(types, process))
             return process
 
         return decorator
 
-    def rules_of(self, cls: type, /) -> list[TypeRule[I, O]]:
-        "All rules handling instances of `cls`, in order. The first one is used."
+    def __getitem__(self, cls: type, /) -> cabc.Callable[[I], O]:
+        if isinstance(cls, type):
+            for rule in self._rules:
+                if issubclass(cls, rule.types):
+                    return rule.process
 
-        return [r for r in self._rules if issubclass(cls, r.types)]
+        raise KeyError(cls)
 
-    def groups(self) -> dict[cabc.Callable[[I], O], tuple[type, ...]]:
-        "Maps each `process` to all the types it is registered for."
+    def __iter__(self) -> cabc.Iterator[type]:
+        return iter(dict.fromkeys(t for r in self._rules for t in _as_tuple(r.types)))
 
-        result: dict[cabc.Callable[[I], O], tuple[type, ...]] = {}
-        for r in self._rules:
-            types = r.types if isinstance(r.types, tuple) else (r.types,)
-            result[r.process] = result.get(r.process, ()) + types
-        return result
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+    def __repr__(self) -> str:
+        pairs = ", ".join(f"{_name(k)} => {_name(self[k])}" for k in self)
+        return f"{type(self).__name__}[{pairs}]"
+
+    def groups(self) -> cabc.Iterator[tuple[tuple[type, ...], cabc.Callable[[I], O]]]:
+        "Yields `(types, impl)`: all types registered with the same `impl`."
+
+        grouped: dict[cabc.Callable[[I], O], set[type]] = {}
+        for rule in self._rules:
+            grouped.setdefault(rule.process, set()).update(_as_tuple(rule.types))
+
+        for impl, group in grouped.items():
+            yield tuple(group), impl
+
+
+def _as_tuple(types: type | tuple[type, ...]) -> tuple[type, ...]:
+    return types if isinstance(types, tuple) else (types,)
+
+
+def _name(obj: object) -> str:
+    return getattr(obj, "__qualname__", None) or repr(obj)
 
 
 # Factories, so the implementation behind each list can change ====

@@ -1,6 +1,8 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 
+import pytest
+
 from aioway._utils import TypeRule, reg_rule_list, rule_list, type_rule_list
 
 
@@ -27,13 +29,28 @@ class TestTypeRuleList:
         assert rules("a") == "str"
         assert rules(None) is NotImplemented
 
-    def test_rules_of(self):
+    def test_mapping(self):
         rules = _rules()
-        assert [r.types for r in rules.rules_of(bool)] == [bool, (int, float)]
-        assert rules.rules_of(bytes) == []
+        assert list(rules.keys()) == [bool, int, float, str]
+        assert rules[bool] is _num
+        assert rules[str] is _str
+        assert dict(rules.items()) == {bool: _num, int: _num, float: _num, str: _str}
+
+    def test_missing(self):
+        rules = _rules()
+        assert bytes not in rules
+        with pytest.raises(KeyError):
+            rules[bytes]
 
     def test_groups(self):
-        assert _rules().groups() == {_num: (bool, int, float), _str: (str,)}
+        groups = [(set(ts), impl) for ts, impl in _rules().groups()]
+        assert groups == [({bool, int, float}, _num), ({str}, _str)]
+
+    def test_repr(self):
+        assert (
+            repr(_rules())
+            == "TypeRuleList[bool => _num, int => _num, float => _num, str => _str]"
+        )
 
 
 class TestFactories:
