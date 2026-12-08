@@ -96,9 +96,8 @@ class ListKindDomain(KindDomain):
 
         self._check_length(dims[-ndim])
 
-        if dims[-ndim]:
-            self.inner.check_type(obj[(..., 0, *[slice(None)] * (ndim - 1))])
-
+        # Homogeneous, so the same over the whole obj.
+        self.inner.check_type(obj)
         super().check_type(obj)
 
     def check_data(self, obj, /) -> None:
