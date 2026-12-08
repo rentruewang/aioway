@@ -7,9 +7,10 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
+from .collections import DictDomain, TupleDomain
 from .core import (
     AxisOrdering,
-    DictDomain,
+    TDictDomain,
     Domain,
     DTypeRefine,
     ItemDomain,
@@ -30,7 +31,9 @@ __all__ = [
     "int_tensor_domain",
     "int_range_domain",
     "float_range_domain",
+    "tdict_domain",
     "dict_domain",
+    "tuple_domain",
     "pair_domain",
     "sized_domain",
     "grid_domain",
@@ -101,16 +104,28 @@ def float_range_domain(low: float, high: float) -> ItemDomain:
     )
 
 
-def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
+def tdict_domain(fields: cabc.Mapping[str, PureDomain], /) -> TDictDomain:
     "A tensordict with these fields, other fields allowed."
 
-    return DictDomain.from_mapping(fields)
+    return TDictDomain.from_mapping(fields)
 
 
-def pair_domain(input: PureDomain, target: PureDomain) -> DictDomain:
+def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
+    "A plain (loose) dict with exactly these keys. Not homogeneous, see `tdict_domain`."
+
+    return DictDomain(frozendict(fields))
+
+
+def tuple_domain(*domains: PureDomain) -> TupleDomain:
+    "A plain (loose) tuple, one domain per item."
+
+    return TupleDomain(domains)
+
+
+def pair_domain(input: PureDomain, target: PureDomain) -> TDictDomain:
     "A `Pair`'s fields: `input` and `target` in these domains."
 
-    return dict_domain({"input": input, "target": target})
+    return tdict_domain({"input": input, "target": target})
 
 
 # Seqs ====

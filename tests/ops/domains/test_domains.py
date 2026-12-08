@@ -10,7 +10,7 @@ from aioway.ops import (
     SeqDomain,
     SetDomain,
     TreeDomain,
-    dict_domain,
+    tdict_domain,
     float_tensor_domain,
     int_range_domain,
     int_tensor_domain,
@@ -32,12 +32,12 @@ from aioway.ops import (
         lambda: sized_image_domain(3, 4, 5),
         lambda: video_domain(),
         lambda: pair_domain(float_tensor_domain(), int_tensor_domain()),
-        lambda: dict_domain(
+        lambda: tdict_domain(
             {"x": float_tensor_domain(), "y": sized_image_domain(3, 4, 5)}
         ),
         lambda: SeqDomain(float_tensor_domain(), ordering=AxisOrdering.TEMPORAL),
         lambda: SetDomain(float_tensor_domain()),
-        lambda: TreeDomain(dict_domain({"x": float_tensor_domain()})),
+        lambda: TreeDomain(tdict_domain({"x": float_tensor_domain()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:

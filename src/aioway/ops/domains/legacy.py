@@ -14,7 +14,7 @@ from .core import (
     PureDomain,
 )
 
-__all__ = ["LegacyDomainMixin", "TupleDomain", "PureTupleDomain", "JointDomain"]
+__all__ = ["LegacyDomainMixin", "StepsDomain", "JointDomain"]
 
 
 class LegacyDomainMixin:
@@ -48,9 +48,9 @@ def _field_is_covariant(ours, theirs) -> bool:
     return ours == theirs
 
 
-class TupleDomain(LegacyDomainMixin, NotNullDomain[tuple]):
+class StepsDomain(LegacyDomainMixin, NotNullDomain[tuple]):
     """
-    A fixed length tuple, each item in its own domain (may be `UnitDomain`).
+    An effect tuple, each item in its own domain (may be `UnitDomain`).
     E.g. the output of `GatherOp`.
     """
 
@@ -72,28 +72,6 @@ class TupleDomain(LegacyDomainMixin, NotNullDomain[tuple]):
 
         for domain, item in zip(self.domains, obj):
             domain.check(item)
-
-
-class PureTupleDomain(PureDomain[tuple], TupleDomain):
-    """
-    A `TupleDomain` whose items are all `PureDomain`s, i.e. no effects.
-    """
-
-    domains: tuple[PureDomain, ...]
-    "The domain of each item."
-
-    def __post_init__(self) -> None:
-        if not all(isinstance(d, PureDomain) for d in self.domains):
-            raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [TupleDomain(self.domains), PureDomain()]
-
-    def __str__(self) -> str:
-        return TupleDomain.__str__(self)
-
-    def check_type(self, obj, /) -> None:
-        self._check_items(obj)
 
 
 class JointDomain(LegacyDomainMixin, PureDomain):
