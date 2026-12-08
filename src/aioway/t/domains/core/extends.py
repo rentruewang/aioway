@@ -112,6 +112,7 @@ class Refines(Extends):
         if not isinstance(other, Refines):
             return False
 
+        # Compare. Self is a sub if it's a subset.
         return all(self.items.get(key) == val for key, val in other.items.items())
 
     def get[R: Refine](self, cls: type[R], /) -> R | None:
