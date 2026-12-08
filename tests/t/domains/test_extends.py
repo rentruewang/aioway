@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import enum
+import typing
 from collections import abc as cabc
 
 import pytest
@@ -61,4 +62,5 @@ def test_refine_eq():
 
 def test_refine_simple():
     with pytest.raises(TypeError):
-        Rate(rate=[16])  # type: ignore[arg-type]
+        rate: typing.Any = [16]
+        Rate(rate=rate)

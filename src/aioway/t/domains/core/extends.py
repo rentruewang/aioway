@@ -115,8 +115,8 @@ class Refines(Extends):
         # Compare. Self is a sub if it's a subset.
         return all(self.items.get(key) == val for key, val in other.items.items())
 
-    def get[R: Refine](self, cls: type[R], /) -> R | None:
-        return self.items.get(cls)  # type: ignore[return-value]
+    def get(self, cls: type[Refine], /) -> Refine | None:
+        return self.items.get(cls)
 
     def check_type(self, obj: typing.Any, /) -> None:
         for r in self.items.values():
