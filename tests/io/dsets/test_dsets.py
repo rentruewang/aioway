@@ -17,12 +17,18 @@ def test_dset_domain():
 
 
 def test_composed_domain():
-    dset = IdxComposedDset(x=_dset(float_list_domain(3), 3), y=_dset(float_list_domain(2), 2))
-    assert dset.__domain__ == dict_domain({"x": float_list_domain(3), "y": float_list_domain(2)})
+    dset = IdxComposedDset(
+        x=_dset(float_list_domain(3), 3), y=_dset(float_list_domain(2), 2)
+    )
+    assert dset.__domain__ == dict_domain(
+        {"x": float_list_domain(3), "y": float_list_domain(2)}
+    )
 
 
 def test_input_target_domain():
-    dset = InputTargetDset(_dset(float_list_domain(3), 3), _dset(int_range_item_domain(0, 9)))
+    dset = InputTargetDset(
+        _dset(float_list_domain(3), 3), _dset(int_range_item_domain(0, 9))
+    )
     assert dset.__domain__ == dict_domain(
         {"input": float_list_domain(3), "target": int_range_item_domain(0, 9)}
     )

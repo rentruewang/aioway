@@ -200,13 +200,16 @@ def test_func_input_mismatch():
 
     # Same name, different param.
     diff_param = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())]
+        0,
+        [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountOp(0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()])
+    diff_typ = SumCountOp(
+        0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()]
+    )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
 

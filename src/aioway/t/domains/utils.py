@@ -123,7 +123,9 @@ def _seq(
     return SeqDomain(inner, ordering=ordering, refine=refine)
 
 
-def sized_domain(*shape: int, inner: ItemDomain = ItemDomain()) -> SeqDomain | ItemDomain:
+def sized_domain(
+    *shape: int, inner: ItemDomain = ItemDomain()
+) -> SeqDomain | ItemDomain:
     "Nested sized seqs of `shape`, ending with the item `inner`."
 
     domain: SeqDomain | ItemDomain = inner
@@ -161,10 +163,14 @@ def video_domain() -> SeqDomain:
     return _seq(image_domain(), AxisOrdering.TEMPORAL)
 
 
-def sized_video_domain(frames: int, channels: int, height: int, width: int) -> SeqDomain:
+def sized_video_domain(
+    frames: int, channels: int, height: int, width: int
+) -> SeqDomain:
     "A video of this many frames, channels, height and width."
 
-    return _seq(sized_image_domain(channels, height, width), AxisOrdering.TEMPORAL, frames)
+    return _seq(
+        sized_image_domain(channels, height, width), AxisOrdering.TEMPORAL, frames
+    )
 
 
 def wave_domain(sample_rate: int) -> SeqDomain:

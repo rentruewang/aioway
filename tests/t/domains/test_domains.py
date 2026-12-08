@@ -32,7 +32,9 @@ from aioway.t import (
         lambda: sized_image_domain(3, 4, 5),
         lambda: video_domain(),
         lambda: pair_domain(float_tensor_domain(), int_tensor_domain()),
-        lambda: dict_domain({"x": float_tensor_domain(), "y": sized_image_domain(3, 4, 5)}),
+        lambda: dict_domain(
+            {"x": float_tensor_domain(), "y": sized_image_domain(3, 4, 5)}
+        ),
         lambda: SeqDomain(float_tensor_domain(), ordering=AxisOrdering.TEMPORAL),
         lambda: SetDomain(float_tensor_domain()),
         lambda: TreeDomain(dict_domain({"x": float_tensor_domain()})),

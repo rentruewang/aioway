@@ -2,7 +2,11 @@
 
 import torch
 
-from aioway.cmds.nets import ImageRegressorEmitter, float_list_domain, float_range_list_domain
+from aioway.cmds.nets import (
+    ImageRegressorEmitter,
+    float_list_domain,
+    float_range_list_domain,
+)
 from aioway.t import all_fake
 
 
