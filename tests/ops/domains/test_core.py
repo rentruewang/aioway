@@ -7,7 +7,6 @@ import torch
 from aioway.ops import (
     AnyDomain,
     AxisOrdering,
-    TDictDomain,
     DTypeRefine,
     Fields,
     ItemDomain,
@@ -18,6 +17,7 @@ from aioway.ops import (
     SeqDomain,
     SetDomain,
     TClassDomain,
+    TDictDomain,
     TreeDomain,
     TypeReq,
 )

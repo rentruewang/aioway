@@ -6,7 +6,12 @@ import torch
 
 from aioway.cmds.nets import float_list_domain, int_list_domain
 from aioway.contrib.discovery import batch_domain, iter_domain
-from aioway.ops import tdict_domain, float_tensor_domain, int_tensor_domain, sized_domain
+from aioway.ops import (
+    float_tensor_domain,
+    int_tensor_domain,
+    sized_domain,
+    tdict_domain,
+)
 
 
 @pytest.mark.parametrize(

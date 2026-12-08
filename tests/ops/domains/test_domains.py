@@ -10,12 +10,12 @@ from aioway.ops import (
     SeqDomain,
     SetDomain,
     TreeDomain,
-    tdict_domain,
     float_tensor_domain,
     int_range_domain,
     int_tensor_domain,
     pair_domain,
     sized_image_domain,
+    tdict_domain,
     tensor_domain,
     video_domain,
 )
