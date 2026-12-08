@@ -10,7 +10,7 @@ from aioway.t.domains.core import (
     AxisOrdering,
     DictDomain,
     FloatItemDomain,
-    IntItemDomain,
+    CoreIntItemDomain,
     ItemDomain,
     SeqDomain,
     SetDomain,
@@ -47,12 +47,12 @@ def test_item_any_shape():
 
 def test_item_dtype():
     assert torch.zeros(2) in FloatItemDomain()
-    assert torch.zeros(2) not in IntItemDomain()
+    assert torch.zeros(2) not in CoreIntItemDomain()
 
 
 def test_item_sub():
-    assert IntItemDomain().is_sub(ItemDomain())
-    assert not ItemDomain().is_sub(IntItemDomain())
+    assert CoreIntItemDomain().is_sub(ItemDomain())
+    assert not ItemDomain().is_sub(CoreIntItemDomain())
 
 
 def test_dict_fields():
@@ -121,8 +121,8 @@ def test_ordering():
 
 
 def test_inner_sub():
-    assert seq(IntItemDomain()).is_sub(seq(ItemDomain()))
-    assert not seq(ItemDomain()).is_sub(seq(IntItemDomain()))
+    assert seq(CoreIntItemDomain()).is_sub(seq(ItemDomain()))
+    assert not seq(ItemDomain()).is_sub(seq(CoreIntItemDomain()))
 
 
 # Families ====

@@ -121,4 +121,4 @@ def padded_set(inner: SizedTensorDomain, size: int = -1) -> SizedListDomain:
     Empty slots are marked by the producer, e.g. a "no object" class.
     """
 
-    return SizedListDomain(inner, AxisOrdering.RANDOM, length=size)
+    return SizedListDomain(inner, AxisOrdering.PLAIN, length=size)

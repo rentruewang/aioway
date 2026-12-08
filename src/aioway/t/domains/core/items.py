@@ -20,12 +20,12 @@ from .domains import InvalidValueForDomain, KindDomain, PureDomain
 
 __all__ = [
     "ItemDomain",
-    "DTypeFamilyMixin",
-    "RequiresGradMixin",
-    "RangeMixin",
-    "IntItemDomain",
+    "CoreDTypeFamilyMixin",
+    "CoreRequiresGradMixin",
+    "CoreRangeMixin",
+    "CoreIntItemDomain",
     "FloatItemDomain",
-    "IntRangeItemDomain",
+    "CoreIntRangeItemDomain",
     "FieldsDomain",
     "StructDomain",
     "DictDomain",
@@ -48,7 +48,7 @@ class ItemDomain(KindDomain[torch.Tensor]):
             raise InvalidValueForDomain(f"Expected a tensor, got {type(obj)=}.")
 
 
-class DTypeFamilyMixin(ItemDomain):
+class CoreDTypeFamilyMixin(ItemDomain):
     "A tensor of this dtype family."
 
     family: DTypeFamily = dcls.field(kw_only=True)
@@ -62,7 +62,7 @@ class DTypeFamilyMixin(ItemDomain):
             )
 
 
-class RequiresGradMixin(ItemDomain):
+class CoreRequiresGradMixin(ItemDomain):
     "A tensor that requires grad or not."
 
     requires_grad: bool = dcls.field(kw_only=True)
@@ -74,7 +74,7 @@ class RequiresGradMixin(ItemDomain):
             raise InvalidValueForDomain(f"{req_grad=}, expected {self.requires_grad}")
 
 
-class RangeMixin(ItemDomain):
+class CoreRangeMixin(ItemDomain):
     "A tensor whose values are in `[low, high]`."
 
     low: float = dcls.field(kw_only=True)
@@ -87,8 +87,8 @@ class RangeMixin(ItemDomain):
             raise InvalidValueForDomain(f"values not in [{self.low}, {self.high}]")
 
 
-class IntItemDomain(DTypeFamilyMixin):
-    "An int tensor. Was `IntTensorDomain` / `IntItemDomain`."
+class CoreIntItemDomain(CoreDTypeFamilyMixin):
+    "An int tensor. Dup of `tensors.IntItemDomain` (to be removed)."
 
     family: DTypeFamily = dcls.field(default="int", init=False)
 
@@ -96,7 +96,7 @@ class IntItemDomain(DTypeFamilyMixin):
         return [ItemDomain()]
 
 
-class FloatItemDomain(DTypeFamilyMixin):
+class FloatItemDomain(CoreDTypeFamilyMixin):
     "A float tensor. Was `FloatTensorDomain` / `ScoreTensorDomain`."
 
     family: DTypeFamily = dcls.field(default="float", init=False)
@@ -105,11 +105,11 @@ class FloatItemDomain(DTypeFamilyMixin):
         return [ItemDomain()]
 
 
-class IntRangeItemDomain(RangeMixin, IntItemDomain):
+class CoreIntRangeItemDomain(CoreRangeMixin, CoreIntItemDomain):
     "An int tensor, values in `[low, high]`, e.g. a class id."
 
     def _extends_bases(self) -> cabc.Sequence[PureDomain]:
-        return [IntItemDomain()]
+        return [CoreIntItemDomain()]
 
 
 # Structs / dicts ====
