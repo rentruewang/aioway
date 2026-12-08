@@ -1,20 +1,40 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Utilities to build tensor domains."
+"Utilities to build domains. Outside `aioway.t.domains`, build domains with these."
 
-from .tensors import (
+from collections import abc as cabc
+
+import tensordict as td
+import torch
+
+from .core import (
     AxisOrdering,
-    IntRangeItemDomain,
-    ScoreTensorDomain,
-    SizedListDomain,
-    SizedTensorDomain,
-    SpectrogramDomain,
-    TensorItemDomain,
-    TensorListDomain,
-    WaveDomain,
+    DictDomain,
+    Domain,
+    DTypeRefine,
+    Fields,
+    ItemDomain,
+    LengthRefine,
+    PureDomain,
+    RangeRefine,
+    Refine,
+    Refines,
+    SeqDomain,
+    SetDomain,
+    StructDomain,
+    TypeWrap,
 )
 
 __all__ = [
+    "Pair",
+    "AudioRefine",
+    "tensor",
+    "float_tensor",
+    "int_tensor",
+    "int_range",
+    "float_range",
+    "dict_of",
+    "pair_of",
     "sized_of",
     "grid_of",
     "image",
@@ -31,94 +51,182 @@ __all__ = [
 ]
 
 
-def sized_of(*shape: int) -> SizedTensorDomain:
-    "Nested sized lists of `shape`, ending with an item."
+class Pair(td.TensorClass):
+    "An input and its target: what a split gives."
 
-    domain: SizedTensorDomain = TensorItemDomain()
+    input: torch.Tensor
+    "What the model sees."
+
+    target: torch.Tensor
+    "What the model should predict from `input`."
+
+
+class AudioRefine(Refine):
+    "Audio sampled at `sample_rate` Hz. Different rates are different domains."
+
+    sample_rate: int
+
+
+# Items ====
+
+
+def tensor() -> ItemDomain:
+    "Any tensor."
+
+    return ItemDomain()
+
+
+def float_tensor() -> ItemDomain:
+    "A float tensor."
+
+    return ItemDomain(refine=Refines.of(DTypeRefine(family="float")))
+
+
+def int_tensor() -> ItemDomain:
+    "An int tensor."
+
+    return ItemDomain(refine=Refines.of(DTypeRefine(family="int")))
+
+
+def int_range(low: int, high: int) -> ItemDomain:
+    "An int tensor, values in `[low, high]`, e.g. a class id."
+
+    return ItemDomain(
+        refine=Refines.of(DTypeRefine(family="int"), RangeRefine(low=low, high=high))
+    )
+
+
+def float_range(low: float, high: float) -> ItemDomain:
+    "A float tensor, values in `[low, high]`, e.g. pixels."
+
+    return ItemDomain(
+        refine=Refines.of(DTypeRefine(family="float"), RangeRefine(low=low, high=high))
+    )
+
+
+def dict_of(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
+    "A tensordict with these fields, other fields allowed."
+
+    return DictDomain.from_mapping(fields)
+
+
+def pair_of(input: Domain, target: Domain) -> StructDomain:
+    "A `Pair` whose `input` and `target` are in these domains."
+
+    return StructDomain(
+        Fields(frozendict(input=input, target=target)), cls=TypeWrap(Pair)
+    )
+
+
+# Seqs ====
+
+
+def _seq(
+    inner: Domain, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
+) -> SeqDomain:
+    refine = Refines.of(LengthRefine(length=length)) if length != -1 else Refines()
+    return SeqDomain(inner, ordering=ordering, refine=refine)
+
+
+def sized_of(*shape: int, inner: ItemDomain = ItemDomain()) -> SeqDomain | ItemDomain:
+    "Nested sized seqs of `shape`, ending with the item `inner`."
+
+    domain: SeqDomain | ItemDomain = inner
 
     for length in reversed(shape):
-        domain = SizedListDomain(domain, length=length)
+        domain = _seq(domain, length=length)
 
     return domain
 
 
-def grid_of(inner: SizedTensorDomain = TensorItemDomain()) -> TensorListDomain:
+def grid_of(inner: Domain = ItemDomain()) -> SeqDomain:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     spatial = AxisOrdering.SPATIAL
-    return TensorListDomain(TensorListDomain(inner, spatial), spatial)
+    return _seq(_seq(inner, spatial), spatial)
 
 
-def image() -> TensorListDomain:
-    "`List[Spatial[Spatial]]`, `[C, H, W]`."
+def image() -> SeqDomain:
+    "`Seq[Spatial[Spatial]]`, `[C, H, W]`."
 
-    return TensorListDomain(grid_of())
+    return _seq(grid_of())
 
 
-def sized_image(channels: int, height: int, width: int) -> SizedListDomain:
+def sized_image(channels: int, height: int, width: int) -> SeqDomain:
     "An image of this many channels, height and width."
 
     spatial = AxisOrdering.SPATIAL
-    row = SizedListDomain(ordering=spatial, length=width)
-    grid = SizedListDomain(row, spatial, length=height)
-    return SizedListDomain(grid, length=channels)
+    row = _seq(tensor(), spatial, width)
+    return _seq(_seq(row, spatial, height), length=channels)
 
 
-def video() -> TensorListDomain:
-    "`Temporal[List[Spatial[Spatial]]]`, `[T, C, H, W]`."
+def video() -> SeqDomain:
+    "`Temporal[Seq[Spatial[Spatial]]]`, `[T, C, H, W]`."
 
-    return TensorListDomain(image(), AxisOrdering.TEMPORAL)
+    return _seq(image(), AxisOrdering.TEMPORAL)
 
 
-def sized_video(frames: int, channels: int, height: int, width: int) -> SizedListDomain:
+def sized_video(frames: int, channels: int, height: int, width: int) -> SeqDomain:
     "A video of this many frames, channels, height and width."
 
-    image = sized_image(channels, height, width)
-    return SizedListDomain(image, AxisOrdering.TEMPORAL, length=frames)
+    return _seq(
+        sized_image(channels, height, width), AxisOrdering.TEMPORAL, frames
+    )
 
 
-def wave(sample_rate: int) -> WaveDomain:
-    "Mono audio sampled at `sample_rate` Hz, `[S]`."
+def wave(sample_rate: int) -> SeqDomain:
+    "Mono audio sampled at `sample_rate` Hz, `Temporal[float]`, `[S]`."
 
-    return WaveDomain(sample_rate=sample_rate)
-
-
-def spectrogram(bins: int, sample_rate: int) -> SpectrogramDomain:
-    "Real spectrogram, `[bins, frames]`, e.g. Whisper's log-mel `input_features`."
-
-    return SpectrogramDomain(length=bins, sample_rate=sample_rate)
+    return SeqDomain(
+        float_tensor(),
+        ordering=AxisOrdering.TEMPORAL,
+        refine=Refines.of(AudioRefine(sample_rate=sample_rate)),
+    )
 
 
-def tokens(vocab: int) -> TensorListDomain:
+def spectrogram(bins: int, sample_rate: int) -> SeqDomain:
+    "Real spectrogram, `Spatial[Temporal[float]]`, `[bins, frames]`, e.g. Whisper's log-mel."
+
+    frames = _seq(float_tensor(), AxisOrdering.TEMPORAL)
+    return SeqDomain(
+        frames,
+        ordering=AxisOrdering.SPATIAL,
+        refine=Refines.of(
+            LengthRefine(length=bins), AudioRefine(sample_rate=sample_rate)
+        ),
+    )
+
+
+def tokens(vocab: int) -> SeqDomain:
     "`Temporal[int]`, `[T]`, token ids in `[0, vocab)`."
 
-    token = IntRangeItemDomain(low=0, high=vocab - 1)
-    return TensorListDomain(token, AxisOrdering.TEMPORAL)
+    return _seq(int_range(0, vocab - 1), AxisOrdering.TEMPORAL)
 
 
-def dist(size: int) -> SizedListDomain:
+def dist(size: int) -> SeqDomain:
     "Logits over `size` choices, `[size]`."
 
-    return SizedListDomain(ScoreTensorDomain(), AxisOrdering.DISTRIBUTION, length=size)
+    return _seq(float_tensor(), AxisOrdering.DISTRIBUTION, size)
 
 
-def dists(size: int) -> TensorListDomain:
+def dists(size: int) -> SeqDomain:
     "`Temporal[dist]`, `[T, size]`, logits per step, e.g. a language model's."
 
-    return TensorListDomain(dist(size), AxisOrdering.TEMPORAL)
+    return _seq(dist(size), AxisOrdering.TEMPORAL)
 
 
-def boxes() -> SizedListDomain:
+def boxes() -> SeqDomain:
     "A box, `[4]`."
 
-    return SizedListDomain(length=4)
+    return _seq(tensor(), length=4)
 
 
-def padded_set(inner: SizedTensorDomain, size: int = -1) -> SizedListDomain:
+def padded_set(inner: Domain, size: int = -1) -> SetDomain:
     """
-    An unordered list padded to `size`, `[size, ...]`, e.g. detection queries.
+    An unordered set padded to `size`, `[size, ...]`, e.g. detection queries.
 
     Empty slots are marked by the producer, e.g. a "no object" class.
     """
 
-    return SizedListDomain(inner, AxisOrdering.PLAIN, length=size)
+    refine = Refines.of(LengthRefine(length=size)) if size != -1 else Refines()
+    return SetDomain(inner, refine=refine)

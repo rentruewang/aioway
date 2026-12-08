@@ -34,7 +34,7 @@ from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
     DecomposeAtenMode,
     RouteFatenMode,
-    TensorDomain,
+    tensor,
     TorchDispMode,
     TorchFuncMode,
     fake_mode,
@@ -152,7 +152,7 @@ class OpHist:
         mapping: AnyDict[Op, Op] = any_dict()
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param.build(f"t{idx}"), domain=TensorDomain()
+                param=Param.build(f"t{idx}"), domain=tensor()
             )
 
         return OpFunc(self.output.replace(mapping))

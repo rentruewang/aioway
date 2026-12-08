@@ -7,16 +7,16 @@ import pytest
 from aioway.t import (
     AnyDomain,
     AxisOrdering,
-    FloatTensorDomain,
-    IntTensorDomain,
-    PairDomain,
-    ScoreTensorDomain,
-    TDictDomain,
-    TensorDomain,
-    TListDomain,
-    TNodeDomain,
-    TSetDomain,
+    SeqDomain,
+    SetDomain,
+    TreeDomain,
+    dict_of,
+    float_tensor,
+    int_range,
+    int_tensor,
+    pair_of,
     sized_image,
+    tensor,
     video,
 )
 
@@ -26,18 +26,16 @@ from aioway.t import (
 @pytest.fixture(
     params=[
         lambda: AnyDomain(),
-        lambda: TensorDomain(),
-        lambda: FloatTensorDomain(),
-        lambda: ScoreTensorDomain(),
+        lambda: tensor(),
+        lambda: float_tensor(),
+        lambda: int_range(0, 9),
         lambda: sized_image(3, 4, 5),
         lambda: video(),
-        lambda: PairDomain(FloatTensorDomain(), IntTensorDomain()),
-        lambda: TDictDomain.from_mapping(
-            {"x": FloatTensorDomain(), "y": sized_image(3, 4, 5)}
-        ),
-        lambda: TListDomain(FloatTensorDomain(), AxisOrdering.TEMPORAL),
-        lambda: TSetDomain(FloatTensorDomain()),
-        lambda: TNodeDomain(TDictDomain.from_mapping({"x": FloatTensorDomain()})),
+        lambda: pair_of(float_tensor(), int_tensor()),
+        lambda: dict_of({"x": float_tensor(), "y": sized_image(3, 4, 5)}),
+        lambda: SeqDomain(float_tensor(), ordering=AxisOrdering.TEMPORAL),
+        lambda: SetDomain(float_tensor()),
+        lambda: TreeDomain(dict_of({"x": float_tensor()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:

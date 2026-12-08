@@ -9,7 +9,7 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from aioway.t import FloatTensorDomain, IntTensorDomain, PureDomain, TensorDomain
+from aioway.t import PureDomain, float_tensor, int_tensor, tensor
 
 from .ops import ExprOp, Op
 from .scores import ScoreOp
@@ -243,15 +243,15 @@ class _UnaryModuleOpMixin[M: nn.Module](
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [TensorDomain()]
+        return [tensor()]
 
     @typing.override
-    def _infer_domain(self) -> TensorDomain:
+    def _infer_domain(self) -> PureDomain:
         domain = self.input.__domain__
 
         # A super domain (e.g. `ANY`) is narrowed.
-        if not isinstance(domain, TensorDomain):
-            domain = TensorDomain()
+        if not isinstance(domain, PureDomain) or not domain.is_sub(tensor()):
+            domain = tensor()
 
         return self._layer_domain(domain)
 
@@ -265,7 +265,7 @@ class _UnaryModuleOpMixin[M: nn.Module](
         return self.module
 
     @abc.abstractmethod
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
         raise NotImplementedError
 
 
@@ -279,8 +279,8 @@ class LinearOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = LINEARS
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
-        return TensorDomain()
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
+        return tensor()
 
 
 class SameShapeOp(_UnaryModuleOpMixin[nn.Module]):
@@ -294,7 +294,7 @@ class SameShapeOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = ACTIVATIONS + DROPOUTS + NORMS + ENCODERS
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
         return input
 
 
@@ -309,8 +309,8 @@ class ViewOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = VIEWS
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
-        return TensorDomain()
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
+        return tensor()
 
 
 class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
@@ -323,11 +323,11 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [IntTensorDomain()]
+        return [int_tensor()]
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
-        return FloatTensorDomain()
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
+        return float_tensor()
 
 
 class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
@@ -339,8 +339,8 @@ class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
     SUPPORTS = SOFTMAXES
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
-        return TensorDomain()
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
+        return tensor()
 
     @property
     def dim(self) -> int | None:
@@ -360,8 +360,8 @@ class GridLayerOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = CONVS + POOLS + PADS + RESIZES
 
     @typing.override
-    def _layer_domain(self, input: TensorDomain) -> TensorDomain:
-        return TensorDomain()
+    def _layer_domain(self, input: PureDomain) -> PureDomain:
+        return tensor()
 
 
 # Losses ====
@@ -409,7 +409,7 @@ class SameShapeLossOp(_BinaryLossOpMixin):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [FloatTensorDomain(), FloatTensorDomain()]
+        return [float_tensor(), float_tensor()]
 
 
 class ClassLossOp(_BinaryLossOpMixin):
@@ -424,4 +424,4 @@ class ClassLossOp(_BinaryLossOpMixin):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [FloatTensorDomain(), IntTensorDomain()]
+        return [float_tensor(), int_tensor()]

@@ -8,11 +8,12 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.cmds.nets import IntItemDomain, float_list, int_list
+from aioway.cmds.nets import float_list, int_list
 from aioway.t import (
     PureDomain,
-    ScoreTensorDomain,
-    TDictDomain,
+    dict_of,
+    float_tensor,
+    int_tensor,
     parse_attr,
     sized_of,
     tcol_to_tdict,
@@ -33,7 +34,7 @@ def batch_domain(item: typing.Any, /) -> PureDomain:
 
     if td.is_tensor_collection(item):
         tdict = tcol_to_tdict(item)
-        return TDictDomain.from_mapping(
+        return dict_of(
             {key: batch_domain(val) for key, val in tdict.items()}
         )
 
@@ -68,7 +69,7 @@ def tensor_domain(tensor: torch.Tensor, /) -> PureDomain:
 
 def _float_item(tensor: torch.Tensor) -> PureDomain:
     if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "float":
-        return ScoreTensorDomain()
+        return float_tensor()
 
     return NotImplemented
 
@@ -82,7 +83,7 @@ def _float_list(tensor: torch.Tensor) -> PureDomain:
 
 def _int_item(tensor: torch.Tensor) -> PureDomain:
     if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "int":
-        return IntItemDomain()
+        return int_tensor()
 
     return NotImplemented
 

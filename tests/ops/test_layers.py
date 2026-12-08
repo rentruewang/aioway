@@ -20,7 +20,7 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.t import FloatTensorDomain, IntTensorDomain, TensorDomain
+from aioway.t import ItemDomain, float_tensor, int_tensor
 
 # Layers ====
 
@@ -71,7 +71,7 @@ class _TypedTensorOp(Op[torch.Tensor]):
     "A tensor with a given domain, standing in for an `Op` whose domain is specific."
 
     tensor: torch.Tensor
-    domain: TensorDomain
+    domain: ItemDomain
 
     @property
     @typing.override
@@ -79,7 +79,7 @@ class _TypedTensorOp(Op[torch.Tensor]):
         return []
 
     @typing.override
-    def _infer_domain(self) -> TensorDomain:
+    def _infer_domain(self) -> ItemDomain:
         return self.domain
 
     @typing.override
@@ -93,11 +93,11 @@ class _TypedTensorOp(Op[torch.Tensor]):
 
 
 def _floats(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, FloatTensorDomain())
+    return _TypedTensorOp(x, float_tensor())
 
 
 def _ints(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, IntTensorDomain())
+    return _TypedTensorOp(x, int_tensor())
 
 
 def _randn(*shape: int) -> _TypedTensorOp:
@@ -150,7 +150,7 @@ class TestLoss:
         _replace_first_input(score, ValueOp(torch.randn(8, 4)))
 
     def test_generic_tensor_input(self, score: ScoreOp):
-        # `TensorDomain` is the fallback: accepted until the domain is inferred.
+        # `tensor()` is the fallback: accepted until the domain is inferred.
         _replace_first_input(score, TensorOp(torch.randn(8, 4)))
 
     def test_int_input_for_float(self, score: ScoreOp):
