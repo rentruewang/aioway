@@ -25,7 +25,11 @@ from aioway.ops import (
         (spectrogram_domain(80, 16000), torch.rand(80, 5), torch.rand(40, 5)),
         (grid_domain(), torch.rand(4, 5), torch.rand(4)),
         (image_domain(), torch.rand(3, 4, 5), torch.rand(4)),
-        (sized_video_domain(2, 3, 4, 5), torch.rand(2, 3, 4, 5), torch.rand(2, 3, 4, 6)),
+        (
+            sized_video_domain(2, 3, 4, 5),
+            torch.rand(2, 3, 4, 5),
+            torch.rand(2, 3, 4, 6),
+        ),
         (boxes_domain(), torch.rand(4), torch.rand(5)),
         (tokens_domain(10), torch.tensor([0, 9]), torch.tensor([0, 10])),
         (dist_domain(3), torch.rand(3), torch.rand(4)),
