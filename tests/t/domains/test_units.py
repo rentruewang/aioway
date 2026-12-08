@@ -23,10 +23,11 @@ def test_any_accepts_both():
 
 
 def test_order():
-    assert TensorDomain() < PureDomain() < AnyDomain()
-    assert UnitDomain() < AnyDomain()
+    assert TensorDomain().is_sub(PureDomain())
+    assert PureDomain().is_sub(AnyDomain())
+    assert UnitDomain().is_sub(AnyDomain())
 
 
 def test_unit_and_not_null_are_disjoint():
-    assert not UnitDomain() <= PureDomain()
-    assert not PureDomain() <= UnitDomain()
+    assert not UnitDomain().is_sub(PureDomain())
+    assert not PureDomain().is_sub(UnitDomain())

@@ -38,8 +38,7 @@ class PairDomain(PureDomain[Pair]):
     target: PureDomain = PureDomain()
     "The domain of `target`."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     def check_type(self, obj: Pair, /) -> None:
@@ -67,8 +66,7 @@ class TDictDomain(PureDomain[td.TensorDictBase]):
         "Build from any mapping of key -> domain."
         return cls(frozendict(domains))
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     @property

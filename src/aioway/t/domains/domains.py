@@ -11,8 +11,12 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
+from .extends import Extends, SearchExtends, TypeWrap
+
 __all__ = [
     "Extends",
+    "SearchExtends",
+    "TypeWrap",
     "Domain",
     "InvalidValueForDomain",
     "NotNullDomain",
@@ -31,40 +35,6 @@ class InvalidValueForDomain(ValueError):
     """
 
 
-class Extends:
-    """
-    Covariant comparison helper. When comparing "is-a" relationship,
-    A search is performed on `__extends__` property, until it yields the RHS or stops.
-    If RHS is yielded, is-a is true, else is false.
-
-    Fields that are `Extends` are compared covariantly in `Domain`s.
-    """
-
-    @property
-    def __extends__(self) -> cabc.Sequence[typing.Any]:
-        """
-        The immediate bases that this extends.
-        """
-
-        return []
-
-    def __gt__(self, other: typing.Any, /) -> bool:
-        return other.__lt__(self)
-
-    def __ge__(self, other: typing.Any, /) -> bool:
-        return other.__le__(self)
-
-    def __le__(self, other: typing.Any, /) -> bool:
-        return self == other or self < other
-
-    def __lt__(self, other: typing.Any, /) -> bool:
-        """
-        Check if `self` is strictly under `other`.
-        """
-
-        return self != other and any(base <= other for base in self.__extends__)
-
-
 @typing.dataclass_transform(frozen_default=True, field_specifiers=(dcls.field,))
 class _DomainDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
@@ -72,7 +42,7 @@ class _DomainDclsMixin:
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
+class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
     """
     The base type for `Domain`s.
 
@@ -91,16 +61,6 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
             return True
 
     @property
-    def __extends__(self) -> cabc.Sequence[Domain]:
-        """
-        The immediate base types that this base `Domain` extends.
-
-        For example, an `Image` is a `Grid`.
-        """
-
-        return []
-
-    @property
     def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
         """
         The fields used for covariance comparison (type args).
@@ -110,7 +70,12 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
 
-    def __lt__(self, domain: Domain[T]) -> bool:
+    def is_sub(self, domain: Domain, /) -> bool:
+        "Is `self` a sub domain of `domain` (or equal)."
+
+        return self == domain or self._is_sub(domain)
+
+    def _is_sub(self, domain: Domain[T], /) -> bool:
         """
         Check if `self` is a strict sub domain of `domain`.
         """
@@ -123,7 +88,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         # If type is not equal, must be a super type.
         if type(self) is not type(domain):
-            return any(base <= domain for base in self.__extends__)
+            return any(base.is_sub(domain) for base in self._extends_bases())
 
         # Type is equal. E.g. `list[Image] <= list[Any]`.
         # Drop the container, compare if `Image <= Any`.
@@ -135,6 +100,16 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
             return False
 
         return all(_field_is_covariant(val, theirs[key]) for key, val in ours.items())
+
+    @typing.override
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
+        """
+        The immediate base types that this base `Domain` extends.
+
+        For example, an `Image` is a `Grid`.
+        """
+
+        return []
 
     @abc.abstractmethod
     def check(self, obj: T, /) -> None:
@@ -212,8 +187,7 @@ class PureDomain[T = typing.Any](NotNullDomain[T]):
     def __str__(self) -> str:
         return "PURE"
 
-    @property
-    def __extends__(self) -> cabc.Sequence[Domain]:
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [NotNullDomain()]
 
     def check(self, obj: T, /) -> None:
@@ -261,7 +235,7 @@ def _field_is_covariant(ours, theirs) -> bool:
         raise AssertionError(f"Both must be extends or both not be. {ours=}, {theirs=}")
 
     if isinstance(ours, Extends):
-        return ours <= theirs
+        return ours.is_sub(theirs)
 
     # For normal field, they must be equal.
     return ours == theirs
@@ -324,8 +298,7 @@ class PureTupleDomain(PureDomain[tuple], TupleDomain):
         if not all(isinstance(d, PureDomain) for d in self.domains):
             raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
 
-    @property
-    def __extends__(self) -> cabc.Sequence[Domain]:
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [TupleDomain(self.domains), PureDomain()]
 
     def __str__(self) -> str:
@@ -343,8 +316,7 @@ class JointDomain(PureDomain):
     domains: tuple[Domain, ...]
     "The domains that this `JointDomain` can take."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[Domain]:
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
         return list(self.domains)
 
     def __str__(self) -> str:
