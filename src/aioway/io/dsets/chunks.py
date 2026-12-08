@@ -9,7 +9,7 @@ import torch
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
 from aioway.ops import OpFunc, OpFuncEnv, PureDomain, set_executor
-from aioway.t import t_map
+from aioway.t import t_map_leaves
 
 from .dsets import IdxDset
 
@@ -40,7 +40,7 @@ class ChunkDset(IdxDset):
         # Offset by previous end, except first chunk.
         start = int(self._ends[chunk - 1]) if chunk else 0
         offset = index - start
-        return t_map(lambda t: t[offset], self._chunks[chunk])
+        return t_map_leaves(lambda t: t[offset], self._chunks[chunk])
 
     def __getitems__(self, index, /):
         return DEFAULT_COLLATE([self[int(i)] for i in index])
@@ -82,7 +82,7 @@ class OpDset(IdxDset):
     def __getitem__(self, index: int, /):
         # Batch size 1, then drop the batch dimension.
         out = self.__getitems__(np.asarray([index]))
-        return t_map(lambda t: t[0], out)
+        return t_map_leaves(lambda t: t[0], out)
 
     def __getitems__(self, index, /):
         batch = tree_map_only(IdxDset, lambda d: d.__getitems__(index), self._bound)
@@ -104,7 +104,7 @@ class OpDset(IdxDset):
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
             # On cpu to prevent oom.
-            chunks.append(t_map(lambda t: t.cpu(), out))
+            chunks.append(t_map_leaves(lambda t: t.cpu(), out))
 
         return ChunkDset(chunks, self.__domain__)
 

@@ -18,7 +18,7 @@ from aioway.t import (
     UnaryTNode,
     is_tensor_container,
     is_tensor_or_none_container,
-    t_map,
+    t_map_leaves,
 )
 
 
@@ -396,6 +396,6 @@ def test_is_tensor_or_none_container(make, expected):
 
 def test_t_map_keeps_batch_size():
     x = td.TensorDict(a=torch.rand(3, 5), batch_size=[3])
-    row, t = t_map(lambda t: t[0], (x, torch.rand(3)))
+    row, t = t_map_leaves(lambda t: t[0], (x, torch.rand(3)))
     assert row.batch_size == torch.Size([])
     assert t.shape == torch.Size([])

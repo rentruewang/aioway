@@ -10,7 +10,7 @@ from aioway._pytrees import tree_all, tree_map
 __all__ = [
     "register_tensor_container",
     "is_t_leaf",
-    "t_map",
+    "t_map_leaves",
     "is_tensor_container",
     "is_tensor_or_none_container",
 ]
@@ -37,7 +37,7 @@ def is_t_leaf(obj: object) -> bool:
     )
 
 
-def t_map(fn, tree):
+def t_map_leaves(fn, tree):
     "Apply `fn` to every `is_t_leaf` in `tree` (e.g. `t[i]`), keeping each one whole s.t. its `batch_size` stays right."
 
     return tree_map(lambda x: fn(x) if is_t_leaf(x) else x, tree, is_leaf=is_t_leaf)
