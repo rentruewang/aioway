@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 import pytest
 
-from aioway.t import ABCEnumMeta, Refine, SearchExtends, TypeWrap
+from aioway.t import ABCEnumMeta, Refine, SearchExtends, TypeReq
 
 
 class Color(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
@@ -43,16 +43,16 @@ def test_search():
 
 def test_self():
     assert Color.RED.is_sub(Color.RED)
-    assert TypeWrap(A).is_sub(TypeWrap(A))
+    assert TypeReq(A).is_sub(TypeReq(A))
 
 
 def test_direct():
-    assert TypeWrap(B).is_sub(TypeWrap(A))
-    assert not TypeWrap(A).is_sub(TypeWrap(B))
+    assert TypeReq(B).is_sub(TypeReq(A))
+    assert not TypeReq(A).is_sub(TypeReq(B))
 
 
 def test_direct_other():
-    assert not TypeWrap(B).is_sub(Color.ANY)
+    assert not TypeReq(B).is_sub(Color.ANY)
 
 
 def test_refine_eq():

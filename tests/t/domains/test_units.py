@@ -4,7 +4,7 @@ import typing
 
 import torch
 
-from aioway.t import AnyDomain, PureDomain, TensorDomain, UnitDomain
+from aioway.t import AnyDomain, PureDomain, UnitDomain, tensor_domain
 
 
 def test_unit_accepts_only_none():
@@ -23,7 +23,7 @@ def test_any_accepts_both():
 
 
 def test_order():
-    assert TensorDomain().is_sub(PureDomain())
+    assert tensor_domain().is_sub(PureDomain())
     assert PureDomain().is_sub(AnyDomain())
     assert UnitDomain().is_sub(AnyDomain())
 

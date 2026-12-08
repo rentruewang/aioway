@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import PureDomain, TDictDomain
+from aioway.t import DictDomain, PureDomain, dict_domain
 
 from .dsets import Dset, IdxDset
 
@@ -33,7 +33,7 @@ class CompositeDset(Dset, abc.ABC):
         @property
         @typing.override
         @abc.abstractmethod
-        def __domain__(self) -> TDictDomain:
+        def __domain__(self) -> DictDomain:
             raise NotImplementedError
 
 
@@ -43,12 +43,10 @@ class ComposedDset(CompositeDset):
 
     @property
     @typing.override
-    def __domain__(self) -> TDictDomain:
+    def __domain__(self) -> DictDomain:
         "The composed domain, one entry per `Dset`."
 
-        return TDictDomain.from_mapping(
-            {key: val.__domain__ for key, val in self.dsets.items()}
-        )
+        return dict_domain({key: val.__domain__ for key, val in self.dsets.items()})
 
     @property
     def dsets(self) -> cabc.Mapping[str, Dset]:
@@ -90,10 +88,8 @@ class InputTarget(td.TensorClass):
 
 class InputTargetLikeDset(IdxDset, abc.ABC):
     @property
-    def __domain__(self) -> TDictDomain:
-        return TDictDomain.from_mapping(
-            {"input": self.input_domain, "target": self.target_domain}
-        )
+    def __domain__(self) -> DictDomain:
+        return dict_domain({"input": self.input_domain, "target": self.target_domain})
 
     @property
     @abc.abstractmethod

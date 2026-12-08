@@ -30,8 +30,8 @@ from aioway.t import (
     InvalidValueForDomain,
     Pair,
     PureDomain,
-    ScoreTensorDomain,
-    TensorDomain,
+    float_tensor_domain,
+    tensor_domain,
 )
 
 
@@ -68,11 +68,11 @@ class _CountMetric(Metric[torch.Tensor, torch.Tensor]):
 
     @typing.override
     def _input_domain(self) -> PureDomain[torch.Tensor]:
-        return TensorDomain()
+        return tensor_domain()
 
     @typing.override
     def _output_domain(self) -> PureDomain[torch.Tensor]:
-        return TensorDomain()
+        return tensor_domain()
 
     @typing.override
     def _update(self, batch: torch.Tensor, /) -> None:
@@ -88,7 +88,7 @@ class _WrongOutputMetric(_CountMetric):
 
     @typing.override
     def _output_domain(self) -> PureDomain[torch.Tensor]:
-        return ScoreTensorDomain()
+        return float_tensor_domain()
 
 
 class TestMetric:

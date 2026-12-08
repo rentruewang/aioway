@@ -9,13 +9,13 @@ import typing
 import torch
 
 from aioway.t import (
-    IntTensorDomain,
     Pair,
-    PairDomain,
     PureDomain,
-    ScoreTensorDomain,
-    SizedListDomain,
-    TensorDomain,
+    float_tensor_domain,
+    int_tensor_domain,
+    pair_domain,
+    sized_domain,
+    tensor_domain,
 )
 
 from ._utils import as_buffer
@@ -80,12 +80,12 @@ class ConfusionMatrix(Metric[Pair, torch.Tensor]):
 
     @typing.override
     def _input_domain(self) -> PureDomain[Pair]:
-        return PairDomain(input=TensorDomain(), target=IntTensorDomain())
+        return pair_domain(tensor_domain(), int_tensor_domain())
 
     @typing.override
     def _output_domain(self) -> PureDomain[torch.Tensor]:
         c = self.num_classes
-        return SizedListDomain(SizedListDomain(length=c), length=c)
+        return sized_domain(c, c)
 
     @typing.override
     def _update(self, batch: Pair, /) -> None:
@@ -126,8 +126,8 @@ class _StatScores(Metric[Pair, torch.Tensor], abc.ABC):
     @typing.override
     def _output_domain(self) -> PureDomain[torch.Tensor]:
         visitor = _AverageVisitor[PureDomain[torch.Tensor]](
-            default=ScoreTensorDomain(),
-            none=SizedListDomain(length=self.num_classes),
+            default=float_tensor_domain(),
+            none=sized_domain(self.num_classes),
         )
         return visitor(self.average)
 
