@@ -244,7 +244,9 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         if ours is None or ours.kind != domain.kind:
             return False
 
-        if domain.refine is not None and (ours.refine is None or not ours.refine.is_sub(domain.refine)):
+        if domain.refine is not None and (
+            ours.refine is None or not ours.refine.is_sub(domain.refine)
+        ):
             return False
 
         return ours == domain or ours._is_sub_same_family(domain)

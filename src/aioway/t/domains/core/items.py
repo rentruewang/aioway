@@ -57,7 +57,9 @@ class DTypeFamilyMixin(ItemDomain):
         super().check_type(obj)
 
         if (family := parse_attr(obj).dtype.family) != self.family:
-            raise InvalidValueForDomain(f"dtype family {family}, expected {self.family}")
+            raise InvalidValueForDomain(
+                f"dtype family {family}, expected {self.family}"
+            )
 
 
 class RequiresGradMixin(ItemDomain):
@@ -151,7 +153,9 @@ class StructDomain(FieldsDomain[td.TensorClass]):
     def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
         match domain:
             case StructDomain():
-                return self.cls is domain.cls and _fields_sub(self.fields, domain.fields)
+                return self.cls is domain.cls and _fields_sub(
+                    self.fields, domain.fields
+                )
             case DictDomain():
                 return _fields_sub(self.fields, domain.fields)
             case _:
@@ -175,7 +179,9 @@ class DictDomain(FieldsDomain[td.TensorDictBase]):
 
     def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
         # More fields <= fewer. Never <= a struct (open vs fixed).
-        return isinstance(domain, DictDomain) and _fields_sub(self.fields, domain.fields)
+        return isinstance(domain, DictDomain) and _fields_sub(
+            self.fields, domain.fields
+        )
 
 
 def _fields_sub(

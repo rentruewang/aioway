@@ -16,7 +16,7 @@ import torch
 
 from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
-from .core.domains import InvalidValueForDomain, PureDomain
+from .core import InvalidValueForDomain, PureDomain
 from .extends import ABCEnumMeta, SearchExtends
 
 __all__ = [

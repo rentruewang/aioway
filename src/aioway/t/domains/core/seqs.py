@@ -67,7 +67,9 @@ class ListKindDomain(KindDomain):
 
     @property
     def shape_glob(self) -> ShapeGlob:
-        inner_dims = self.inner.shape_glob.dims if isinstance(self.inner, KindDomain) else ()
+        inner_dims = (
+            self.inner.shape_glob.dims if isinstance(self.inner, KindDomain) else ()
+        )
         return ShapeGlob((self.length, *inner_dims))
 
     def _peel(self) -> KindDomain | None:
@@ -125,7 +127,9 @@ class SeqDomain(ListKindDomain):
     def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
         assert isinstance(domain, SeqDomain)
 
-        return super()._is_sub_same_family(domain) and self.ordering.is_sub(domain.ordering)
+        return super()._is_sub_same_family(domain) and self.ordering.is_sub(
+            domain.ordering
+        )
 
 
 def _dims_of(obj) -> tuple[int, ...]:

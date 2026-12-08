@@ -5,7 +5,6 @@ import tensordict as td
 import torch
 
 from aioway.t.cols import TNode, TSet
-from aioway.t.domains.extends import Refine
 from aioway.t.domains.core import (
     AnyDomain,
     AxisOrdering,
@@ -18,6 +17,7 @@ from aioway.t.domains.core import (
     StructDomain,
     TreeDomain,
 )
+from aioway.t.domains.extends import Refine
 
 T, S, P = AxisOrdering.TEMPORAL, AxisOrdering.SPATIAL, AxisOrdering.PLAIN
 
@@ -95,7 +95,9 @@ def test_seq_batch():
 def test_seq_tdict():
     row = DictDomain.from_mapping({"a": ItemDomain()})
     assert td.TensorDict(a=torch.zeros(2, 3), batch_size=[2, 3]) in seq(row, length=3)
-    assert td.TensorDict(a=torch.zeros(2, 4), batch_size=[2, 4]) not in seq(row, length=3)
+    assert td.TensorDict(a=torch.zeros(2, 4), batch_size=[2, 4]) not in seq(
+        row, length=3
+    )
 
 
 def test_leak():
