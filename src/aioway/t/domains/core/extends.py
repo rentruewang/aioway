@@ -1,9 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"""
-`Extends`: the base of every covariantly compared domain field. Only `is_sub`.
-`is_sub` = `==` or the strict `_is_sub`; subclasses override `_is_sub` only (search: `SearchExtends`, direct: `TypeWrap`).
-"""
+"`Extends`: the base of every covariantly compared domain field. Only `is_sub`."
 
 import abc
 import dataclasses as dcls
