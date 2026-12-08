@@ -7,7 +7,6 @@ A list `ndim` deep is dim `-ndim` of a tensor, or `batch_size[-ndim]` of a tenso
 
 import dataclasses as dcls
 import enum
-import typing
 from collections import abc as cabc
 
 import tensordict as td
@@ -16,7 +15,6 @@ import torch
 from aioway.t.attrs import ShapeGlob
 from aioway.t.cols import TDictList
 
-from ..extends import ABCEnumMeta, SearchExtends
 from .domains import (
     AnyDomain,
     Domain,
@@ -25,8 +23,9 @@ from .domains import (
     check_data_of,
     check_type_of,
 )
+from .extends import ABCEnumMeta, Refine, SearchExtends
 
-__all__ = ["AxisOrdering", "ListKindDomain", "SeqDomain"]
+__all__ = ["AxisOrdering", "LengthRefine", "ListKindDomain", "SeqDomain"]
 
 
 class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
@@ -54,16 +53,26 @@ class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
                 return [AxisOrdering.PLAIN]
 
 
+class LengthRefine(Refine):
+    "A seq / set of exactly `length` items."
+
+    length: int
+
+
 class ListKindDomain(KindDomain):
     """
-    Shared by seq and set: `inner[length]`, `-1` for any length, one list dim at `-ndim`.
+    Shared by seq and set: `inner[length]`, one list dim at `-ndim`. Length from `LengthRefine`, else any.
     Checks dim `-ndim`, then `inner` on one element (dim removed, batch kept): recursive from the end.
     """
 
     inner: Domain = AnyDomain()
     "The domain of each element. `AnyDomain` = any element."
 
-    length: int = -1
+    @property
+    def length(self) -> int:
+        "`-1` if any."
+
+        return r.length if (r := self.refine.get(LengthRefine)) else -1
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -95,16 +104,9 @@ class ListKindDomain(KindDomain):
         if self.length != -1 and length != self.length:
             raise InvalidValueForDomain(f"length {length}, expected {self.length}")
 
-    def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
-        assert isinstance(domain, ListKindDomain)
-
-        return domain.length in (-1, self.length) and self.inner.is_sub(domain.inner)
-
 
 class SeqDomain(ListKindDomain):
     "Ordered `inner[length]`. `Seq[Any]` also takes a ragged `TDictList`."
-
-    kind: typing.ClassVar[str] = "seq"
 
     ordering: AxisOrdering = dcls.field(default=AxisOrdering.PLAIN, kw_only=True)
 
@@ -123,13 +125,6 @@ class SeqDomain(ListKindDomain):
     def check_data(self, obj, /) -> None:
         if not isinstance(obj, TDictList):
             super().check_data(obj)
-
-    def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
-        assert isinstance(domain, SeqDomain)
-
-        return super()._is_sub_same_family(domain) and self.ordering.is_sub(
-            domain.ordering
-        )
 
 
 def _dims_of(obj) -> tuple[int, ...]:

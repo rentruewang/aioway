@@ -11,12 +11,9 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
-from ..extends import Extends, Refine, SearchExtends, TypeWrap
+from .extends import Refines, SearchExtends
 
 __all__ = [
-    "Extends",
-    "SearchExtends",
-    "TypeWrap",
     "Domain",
     "InvalidValueForDomain",
     "NotNullDomain",
@@ -24,9 +21,8 @@ __all__ = [
     "KindDomain",
     "UnitDomain",
     "AnyDomain",
-    "JointDomain",
-    "TupleDomain",
-    "PureTupleDomain",
+    "check_type_of",
+    "check_data_of",
 ]
 
 
@@ -83,14 +79,14 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         # Type is equal. E.g. `list[Image] <= list[Any]`.
         # Drop the container, compare if `Image <= Any`.
-        # Same keys, `Extends` fields covariant, other fields equal.
+        # Same keys, every field is an `Extends`, compared with `is_sub`.
         ours = self.__domain_fields__
         theirs = domain.__domain_fields__
 
         if ours.keys() != theirs.keys():
             return False
 
-        return all(_field_is_covariant(val, theirs[key]) for key, val in ours.items())
+        return all(val.is_sub(theirs[key]) for key, val in ours.items())
 
     @typing.override
     def _extends_bases(self) -> cabc.Sequence[Domain]:
@@ -203,18 +199,12 @@ class PureDomain[T = typing.Any](NotNullDomain[T]):
 
 class KindDomain[T = typing.Any](PureDomain[T]):
     """
-    The base of the 4 families: item, seq, set, tree.
-
-    `is_sub` only compares within a family, after peeling leaked levels:
-    leading dims are batch, so shapes compare from the end.
-    E.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
+    The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
+    Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
     """
 
-    kind: typing.ClassVar[str]
-    "The family: 'item', 'seq', 'set' or 'tree'."
-
-    refine: Refine | None = dcls.field(default=None, kw_only=True)
-    "Value facts, e.g. `AudioRefine(sample_rate=16000)`. No subclass needed."
+    refine: Refines = dcls.field(default=Refines(), kw_only=True)
+    "Value facts, e.g. `Refines.of(AudioRefine(sample_rate=16000))`."
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -227,32 +217,25 @@ class KindDomain[T = typing.Any](PureDomain[T]):
 
         return None
 
-    def _is_sub(self, domain: Domain, /) -> bool:
+    def _is_sub(self, domain: typing.Any, /) -> bool:
         if isinstance(domain, AnyDomain) or type(domain) in (PureDomain, NotNullDomain):
             return True
 
         if not isinstance(domain, KindDomain):
             return False
 
-        # Extra outer levels of `self` are batch: peel them.
         ours: KindDomain | None = self
         while ours is not None and ours.ndim > domain.ndim:
             ours = ours._peel()
 
-        if ours is None or ours.kind != domain.kind:
-            return False
+        return ours is not None and (ours == domain or Domain._is_sub(ours, domain))
 
-        if domain.refine is not None and (
-            ours.refine is None or not ours.refine.is_sub(domain.refine)
-        ):
-            return False
+    def check(self, obj: T, /) -> None:
+        super().check(obj)
+        self.refine.check_type(obj)
 
-        return ours == domain or ours._is_sub_same_family(domain)
-
-    def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
-        "Same family, same depth. Default: structural (`Domain._is_sub`)."
-
-        return Domain._is_sub(self, domain)
+        if has_real(obj):
+            self.refine.check_data(obj)
 
 
 class UnitDomain(Domain[None]):
@@ -266,24 +249,6 @@ class UnitDomain(Domain[None]):
     def check(self, obj: None, /) -> None:
         if obj is not None:
             raise InvalidValueForDomain(f"Expected None, got {type(obj)=}.")
-
-
-# Util function ====
-
-
-def _field_is_covariant(ours, theirs) -> bool:
-    """
-    `Extends` fields (e.g. `Domain`s) must be under theirs, other fields must be equal.
-    """
-
-    if isinstance(ours, Extends) != isinstance(theirs, Extends):
-        raise AssertionError(f"Both must be extends or both not be. {ours=}, {theirs=}")
-
-    if isinstance(ours, Extends):
-        return ours.is_sub(theirs)
-
-    # For normal field, they must be equal.
-    return ours == theirs
 
 
 # Some other domain implementations ====
@@ -305,88 +270,6 @@ class AnyDomain(Domain):
         NotNullDomain().check(obj)
 
 
-class TupleDomain(NotNullDomain[tuple]):
-    """
-    A fixed length tuple, each item in its own domain (may be `UnitDomain`).
-    E.g. the output of `GatherOp`.
-    """
-
-    domains: tuple[Domain, ...]
-    "The domain of each item."
-
-    def __str__(self) -> str:
-        return "(" + ", ".join(str(d) for d in self.domains) + ")"
-
-    def check(self, obj, /) -> None:
-        super().check(obj)
-        self._check_items(obj)
-
-    def _check_items(self, obj, /) -> None:
-        if not isinstance(obj, tuple) or len(obj) != len(self.domains):
-            raise InvalidValueForDomain(
-                f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
-            )
-
-        for domain, item in zip(self.domains, obj):
-            domain.check(item)
-
-
-class PureTupleDomain(PureDomain[tuple], TupleDomain):
-    """
-    A `TupleDomain` whose items are all `PureDomain`s, i.e. no effects.
-    """
-
-    domains: tuple[PureDomain, ...]
-    "The domain of each item."
-
-    def __post_init__(self) -> None:
-        if not all(isinstance(d, PureDomain) for d in self.domains):
-            raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [TupleDomain(self.domains), PureDomain()]
-
-    def __str__(self) -> str:
-        return TupleDomain.__str__(self)
-
-    def check_type(self, obj, /) -> None:
-        self._check_items(obj)
-
-
-class JointDomain(PureDomain):
-    """
-    Accepts any of those domain that is valid.
-    """
-
-    domains: tuple[Domain, ...]
-    "The domains that this `JointDomain` can take."
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return list(self.domains)
-
-    def __str__(self) -> str:
-        return " | ".join(str(d) for d in self.domains)
-
-    def check_type(self, obj):
-        invoke = lambda d: d.check_type(obj)
-        self._check(invoke)
-
-    def check_data(self, obj):
-        invoke = lambda d: d.check_data(obj)
-        self._check(invoke)
-
-    def _check(self, invoke: cabc.Callable[[Domain], None]) -> None:
-        for domain in self.domains:
-            try:
-                invoke(domain)
-            except InvalidValueForDomain:
-                continue
-            else:
-                return
-
-        raise InvalidValueForDomain(self)
-
-
 # Inner checks (an inner may be `AnyDomain`, which only has `check`) ====
 
 
@@ -398,9 +281,15 @@ def check_type_of(domain: Domain, obj, /) -> None:
     else:
         domain.check(obj)
 
+    if isinstance(domain, KindDomain):
+        domain.refine.check_type(obj)
+
 
 def check_data_of(domain: Domain, obj, /) -> None:
     "`check_data` for a `PureDomain`, nothing otherwise."
 
     if isinstance(domain, PureDomain):
         domain.check_data(obj)
+
+    if isinstance(domain, KindDomain):
+        domain.refine.check_data(obj)

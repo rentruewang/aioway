@@ -16,6 +16,7 @@ import torch
 from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
 from .core import AxisOrdering, InvalidValueForDomain, PureDomain
+from .legacy import LegacyDomainMixin
 
 __all__ = [
     "TensorDomain",
@@ -40,7 +41,7 @@ __all__ = [
 # Tensors ====
 
 
-class TensorDomain(PureDomain[torch.Tensor]):
+class TensorDomain(LegacyDomainMixin, PureDomain[torch.Tensor]):
     "Any tensor."
 
     def _extends_bases(self) -> cabc.Sequence[PureDomain]:

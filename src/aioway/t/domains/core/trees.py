@@ -2,8 +2,6 @@
 
 "The tree family: a `TNode` tree, every node's `data` in `data`."
 
-import typing
-
 from aioway.t.cols import TNode
 
 from .domains import (
@@ -21,8 +19,6 @@ __all__ = ["TreeDomain"]
 class TreeDomain(KindDomain[TNode]):
     "A `TNode` tree. Replaces `TNodeDomain`."
 
-    kind: typing.ClassVar[str] = "tree"
-
     data: Domain = AnyDomain()
     "The domain of every node's `data`."
 
@@ -39,8 +35,3 @@ class TreeDomain(KindDomain[TNode]):
     def check_data(self, obj: TNode, /) -> None:
         for node in obj.post_order():
             check_data_of(self.data, node.data)
-
-    def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
-        assert isinstance(domain, TreeDomain)
-
-        return self.data.is_sub(domain.data)

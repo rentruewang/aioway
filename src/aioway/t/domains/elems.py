@@ -11,6 +11,7 @@ import torch
 from aioway.t._utils import tcol_to_tdict
 
 from .core import InvalidValueForDomain, PureDomain
+from .legacy import LegacyDomainMixin
 
 __all__ = ["Pair", "PairDomain", "TDictDomain"]
 
@@ -55,7 +56,7 @@ class PairDomain(PureDomain[Pair]):
         self.target.check_data(obj.target)
 
 
-class TDictDomain(PureDomain[td.TensorDictBase]):
+class TDictDomain(LegacyDomainMixin, PureDomain[td.TensorDictBase]):
     "A `TensorDict` whose entries are in these domains. Other keys are allowed."
 
     domains: frozendict[str, PureDomain] = frozendict()

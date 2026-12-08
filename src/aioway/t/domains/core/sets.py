@@ -5,8 +5,6 @@ The set family: unordered `inner[length]`, no uniqueness promised.
 A `TSet` (items on their own), or padded (list dim at `-ndim`, empty slots marked by the producer).
 """
 
-import typing
-
 from aioway.t.cols import TSet
 
 from .domains import check_data_of, check_type_of
@@ -17,8 +15,6 @@ __all__ = ["SetDomain"]
 
 class SetDomain(ListKindDomain):
     "Unordered `inner[length]`. No ordering."
-
-    kind: typing.ClassVar[str] = "set"
 
     def __str__(self) -> str:
         return f"Set[{self.inner}, {self.length}]"

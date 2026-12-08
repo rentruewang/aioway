@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import pytest
 
-from aioway.t.domains.extends import ABCEnumMeta, Refine, SearchExtends, TypeWrap
+from aioway.t.domains.core.extends import ABCEnumMeta, Refine, SearchExtends, TypeWrap
 
 
 class Color(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
