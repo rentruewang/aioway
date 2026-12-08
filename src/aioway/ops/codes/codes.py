@@ -178,10 +178,10 @@ class _FunctionRenderer:
         """
 
         # RHS first, s.t. an op that can't be rendered fails before being named.
-        if (rhs := RHS_RULES(RhsItem(op, self.vars, self._members))) is NotImplemented:
+        if (rhs := RHS_RULES(RhsItem(op, self.vars, self._members))) is None:
             raise TypeError(f"Cannot render {type(op)=}.")
 
-        if (lhs := LHS_RULES(LhsItem(op, self.vars, self.outputs))) is NotImplemented:
+        if (lhs := LHS_RULES(LhsItem(op, self.vars, self.outputs))) is None:
             raise TypeError(f"No LHS for {type(op)=}.")
 
         return lhs + rhs

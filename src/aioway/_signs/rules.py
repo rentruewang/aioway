@@ -8,7 +8,7 @@ from collections import abc as cabc
 from torch import overrides
 from torch.fx import operator_schemas
 
-from aioway._utils import Rule, RuleList
+from aioway._utils import RegRuleList, Rule, reg_rule_list
 from aioway.t import is_op_overload, is_torch_function
 
 from .signs import Sign
@@ -17,7 +17,7 @@ __all__ = ["SIGN_RULES", "SignRule", "register_adhoc_signatures"]
 
 type SignRule = Rule[cabc.Callable, Sign]
 
-SIGN_RULES: RuleList[cabc.Callable, Sign] = RuleList()
+SIGN_RULES: RegRuleList[cabc.Callable, Sign] = reg_rule_list()
 "The rules `Sign.from_callable` tries in order, before `inspect.signature`."
 
 

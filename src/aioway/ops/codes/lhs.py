@@ -4,14 +4,14 @@
 
 import typing
 
-from aioway._utils import RuleList
+from aioway._utils import RegRuleList, reg_rule_list
 from aioway.ops.ops import EffectOp, Op
 
 lazy from .codes import VarName
 
 __all__ = ["LHS_RULES", "LhsItem"]
 
-LHS_RULES: RuleList[LhsItem, str] = RuleList()
+LHS_RULES: RegRuleList[LhsItem, str] = reg_rule_list()
 "The LHS rules, tried in order. Register with `append` / `insert`."
 
 
