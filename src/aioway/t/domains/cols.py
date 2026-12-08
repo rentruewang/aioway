@@ -15,8 +15,7 @@ __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]
 class TListDomain(ListDomain):
     "A `TList` whose items are all in `inner`, each its own tensor."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     def check_type(self, obj: TList, /) -> None:
@@ -39,8 +38,7 @@ class TSetDomain(PureDomain[TSet]):
     inner: PureDomain = PureDomain()
     "The type for the elements."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     def check_type(self, obj: TSet, /) -> None:
@@ -63,8 +61,7 @@ class TNodeDomain(PureDomain[TNode]):
     data: PureDomain = PureDomain()
     "The domain of each node's `data`, usually a `TDictDomain`."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     def check_type(self, obj: TNode, /) -> None:

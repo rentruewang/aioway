@@ -82,7 +82,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
             # For `<=` case, it's legal.
             # For `>` case, need a run time check, so, not now.
-            if actual <= req or actual > req:
+            if actual.is_sub(req) or req.is_sub(actual):
                 continue
 
             raise OpDomainMismatch(f"expected {req}, got {actual}")

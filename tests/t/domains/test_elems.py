@@ -36,8 +36,8 @@ def test_pair_domain_fields():
     with pytest.raises(InvalidValueForDomain):
         PairDomain(IntTensorDomain(), IntTensorDomain()).check(pair)
 
-    assert PairDomain(FloatTensorDomain(), IntTensorDomain()) <= PairDomain()
-    assert not (PairDomain() <= PairDomain(FloatTensorDomain(), IntTensorDomain()))
+    assert PairDomain(FloatTensorDomain(), IntTensorDomain()).is_sub(PairDomain())
+    assert not PairDomain().is_sub(PairDomain(FloatTensorDomain(), IntTensorDomain()))
 
 
 # Dicts ====
@@ -58,6 +58,6 @@ class TestDictDomain:
         floats = TDictDomain.from_mapping({"x": FloatTensorDomain()})
         tensors = TDictDomain.from_mapping({"x": TensorDomain()})
 
-        assert floats <= tensors
-        assert not (tensors <= floats)
-        assert not (floats <= TDictDomain.from_mapping({"y": TensorDomain()}))
+        assert floats.is_sub(tensors)
+        assert not tensors.is_sub(floats)
+        assert not floats.is_sub(TDictDomain.from_mapping({"y": TensorDomain()}))
