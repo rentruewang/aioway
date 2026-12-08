@@ -116,7 +116,8 @@ class Refines(Extends):
         return all(self.items.get(key) == val for key, val in other.items.items())
 
     def get[R: Refine](self, cls: type[R], /) -> R | None:
-        result: typing.Any = self.items.get(cls)
+        result = self.items.get(cls)
+        assert isinstance(result, cls)
         return result
 
     def check_type(self, obj: typing.Any, /) -> None:
