@@ -15,7 +15,7 @@ __all__ = [
     "Refine",
     "Refines",
     "SearchExtends",
-    "TypeWrap",
+    "TypeReq",
 ]
 
 
@@ -52,13 +52,13 @@ class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
 
 
 @dcls.dataclass(frozen=True)
-class TypeWrap(Extends):
+class TypeReq(Extends):
     "A Python class as a domain field: under = `issubclass`."
 
     cls: type
 
     def _is_sub(self, other: typing.Any, /) -> bool:
-        return isinstance(other, TypeWrap) and issubclass(self.cls, other.cls)
+        return isinstance(other, TypeReq) and issubclass(self.cls, other.cls)
 
 
 _SIMPLE = bool, int, float, str, enum.Enum

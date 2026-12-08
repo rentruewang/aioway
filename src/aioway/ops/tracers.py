@@ -34,7 +34,6 @@ from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
     DecomposeAtenMode,
     RouteFatenMode,
-    tensor,
     TorchDispMode,
     TorchFuncMode,
     fake_mode,
@@ -43,6 +42,7 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
+    tensor,
 )
 
 from .funcs import FuncInputOp, OpFunc

@@ -34,9 +34,7 @@ def batch_domain(item: typing.Any, /) -> PureDomain:
 
     if td.is_tensor_collection(item):
         tdict = tcol_to_tdict(item)
-        return dict_of(
-            {key: batch_domain(val) for key, val in tdict.items()}
-        )
+        return dict_of({key: batch_domain(val) for key, val in tdict.items()})
 
     return NotImplemented
 

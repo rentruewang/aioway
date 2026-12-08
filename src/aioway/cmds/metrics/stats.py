@@ -51,9 +51,7 @@ class ColStatMetric(Metric[typing.Any, td.TensorDict]):
 
     @typing.override
     def _output_domain(self) -> PureDomain[td.TensorDict]:
-        return dict_of(
-            {name: m.__domain__ for name, m in self.metrics.items()}
-        )
+        return dict_of({name: m.__domain__ for name, m in self.metrics.items()})
 
     @typing.override
     def _update(self, batch: td.TensorDict, /) -> None:

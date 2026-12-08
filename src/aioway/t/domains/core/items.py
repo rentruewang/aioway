@@ -21,7 +21,7 @@ from .domains import (
     KindDomain,
     PureDomain,
 )
-from .extends import Fields, Refine, TypeWrap
+from .extends import Fields, Refine, TypeReq
 
 __all__ = [
     "DTypeRefine",
@@ -106,7 +106,7 @@ class FieldsDomain[T](KindDomain[T]):
 class StructDomain(FieldsDomain[td.TensorClass]):
     "A tensorclass `cls`, fields fixed by `cls`. Only compares to structs."
 
-    cls: TypeWrap = dcls.field(kw_only=True)
+    cls: TypeReq = dcls.field(kw_only=True)
 
     def check_type(self, obj: td.TensorClass, /) -> None:
         if not isinstance(obj, self.cls.cls):

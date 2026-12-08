@@ -4,7 +4,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.t import Fields, Refine, Refines, TypeWrap
+from aioway.t import Fields, Refine, Refines, TypeReq
 from aioway.t.cols import TNode, TSet
 from aioway.t.domains.core import (
     AnyDomain,
@@ -87,7 +87,7 @@ class TestDict:
         assert not narrow.is_sub(wide)
 
     def test_vs_struct(self):
-        s = StructDomain(Fields(frozendict(data=ItemDomain())), cls=TypeWrap(Leaf))
+        s = StructDomain(Fields(frozendict(data=ItemDomain())), cls=TypeReq(Leaf))
         d = DictDomain.from_mapping({"data": ItemDomain()})
         assert not s.is_sub(d)
         assert not d.is_sub(s)

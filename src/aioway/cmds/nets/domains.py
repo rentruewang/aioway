@@ -32,7 +32,9 @@ def float_list(length: int, *shape: int) -> SeqDomain | ItemDomain:
     return sized_of(length, *shape, inner=float_tensor())
 
 
-def float_range_list(low: float, high: float, length: int, *shape: int) -> SeqDomain | ItemDomain:
+def float_range_list(
+    low: float, high: float, length: int, *shape: int
+) -> SeqDomain | ItemDomain:
     "Float examples of shape `[length, *shape]`, values in `[low, high]`."
 
     return sized_of(length, *shape, inner=float_range(low, high))

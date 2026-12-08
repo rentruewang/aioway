@@ -22,7 +22,7 @@ from .core import (
     SeqDomain,
     SetDomain,
     StructDomain,
-    TypeWrap,
+    TypeReq,
 )
 
 __all__ = [
@@ -114,7 +114,7 @@ def pair_of(input: Domain, target: Domain) -> StructDomain:
     "A `Pair` whose `input` and `target` are in these domains."
 
     return StructDomain(
-        Fields(frozendict(input=input, target=target)), cls=TypeWrap(Pair)
+        Fields(frozendict(input=input, target=target)), cls=TypeReq(Pair)
     )
 
 
@@ -169,9 +169,7 @@ def video() -> SeqDomain:
 def sized_video(frames: int, channels: int, height: int, width: int) -> SeqDomain:
     "A video of this many frames, channels, height and width."
 
-    return _seq(
-        sized_image(channels, height, width), AxisOrdering.TEMPORAL, frames
-    )
+    return _seq(sized_image(channels, height, width), AxisOrdering.TEMPORAL, frames)
 
 
 def wave(sample_rate: int) -> SeqDomain:

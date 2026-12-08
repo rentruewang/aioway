@@ -25,9 +25,7 @@ def test_tensor(tensor, domain):
 
 def test_tensordict():
     tdict = td.TensorDict(x=torch.rand(4, 3), y=torch.arange(4), batch_size=[4])
-    assert batch_domain(tdict) == dict_of(
-        {"x": float_list(3), "y": int_tensor()}
-    )
+    assert batch_domain(tdict) == dict_of({"x": float_list(3), "y": int_tensor()})
 
 
 def test_unknown():
