@@ -10,9 +10,10 @@ from aioway.t.domains.core import (
     AnyDomain,
     AxisOrdering,
     DictDomain,
+    DTypeRefine,
     ItemDomain,
-    ItemRefine,
     LengthRefine,
+    RangeRefine,
     SeqDomain,
     SetDomain,
     StructDomain,
@@ -34,8 +35,8 @@ def sset(inner=ItemDomain(), length=-1):
     return SetDomain(inner, refine=refines(length))
 
 
-INT = ItemDomain(refine=Refines.of(ItemRefine(family="int")))
-FLOAT = ItemDomain(refine=Refines.of(ItemRefine(family="float")))
+INT = ItemDomain(refine=Refines.of(DTypeRefine(family="int")))
+FLOAT = ItemDomain(refine=Refines.of(DTypeRefine(family="float")))
 
 
 def grid(*shape):
@@ -187,10 +188,14 @@ def test_refine_sub():
 
 
 def test_int_range():
-    d = ItemDomain(refine=Refines.of(ItemRefine(family="int", low=0, high=9)))
+    d = ItemDomain(
+        refine=Refines.of(DTypeRefine(family="int"), RangeRefine(low=0, high=9))
+    )
     assert torch.tensor([0, 9]) in d
     assert torch.tensor([10]) not in d
     assert d.is_sub(ItemDomain())
+    assert d.is_sub(INT)
+    assert not INT.is_sub(d)
 
 
 def test_refine_value():

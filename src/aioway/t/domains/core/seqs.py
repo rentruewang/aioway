@@ -70,7 +70,8 @@ class ListKindDomain(KindDomain):
     def length(self) -> int:
         "`-1` if any."
 
-        return r.length if (r := self.refine.get(LengthRefine)) else -1
+        r = self.refine.get(LengthRefine)
+        return r.length if isinstance(r, LengthRefine) else -1
 
     @property
     def shape_glob(self) -> ShapeGlob:

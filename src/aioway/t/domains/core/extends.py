@@ -61,7 +61,7 @@ class TypeWrap(Extends):
         return isinstance(other, TypeWrap) and issubclass(self.cls, other.cls)
 
 
-_SIMPLE = bool, int, float, str, enum.Enum, type(None)
+_SIMPLE = bool, int, float, str, enum.Enum
 "The only value types a `Refine` field may hold."
 
 
@@ -115,8 +115,9 @@ class Refines(Extends):
         # Compare. Self is a sub if it's a subset.
         return all(self.items.get(key) == val for key, val in other.items.items())
 
-    def get(self, cls: type[Refine], /) -> Refine | None:
-        return self.items.get(cls)
+    def get[R: Refine](self, cls: type[R], /) -> R | None:
+        result: typing.Any = self.items.get(cls)
+        return result
 
     def check_type(self, obj: typing.Any, /) -> None:
         for r in self.items.values():

@@ -23,36 +23,50 @@ from .domains import (
 )
 from .extends import Fields, Refine, TypeWrap
 
-__all__ = ["ItemRefine", "ItemDomain", "FieldsDomain", "StructDomain", "DictDomain"]
+__all__ = [
+    "DTypeRefine",
+    "GradRefine",
+    "RangeRefine",
+    "ItemDomain",
+    "FieldsDomain",
+    "StructDomain",
+    "DictDomain",
+]
 
 
-class ItemRefine(Refine):
-    "Tensor facts: dtype family, grad, value range. `None` = any."
+class DTypeRefine(Refine):
+    "A tensor of this dtype family."
 
-    family: DTypeFamily | None = None
-    requires_grad: bool | None = None
-    low: float | None = None
-    high: float | None = None
+    family: DTypeFamily
 
     def check_type(self, obj: torch.Tensor, /) -> None:
-        attr = parse_attr(obj)
-
-        if self.family is not None and attr.dtype.family != self.family:
+        if (family := parse_attr(obj).dtype.family) != self.family:
             raise InvalidValueForDomain(
-                f"dtype family {attr.dtype.family}, expected {self.family}"
+                f"dtype family {family}, expected {self.family}"
             )
 
-        if self.requires_grad is not None and attr.requires_grad != self.requires_grad:
+
+class GradRefine(Refine):
+    "A tensor that requires grad or not."
+
+    requires_grad: bool
+
+    def check_type(self, obj: torch.Tensor, /) -> None:
+        if (req := parse_attr(obj).requires_grad) != self.requires_grad:
             raise InvalidValueForDomain(
-                f"{attr.requires_grad=}, expected {self.requires_grad}"
+                f"requires_grad={req}, expected {self.requires_grad}"
             )
+
+
+class RangeRefine(Refine):
+    "A tensor whose values are in `[low, high]`."
+
+    low: float
+    high: float
 
     def check_data(self, obj: torch.Tensor, /) -> None:
-        if self.low is not None and not (obj >= self.low).all():
-            raise InvalidValueForDomain(f"values below {self.low}")
-
-        if self.high is not None and not (obj <= self.high).all():
-            raise InvalidValueForDomain(f"values above {self.high}")
+        if not ((obj >= self.low) & (obj <= self.high)).all():
+            raise InvalidValueForDomain(f"values not in [{self.low}, {self.high}]")
 
 
 class ItemDomain(KindDomain[torch.Tensor]):
