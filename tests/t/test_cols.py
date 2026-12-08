@@ -165,6 +165,24 @@ class TestTCat:
         with pytest.raises(IndexError):
             tcat[[0, 7]]
 
+    def test_setitem_int(self, tcat):
+        tcat[4] = torch.full((5,), -1.0)
+        assert torch.equal(tcat[4], torch.full((5,), -1.0))
+
+    @pytest.mark.parametrize("i", [slice(2, 5), [6, 0, 3]])
+    def test_setitem_many(self, tcat, i):
+        n = len(tcat[i])
+        value = -torch.arange(n * 5.0).view(n, 5)
+        tcat[i] = value
+        got = tcat[i]
+        for k in range(n):
+            assert torch.equal(got[k], value[k])
+        assert len(tcat) == 7
+
+    def test_setitem_length_mismatch_raises(self, tcat):
+        with pytest.raises(ValueError):
+            tcat[2:5] = torch.zeros(2, 5)
+
     def test_append(self, chunks, tcat):
         tcat.append(torch.full((5,), -1.0))
         assert len(tcat) == 8

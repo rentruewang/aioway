@@ -139,7 +139,7 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
     """
     Conceptually, `torch.cat(chunks)` without copying, chunks are homogeneous outside dim 0.
     E.g. shapes `[3, 5], [3, 5], [1, 5]` give `len` 7, each item of shape `[5]`.
-    An item `I` is a `torch.Tensor`, `td.TensorDictBase` or `td.TensorClass`. View only.
+    An item `I` is a `torch.Tensor`, `td.TensorDictBase` or `td.TensorClass`.
 
     Backed by `TDictList`, the first (data) dim moved to last,
     s.t. the shared `shape[1:]` is the `td.TensorDict.batch_size`.
@@ -180,6 +180,25 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
         # Copies the rows into 1 chunk.
         rows: list[typing.Any] = [self[j] for j in self._indices(i)]
         return type(self)([torch.stack(rows) if rows else self._empty_chunk()])
+
+    def __setitem__(self, i: int | slice | list[int], value: I) -> None:
+        "Replace rows in place, never resizes. Writes through to the original chunks."
+
+        if isinstance(i, int):
+            loc = self._locate(i)
+            chunk: typing.Any = self._chunks[loc.chunk]
+            chunk[..., loc.offset] = value
+            return
+
+        # Iteratively call `.__setitem__(int)`.
+
+        indices = self._indices(i)
+        if len(value) != len(indices):
+            raise ValueError(f"Expected {len(indices)} rows. Got {len(value)}.")
+
+        rows: typing.Any = value
+        for j, row in zip(indices, rows):
+            self[j] = row
 
     def append(self, row: I, /) -> None:
         "Add 1 row, as a chunk of length 1."
