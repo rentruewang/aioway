@@ -33,7 +33,9 @@ class SearchExtends(Extends, metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     def is_sub(self, other: typing.Any, /) -> bool:
-        return self == other or any(base.is_sub(other) for base in self._extends_bases())
+        return self == other or any(
+            base.is_sub(other) for base in self._extends_bases()
+        )
 
 
 class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
@@ -64,6 +66,7 @@ class _RefineDclsMixin:
 class Refine(Extends, _RefineDclsMixin):
     """
     Value facts that narrow a domain, e.g. `AudioRefine(sample_rate=16000)`, a dtype, a range.
+    This is the value part of a dependent type (which `Domain`s are).
 
     Named after refinement types (`{x: T | P(x)}`: a base type plus a predicate on its values),
     as the domain is the base type and this is the predicate. Alternatives rejected:
@@ -78,7 +81,9 @@ class Refine(Extends, _RefineDclsMixin):
     def __post_init__(self) -> None:
         for key, val in vars(self).items():
             if not isinstance(val, _SIMPLE):
-                raise TypeError(f"Refine field {key!r} must be a simple type, got {type(val)=}.")
+                raise TypeError(
+                    f"Refine field {key!r} must be a simple type, got {type(val)=}."
+                )
 
     def is_sub(self, other: typing.Any, /) -> bool:
         return self == other

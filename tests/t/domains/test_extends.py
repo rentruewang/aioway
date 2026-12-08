@@ -1,9 +1,9 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import enum
+from collections import abc as cabc
 
 import pytest
-from collections import abc as cabc
 
 from aioway.t.domains.extends import ABCEnumMeta, Refine, SearchExtends, TypeWrap
 
@@ -14,7 +14,9 @@ class Color(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
     DARK_RED = "dark_red"
 
     def _extends_bases(self) -> cabc.Sequence[Color]:
-        return {Color.ANY: [], Color.RED: [Color.ANY], Color.DARK_RED: [Color.RED]}[self]
+        return {Color.ANY: [], Color.RED: [Color.ANY], Color.DARK_RED: [Color.RED]}[
+            self
+        ]
 
 
 class Rate(Refine):
