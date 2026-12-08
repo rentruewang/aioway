@@ -9,10 +9,12 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
+from .regs import register_tensor_container
 
 __all__ = ["TDictList", "TCat"]
 
 
+@register_tensor_container
 class TDictList[T](cabc.MutableSequence[T]):
     """
     A list interface over a `td.TensorDict`, keyed by index.
@@ -133,6 +135,7 @@ class TDictList[T](cabc.MutableSequence[T]):
         return type(self)(tdict)
 
 
+@register_tensor_container
 class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
     """
     Conceptually, `torch.cat(chunks)` without copying. View only, rows cannot be replaced.
@@ -179,7 +182,9 @@ class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
         "Add `chunk` of shape `[n, *shape]` as a new entry, no copy."
 
         if self._chunks and chunk.shape[1:] != (shape := self._chunks[0].shape[1:]):
-            raise ValueError(f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}.")
+            raise ValueError(
+                f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}."
+            )
 
         self._chunks.append(chunk)
         self._ends.append(len(self) + len(chunk))

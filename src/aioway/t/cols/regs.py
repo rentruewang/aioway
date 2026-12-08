@@ -30,7 +30,8 @@ def is_t_leaf(obj: object) -> bool:
     "A tensor, tensordict, tensorclass or registered `T*`: indexed directly, never decomposed."
 
     return (
-        isinstance(obj, torch.Tensor)
+        False
+        or isinstance(obj, torch.Tensor)
         or td.is_tensor_collection(obj)
         or isinstance(obj, tuple(_REGISTRY))
     )

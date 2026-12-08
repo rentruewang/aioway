@@ -190,7 +190,10 @@ class TestTCat:
         assert tcat[3].item() == 3
 
     def test_tdict_chunks(self):
-        chunks = [td.TensorDict(a=torch.rand(3, 5), batch_size=[3]), td.TensorDict(a=torch.rand(1, 5), batch_size=[1])]
+        chunks = [
+            td.TensorDict(a=torch.rand(3, 5), batch_size=[3]),
+            td.TensorDict(a=torch.rand(1, 5), batch_size=[1]),
+        ]
         tcat = TCat(chunks)
         assert len(tcat) == 4
         assert torch.equal(tcat[3]["a"], chunks[1]["a"][0])
