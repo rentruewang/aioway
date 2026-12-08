@@ -1,9 +1,9 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-from .audio import *
+from .audios import *
 from .core import *
 from .legacy import *
 from .probs import *
-from .text import *
+from .texts import *
 from .utils import *
-from .vision import *
+from .visions import *
