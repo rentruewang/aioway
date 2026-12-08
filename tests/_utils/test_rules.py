@@ -47,9 +47,8 @@ class TestTypeRuleList:
         assert groups == [({bool, int, float}, _num), ({str}, _str)]
 
     def test_repr(self):
-        assert (
-            repr(_rules())
-            == "TypeRuleList[bool => _num, int => _num, float => _num, str => _str]"
+        assert repr(_rules()) == (
+            "TypeRuleList: {\n" "    bool, float, int => _num\n" "    str => _str\n" "}"
         )
 
 

@@ -113,10 +113,15 @@ class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R])
         return NotImplemented
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}({self._rules!r})"
+        return _render(type(self).__name__, self.groups())
 
     def __len__(self) -> int:
         return len(self._rules)
+
+    def groups(self) -> cabc.Iterator[tuple[set[str], cabc.Callable[[I], O]]]:
+        "Yields `(conds, impl)`: all conditions with the same `impl`."
+
+        return _groups(self._rules, _conds)
 
     @typing.overload
     def __getitem__(self, index: int) -> R: ...
@@ -186,7 +191,9 @@ class TypeRuleList[I = typing.Any, O = typing.Any](
     """
 
     def __init__(self, rules: cabc.Iterable[TypeRule[I, O]] = (), /) -> None:
-        self._rules = list(rules)
+        self._rules: list[TypeRule[I, O]] = []
+        for rule in rules:
+            self._append(rule)
 
     def __call__(self, item: I, /) -> O | types.NotImplementedType:
         "`NotImplemented` if no rule handles `item`."
@@ -197,11 +204,15 @@ class TypeRuleList[I = typing.Any, O = typing.Any](
 
         return NotImplemented
 
+    def _append(self, rule: TypeRule[I, O], /) -> None:
+        assert isinstance(rule.process, types.FunctionType), rule.process
+        self._rules.append(rule)
+
     def register_type(self, types: type | tuple[type, ...], /):
         "Decorator to register a rule for items `isinstance(item, types)`."
 
         def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self._rules.append(TypeRule(types, process))
+            self._append(TypeRule(types, process))
             return process
 
         return decorator
@@ -221,22 +232,50 @@ class TypeRuleList[I = typing.Any, O = typing.Any](
         return sum(1 for _ in self)
 
     def __repr__(self) -> str:
-        pairs = ", ".join(f"{_name(k)} => {_name(self[k])}" for k in self)
-        return f"{type(self).__name__}[{pairs}]"
+        return _render(type(self).__name__, _groups(self._rules, _conds))
 
-    def groups(self) -> cabc.Iterator[tuple[tuple[type, ...], cabc.Callable[[I], O]]]:
+    def groups(self) -> cabc.Iterator[tuple[set[type], cabc.Callable[[I], O]]]:
         "Yields `(types, impl)`: all types registered with the same `impl`."
 
-        grouped: dict[cabc.Callable[[I], O], set[type]] = {}
-        for rule in self._rules:
-            grouped.setdefault(rule.process, set()).update(_as_tuple(rule.types))
-
-        for impl, group in grouped.items():
-            yield tuple(group), impl
+        return _groups(self._rules, lambda rule: _as_tuple(rule.types))
 
 
 def _as_tuple(types: type | tuple[type, ...]) -> tuple[type, ...]:
     return types if isinstance(types, tuple) else (types,)
+
+
+def _groups[R: Rule, C](
+    rules: cabc.Iterable[R], conds: cabc.Callable[[R], cabc.Iterable[C]]
+) -> cabc.Iterator[tuple[set[C], cabc.Callable]]:
+    "Groups `conds` of `rules` by `process`."
+
+    grouped: dict[cabc.Callable, set[C]] = {}
+    for rule in rules:
+        grouped.setdefault(rule.process, set()).update(conds(rule))
+
+    for impl, group in grouped.items():
+        yield group, impl
+
+
+def _render(title: str, groups: cabc.Iterable[tuple[set[str], cabc.Callable]]) -> str:
+    "One line per `impl`: `cond1, cond2 => impl`."
+
+    lines = (
+        f"    {', '.join(sorted(conds))} => {_name(impl)}\n" for conds, impl in groups
+    )
+    return f"{title}: {{\n{''.join(lines)}}}"
+
+
+def _conds(rule: Rule) -> set[str]:
+    match rule:
+        case TypeRule(types=types):
+            return {_name(t) for t in _as_tuple(types)}
+        case EqRule(target=target):
+            return {f"== {target!r}"}
+        case KeyRule(key=key, target=target):
+            return {f"{_name(key)} == {target!r}"}
+        case _:
+            return {_name(rule.handles)}
 
 
 def _name(obj: object) -> str:
