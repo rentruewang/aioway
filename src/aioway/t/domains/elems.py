@@ -10,7 +10,7 @@ import torch
 
 from aioway.t._utils import tcol_to_tdict
 
-from .domains import InvalidValueForDomain, PureDomain
+from .core.domains import InvalidValueForDomain, PureDomain
 
 __all__ = ["Pair", "PairDomain", "TDictDomain"]
 

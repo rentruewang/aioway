@@ -11,7 +11,7 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
-from .extends import Extends, SearchExtends, TypeWrap
+from ..extends import Extends, Refine, SearchExtends, TypeWrap
 
 __all__ = [
     "Extends",
@@ -21,6 +21,7 @@ __all__ = [
     "InvalidValueForDomain",
     "NotNullDomain",
     "PureDomain",
+    "KindDomain",
     "UnitDomain",
     "AnyDomain",
     "JointDomain",
@@ -73,18 +74,10 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
     def is_sub(self, domain: Domain, /) -> bool:
         "Is `self` a sub domain of `domain` (or equal)."
 
-        return self == domain or self._is_sub(domain)
+        return self == domain or isinstance(domain, AnyDomain) or self._is_sub(domain)
 
     def _is_sub(self, domain: Domain[T], /) -> bool:
-        """
-        Check if `self` is a strict sub domain of `domain`.
-        """
-
-        if self == domain:
-            return False
-
-        if isinstance(domain, AnyDomain):
-            return True
+        "`is_sub` after the shared checks (equal, `AnyDomain`). Default: structural."
 
         # If type is not equal, must be a super type.
         if type(self) is not type(domain):
@@ -168,7 +161,7 @@ class NotNullDomain[T = typing.Any](Domain[T]):
         glob = self.shape_glob
 
         # Item dims if `...` matches none.
-        fewest = len(glob.dims) - (not glob.fixed_ndim)
+        fewest = sum(d is not ... for d in glob.dims)
 
         # Attempt every sizes.
         for cut in range(len(dims) - fewest, -1, -1):
@@ -208,6 +201,58 @@ class PureDomain[T = typing.Any](NotNullDomain[T]):
         """
         Checks that should be run on real values.
         """
+
+
+class KindDomain[T = typing.Any](PureDomain[T]):
+    """
+    The base of the 4 families: item, seq, set, tree.
+
+    `is_sub` only compares within a family, after peeling leaked levels:
+    leading dims are batch, so shapes compare from the end.
+    E.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
+    """
+
+    kind: typing.ClassVar[str]
+    "The family: 'item', 'seq', 'set' or 'tree'."
+
+    refine: Refine | None = dcls.field(default=None, kw_only=True)
+    "Value facts, e.g. `AudioRefine(sample_rate=16000)`. No subclass needed."
+
+    @property
+    def shape_glob(self) -> ShapeGlob:
+        "No list dims by default (item, struct, dict, tree). Seq / set add theirs."
+
+        return ShapeGlob.empty()
+
+    def _peel(self) -> KindDomain | None:
+        "The level inside, if this level can leak into the batch (seq / set)."
+
+        return None
+
+    def _is_sub(self, domain: Domain, /) -> bool:
+        if type(domain) in (PureDomain, NotNullDomain):
+            return True
+
+        if not isinstance(domain, KindDomain):
+            return False
+
+        # Extra outer levels of `self` are batch: peel them.
+        ours: KindDomain | None = self
+        while ours is not None and ours.ndim > domain.ndim:
+            ours = ours._peel()
+
+        if ours is None or ours.kind != domain.kind:
+            return False
+
+        if domain.refine is not None and (ours.refine is None or not ours.refine.is_sub(domain.refine)):
+            return False
+
+        return ours == domain or ours._is_sub_same_family(domain)
+
+    def _is_sub_same_family(self, domain: KindDomain, /) -> bool:
+        "Same family, same depth. Default: structural (`Domain._is_sub`)."
+
+        return Domain._is_sub(self, domain)
 
 
 class UnitDomain(Domain[None]):
@@ -340,3 +385,22 @@ class JointDomain(PureDomain):
                 return
 
         raise InvalidValueForDomain(self)
+
+
+# Inner checks (an inner may be `AnyDomain`, which only has `check`) ====
+
+
+def check_type_of(domain: Domain, obj, /) -> None:
+    "`check_type` for a `PureDomain`, `check` otherwise (e.g. `AnyDomain`)."
+
+    if isinstance(domain, PureDomain):
+        domain.check_type(obj)
+    else:
+        domain.check(obj)
+
+
+def check_data_of(domain: Domain, obj, /) -> None:
+    "`check_data` for a `PureDomain`, nothing otherwise."
+
+    if isinstance(domain, PureDomain):
+        domain.check_data(obj)
