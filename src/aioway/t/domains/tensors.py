@@ -16,7 +16,8 @@ import torch
 
 from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
-from .domains import Extends, InvalidValueForDomain, PureDomain
+from .domains import InvalidValueForDomain, PureDomain
+from .extends import ABCEnumMeta, SearchExtends
 
 __all__ = [
     "TensorDomain",
@@ -45,8 +46,7 @@ __all__ = [
 class TensorDomain(PureDomain[torch.Tensor]):
     "Any tensor."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [PureDomain()]
 
     def check_type(self, obj: torch.Tensor, /) -> None:
@@ -57,8 +57,7 @@ class TensorDomain(PureDomain[torch.Tensor]):
 class TensorItemDomain(TensorDomain):
     "A 0D tensor per example, where sized lists end."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
     @property
@@ -122,8 +121,7 @@ class IntTensorDomain(DTypeFamilyMixin):
     family: DTypeFamily = dcls.field(default="int", init=False)
     "Always int."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
 
@@ -133,16 +131,14 @@ class FloatTensorDomain(DTypeFamilyMixin):
     family: DTypeFamily = dcls.field(default="float", init=False)
     "Always float."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
 
 class ScoreTensorDomain(FloatTensorDomain, TensorItemDomain):
     "A float item per example, e.g. a loss."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [FloatTensorDomain(), TensorItemDomain()]
 
 
@@ -164,7 +160,7 @@ type SizedTensorDomain = TensorItemDomain | TensorListDomain
 # Lists ====
 
 
-class AxisOrdering(Extends, enum.Enum):
+class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
     """
     The flag to show what type of ordering this axis has.
     If fields are needed in the future,
@@ -183,8 +179,7 @@ class AxisOrdering(Extends, enum.Enum):
     DISTRIBUTION = "distribution"
     "Sums to 1."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[AxisOrdering]:
+    def _extends_bases(self) -> cabc.Sequence[AxisOrdering]:
         # Any ordering is under `RANDOM`.
         return [] if self is AxisOrdering.RANDOM else [AxisOrdering.RANDOM]
 
@@ -211,8 +206,7 @@ class TensorListDomain(ListDomain, TensorDomain):
     inner: SizedTensorDomain = TensorItemDomain()
     "Tensor lists nest sized domains, ending with an item."
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorDomain()]
 
     @property
@@ -249,8 +243,7 @@ class SizedListDomain(TensorListDomain):
     def __str__(self) -> str:
         return str(self.inner) + f"[{self.length}]"
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorListDomain(self.inner, self.ordering)]
 
     @property
@@ -283,8 +276,7 @@ class WaveDomain(DTypeFamilyMixin, TensorListDomain):
     def __str__(self) -> str:
         return f"Wave[{self.sample_rate}]"
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [TensorListDomain(self.inner, AxisOrdering.TEMPORAL)]
 
 
@@ -308,6 +300,5 @@ class SpectrogramDomain(DTypeFamilyMixin, SizedListDomain):
     def __str__(self) -> str:
         return f"Spectrogram[{self.length}, {self.sample_rate}]"
 
-    @property
-    def __extends__(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
         return [SizedListDomain(self.inner, self.ordering, length=self.length)]

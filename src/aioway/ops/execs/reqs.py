@@ -36,7 +36,7 @@ class DomainReqs:
 
             for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
                 # `>` case: too broad for the static check.
-                if not producer.__domain__ > req:
+                if not req.is_sub(producer.__domain__):
                     continue
 
                 if producer not in reqs:

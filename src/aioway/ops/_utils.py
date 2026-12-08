@@ -35,12 +35,12 @@ def require_op(
     actual = op.__domain__
 
     # Checks are run if the domain is what we wanted.
-    if actual <= domain:
+    if actual.is_sub(domain):
         check(op)
         return
 
     # Super type is broader, give it a pass.
-    if actual > domain:
+    if domain.is_sub(actual):
         return
 
     raise OpDomainMismatch(f"expected {domain}, got {actual}")

@@ -90,7 +90,7 @@ class TestExtends:
         ],
     )
     def test_sub_domain(self, domain, ancestor):
-        assert domain <= ancestor
+        assert domain.is_sub(ancestor)
 
     @pytest.mark.parametrize(
         "domain, other",
@@ -113,7 +113,7 @@ class TestExtends:
         ],
     )
     def test_not_sub_domain(self, domain, other):
-        assert not (domain <= other)
+        assert not domain.is_sub(other)
 
 
 class TestShape:
@@ -285,12 +285,12 @@ class TestDtypes:
     def test_score(self):
         ScoreTensorDomain().check(torch.tensor(1.0))
         ScoreTensorDomain().check(torch.rand(3))
-        assert ScoreTensorDomain() <= TensorItemDomain()
+        assert ScoreTensorDomain().is_sub(TensorItemDomain())
 
         with pytest.raises(InvalidValueForDomain):
             ScoreTensorDomain().check(torch.tensor(1))
 
     def test_hierarchy(self):
-        assert ScoreTensorDomain() <= FloatTensorDomain()
-        assert FloatTensorDomain() <= TensorDomain()
-        assert not (FloatTensorDomain() <= IntTensorDomain())
+        assert ScoreTensorDomain().is_sub(FloatTensorDomain())
+        assert FloatTensorDomain().is_sub(TensorDomain())
+        assert not FloatTensorDomain().is_sub(IntTensorDomain())
