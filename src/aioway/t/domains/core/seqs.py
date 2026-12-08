@@ -83,8 +83,7 @@ class ListKindDomain(KindDomain):
         return self.inner if isinstance(self.inner, KindDomain) else None
 
     def check_type(self, obj, /) -> None:
-        if not isinstance(obj, torch.Tensor) or not td.is_tensor_collection(obj):
-
+        if not isinstance(obj, torch.Tensor) and not td.is_tensor_collection(obj):
             raise InvalidValueForDomain(
                 f"expected a tensor or tensordict, got {type(obj)=}"
             )
