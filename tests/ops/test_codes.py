@@ -11,12 +11,12 @@ from aioway.ops import (
     CallOp,
     ClipGradNormOp,
     FuncInputOp,
+    PureDomain,
     RhsItem,
     StepOp,
     TrainStepOp,
     VarName,
 )
-from aioway.ops import PureDomain
 
 
 def _effects():

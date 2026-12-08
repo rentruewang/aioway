@@ -10,8 +10,14 @@ from torch import testing as tt
 from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
-from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
-from aioway.ops import InvalidValueForDomain, PureDomain
+from aioway.ops import (
+    CallOp,
+    FuncInputOp,
+    GatherOp,
+    InvalidValueForDomain,
+    OpFunc,
+    PureDomain,
+)
 
 
 class _Tensors(IdxDset):

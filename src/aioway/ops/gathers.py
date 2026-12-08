@@ -6,7 +6,6 @@ import typing
 from collections import abc as cabc
 
 from .domains import AnyDomain, Domain, PureDomain, PureTupleDomain, TupleDomain
-
 from .ops import ExprOp, Op
 
 __all__ = ["GatherOp"]

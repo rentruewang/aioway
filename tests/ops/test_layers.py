@@ -9,7 +9,16 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import Op, OpDomainMismatch, ScoreOp, TensorOp, ValueOp
+from aioway.ops import (
+    ItemDomain,
+    Op,
+    OpDomainMismatch,
+    ScoreOp,
+    TensorOp,
+    ValueOp,
+    float_tensor_domain,
+    int_tensor_domain,
+)
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -20,7 +29,6 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.ops import ItemDomain, float_tensor_domain, int_tensor_domain
 
 # Layers ====
 

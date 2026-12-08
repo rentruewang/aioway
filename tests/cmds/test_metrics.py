@@ -26,7 +26,13 @@ from aioway.cmds import (
     VarMetric,
 )
 from aioway.cmds.metrics._utils import as_buffer
-from aioway.ops import InvalidValueForDomain, Pair, PureDomain, float_tensor_domain, tensor_domain
+from aioway.ops import (
+    InvalidValueForDomain,
+    Pair,
+    PureDomain,
+    float_tensor_domain,
+    tensor_domain,
+)
 
 
 class _Case(typing.NamedTuple):

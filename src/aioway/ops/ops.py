@@ -7,8 +7,8 @@ from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
-from .domains import Domain, UnitDomain
 
+from .domains import Domain, UnitDomain
 lazy from .execs import executor
 
 __all__ = ["Op", "ExprOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]

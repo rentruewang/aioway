@@ -5,6 +5,7 @@ import typing
 
 from aioway._utils import AnyDict, any_dict, any_set
 from aioway.ops.ops import Op
+
 from ..domains import Domain
 
 __all__ = ["DomainReqs"]

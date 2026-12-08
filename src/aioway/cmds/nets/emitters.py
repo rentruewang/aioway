@@ -9,9 +9,8 @@ from collections import abc as cabc
 from aioway._signs import Sign
 from aioway._utils import AnySet, any_set
 from aioway.cmds.cmds import func_cmd
-from aioway.ops import OpFunc
+from aioway.ops import OpFunc, PureDomain
 from aioway.t import InexactShape
-from aioway.ops import PureDomain
 
 __all__ = [
     "EmitterLike",

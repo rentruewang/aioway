@@ -8,7 +8,6 @@ import typing
 import torch
 
 from .domains import ItemDomain, float_tensor_domain
-
 from .ops import ExprOp
 
 __all__ = ["ScoreOp"]

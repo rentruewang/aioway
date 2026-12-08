@@ -10,7 +10,6 @@ from torch import nn, optim
 from torch.nn import utils as nn_utils
 
 from .domains import Domain, UnitDomain, tensor_domain
-
 from .ops import EffectOp, Op
 
 __all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]

@@ -6,8 +6,7 @@ import torch
 from torch import nn
 
 from aioway._signs import Param
-from aioway.ops import FuncInputOp, Op, wrap_nn_op
-from aioway.ops import float_tensor_domain
+from aioway.ops import FuncInputOp, Op, float_tensor_domain, wrap_nn_op
 
 __all__ = ["observ_op", "linear_tree", "Activation"]
 

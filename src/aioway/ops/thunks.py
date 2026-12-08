@@ -8,9 +8,9 @@ from torch import nn
 
 from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
-from .domains import PureDomain
 
 from ._utils import exec_nested_ops
+from .domains import PureDomain
 from .ops import ExprOp
 
 __all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "NnModuleRule"]

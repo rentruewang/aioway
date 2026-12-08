@@ -4,7 +4,21 @@ import typing
 
 import pytest
 
-from aioway.ops import AnyDomain, AxisOrdering, SeqDomain, SetDomain, TreeDomain, dict_domain, float_tensor_domain, int_range_domain, int_tensor_domain, pair_domain, sized_image_domain, tensor_domain, video_domain
+from aioway.ops import (
+    AnyDomain,
+    AxisOrdering,
+    SeqDomain,
+    SetDomain,
+    TreeDomain,
+    dict_domain,
+    float_tensor_domain,
+    int_range_domain,
+    int_tensor_domain,
+    pair_domain,
+    sized_image_domain,
+    tensor_domain,
+    video_domain,
+)
 
 # Hashing ====
 
