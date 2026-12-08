@@ -11,14 +11,14 @@ from aioway.t import (
     BinaryTNode,
     LeafTNode,
     NaryTNode,
-    TArr,
+    TCat,
     THash,
     TKey,
-    TList,
     TSet,
     UnaryTNode,
     is_tensor_container,
     is_tensor_or_none_container,
+    t_map_leaves,
 )
 
 
@@ -116,91 +116,7 @@ def _ids(tensors) -> list[int]:
     return [id(t) for t in tensors]
 
 
-class TestTList:
-    @pytest.fixture
-    def tlist(self, x, y) -> TList:
-        return TList([x, y])
-
-    def test_len(self, tlist, x):
-        assert len(tlist) == 2
-        assert len(TList()) == 0
-        assert len(TList([x, x])) == 2
-
-    def test_getitem(self, tlist, x, y):
-        assert tlist[0] is x
-        assert tlist[-1] is y
-
-        with pytest.raises(IndexError):
-            tlist[2]
-
-    def test_slice(self, tlist, y):
-        sliced = tlist[1:]
-        assert isinstance(sliced, TList)
-        assert _ids(sliced) == _ids([y])
-
-    def test_iter(self, tlist, x, y):
-        assert _ids(tlist) == _ids([x, y])
-        assert _ids(reversed(tlist)) == _ids([y, x])
-
-    def test_lookup_by_identity(self, tlist, x, y, z):
-        assert x in tlist
-        assert z not in tlist
-        assert tlist.index(y) == 1
-        assert tlist.count(x) == 1
-
-        with pytest.raises(ValueError):
-            tlist.index(z)
-
-    def test_add(self, tlist, x, y, z):
-        tlist.append(z)
-        tlist.extend([x])
-        tlist += [y]
-        assert _ids(tlist) == _ids([x, y, z, x, y])
-
-    def test_insert(self, tlist, x, y, z):
-        tlist.insert(1, z)
-        assert _ids(tlist) == _ids([x, z, y])
-
-    def test_setitem(self, tlist, x, y, z):
-        tlist[0] = z
-        assert _ids(tlist) == _ids([z, y])
-
-        tlist[1:] = [x, x]
-        assert _ids(tlist) == _ids([z, x, x])
-
-    def test_delete(self, tlist, x, y, z):
-        tlist.append(z)
-
-        del tlist[0]
-        assert _ids(tlist) == _ids([y, z])
-
-        assert tlist.pop() is z
-        assert _ids(tlist) == _ids([y])
-
-        tlist.remove(y)
-        assert len(tlist) == 0
-
-        with pytest.raises(ValueError):
-            tlist.remove(y)
-
-    def test_reverse(self, tlist, x, y):
-        tlist.reverse()
-        assert _ids(tlist) == _ids([y, x])
-
-    def test_clear(self, tlist):
-        tlist.clear()
-        assert len(tlist) == 0
-
-    def test_pytree(self, tlist, x, y):
-        assert _ids(tree_leaves(tlist)) == _ids([x, y])
-
-        out = tree_map(lambda t: t.clone(), tlist)
-        assert isinstance(out, TList)
-        assert len(out) == 2
-        assert x not in out
-
-
-class TestTArr:
+class TestTCat:
     @pytest.fixture
     def chunks(self) -> list[torch.Tensor]:
         return [
@@ -210,87 +126,96 @@ class TestTArr:
         ]
 
     @pytest.fixture
-    def tarr(self, chunks) -> TArr:
-        return TArr(chunks)
+    def tcat(self, chunks) -> TCat:
+        return TCat(chunks)
 
-    def test_len_vs_tlist(self, chunks, tarr):
-        assert len(tarr) == 7
-        assert len(TList(chunks)) == 3
+    def test_len(self, chunks, tcat):
+        assert len(tcat) == 7
 
-    def test_matches_cat(self, chunks, tarr):
+    def test_matches_cat(self, chunks, tcat):
         cat = torch.cat(chunks)
-        for i in range(len(tarr)):
-            assert torch.equal(tarr[i], cat[i])
+        for i in range(len(tcat)):
+            assert torch.equal(tcat[i], cat[i])
 
-    def test_negative_index(self, chunks, tarr):
-        assert torch.equal(tarr[-1], torch.cat(chunks)[-1])
+    def test_negative_index(self, chunks, tcat):
+        assert torch.equal(tcat[-1], torch.cat(chunks)[-1])
 
-    def test_out_of_range(self, tarr):
+    def test_out_of_range(self, tcat):
         with pytest.raises(IndexError):
-            tarr[7]
+            tcat[7]
 
     @pytest.mark.parametrize("s", [slice(2, 6), slice(None, None, -2), slice(5, 2)])
-    def test_slice(self, chunks, tarr, s):
-        sliced = tarr[s]
+    def test_slice(self, chunks, tcat, s):
+        sliced = tcat[s]
         expected = torch.cat(chunks)[list(range(7)[s])]
-        assert isinstance(sliced, TArr)
+        assert isinstance(sliced, TCat)
         assert len(sliced) == len(expected)
         for i in range(len(sliced)):
             assert torch.equal(sliced[i], expected[i])
 
-    def test_list_index(self, chunks, tarr):
+    def test_list_index(self, chunks, tcat):
         idx = [6, 0, -1, 3]
-        got = tarr[idx]
+        got = tcat[idx]
         expected = torch.cat(chunks)[idx]
         assert len(got) == 4
         for i in range(len(got)):
             assert torch.equal(got[i], expected[i])
 
-    def test_list_index_out_of_range(self, tarr):
+    def test_list_index_out_of_range(self, tcat):
         with pytest.raises(IndexError):
-            tarr[[0, 7]]
+            tcat[[0, 7]]
 
-    def test_setitem_int(self, tarr):
-        tarr[4] = torch.full((5,), -1.0)
-        assert torch.equal(tarr[4], torch.full((5,), -1.0))
+    def test_setitem_int(self, tcat):
+        tcat[4] = torch.full((5,), -1.0)
+        assert torch.equal(tcat[4], torch.full((5,), -1.0))
 
     @pytest.mark.parametrize("i", [slice(2, 5), [6, 0, 3]])
-    def test_setitem_many(self, tarr, i):
-        n = len(tarr[i])
+    def test_setitem_many(self, tcat, i):
+        n = len(tcat[i])
         value = -torch.arange(n * 5.0).view(n, 5)
-        tarr[i] = value
-        got = tarr[i]
+        tcat[i] = value
+        got = tcat[i]
         for k in range(n):
             assert torch.equal(got[k], value[k])
-        assert len(tarr) == 7
+        assert len(tcat) == 7
 
-    def test_setitem_length_mismatch_raises(self, tarr):
+    def test_setitem_length_mismatch_raises(self, tcat):
         with pytest.raises(ValueError):
-            tarr[2:5] = torch.zeros(2, 5)
+            tcat[2:5] = torch.zeros(2, 5)
 
-    def test_append(self, chunks, tarr):
-        tarr.append(torch.full((5,), -1.0))
-        assert len(tarr) == 8
-        assert torch.equal(tarr[-1], torch.full((5,), -1.0))
-        assert torch.equal(tarr[6], torch.cat(chunks)[6])
+    def test_append(self, chunks, tcat):
+        tcat.append(torch.full((5,), -1.0))
+        assert len(tcat) == 8
+        assert torch.equal(tcat[-1], torch.full((5,), -1.0))
+        assert torch.equal(tcat[6], torch.cat(chunks)[6])
 
-    def test_extend(self, chunks, tarr):
-        tarr.extend(torch.zeros(2, 5))
-        assert len(tarr) == 9
-        assert torch.equal(tarr[8], torch.zeros(5))
-        assert torch.equal(tarr[6], torch.cat(chunks)[6])
+    def test_extend(self, chunks, tcat):
+        tcat.extend(torch.zeros(2, 5))
+        assert len(tcat) == 9
+        assert torch.equal(tcat[8], torch.zeros(5))
+        assert torch.equal(tcat[6], torch.cat(chunks)[6])
 
     @pytest.mark.parametrize(
         "bad", [torch.zeros(2, 4), torch.zeros(5), torch.zeros(1, 5, 1)]
     )
-    def test_extend_invalid_raises(self, tarr, bad):
+    def test_extend_invalid_raises(self, tcat, bad):
         with pytest.raises(ValueError):
-            tarr.extend(bad)
+            tcat.extend(bad)
 
     def test_1d_chunks(self):
-        tarr = TArr([torch.arange(3), torch.arange(3, 4)])
-        assert len(tarr) == 4
-        assert tarr[3].item() == 3
+        tcat = TCat([torch.arange(3), torch.arange(3, 4)])
+        assert len(tcat) == 4
+        assert tcat[3].item() == 3
+
+    def test_tdict_chunks(self):
+        chunks = [
+            td.TensorDict(a=torch.rand(3, 5), batch_size=[3]),
+            td.TensorDict(a=torch.rand(1, 5), batch_size=[1]),
+        ]
+        tcat = TCat(chunks)
+        assert len(tcat) == 4
+        assert torch.equal(tcat[3]["a"], chunks[1]["a"][0])
+        assert tcat[1:3].shape == torch.Size([2])
 
     @pytest.mark.parametrize(
         "chunks",
@@ -302,7 +227,7 @@ class TestTArr:
     )
     def test_invalid_raises(self, chunks):
         with pytest.raises(ValueError):
-            TArr(chunks)
+            TCat(chunks)
 
 
 class TestTSet:
@@ -458,7 +383,6 @@ class _Point(td.TensorClass):
     "make, expected",
     [
         (lambda t: t, True),
-        (lambda t: TList([t]), True),
         (lambda t: TSet([t]), True),
         (lambda t: td.TensorDict(a=t), True),
         (lambda t: _Point(x=t), True),
@@ -484,3 +408,10 @@ def test_is_tensor_container(make, expected):
 )
 def test_is_tensor_or_none_container(make, expected):
     assert is_tensor_or_none_container(make(torch.ones(2))) == expected
+
+
+def test_t_map_keeps_batch_size():
+    x = td.TensorDict(a=torch.rand(3, 5), batch_size=[3])
+    row, t = t_map_leaves(lambda t: t[0], (x, torch.rand(3)))
+    assert row.batch_size == torch.Size([])
+    assert t.shape == torch.Size([])

@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Lists of tensors: `TList` (loose items) and `TArr` (concatenated chunks)."
+"`TDictList` (items in a tensordict) and `TCat` (concatenated chunks)."
 
 import typing
 from collections import abc as cabc
@@ -9,27 +9,16 @@ import numpy as np
 import tensordict as td
 import torch
 
-from aioway._pytrees import (
-    PyTreeFlatten,
-    PyTreeFlattenWithKey,
-    PyTreeMixin,
-    SequenceKey,
-)
-
 from .regs import register_tensor_container
 
-__all__ = ["TDictList", "TList", "TArr"]
+__all__ = ["TDictList", "TCat"]
 
 
+@register_tensor_container
 class TDictList[T](cabc.MutableSequence[T]):
     """
-    The `TList` where the field init is transparent.
-
-    This is useful when we have to "bypass" the fact
-    that `TList` is not transparent to `td.TensorClass`,
-    exposing a `TList` interface while storing the data directly.
-
-    `TList` uses this under the hood to the logic is not duplicate.
+    A list interface over a `td.TensorDict`, keyed by index.
+    Used where the items must stay inside a `td.TensorClass` field, e.g. `TNode.sub_nodes`.
     """
 
     def __init__(self, tdict: td.TensorDictBase, /) -> None:
@@ -146,42 +135,11 @@ class TDictList[T](cabc.MutableSequence[T]):
         return type(self)(tdict)
 
 
-@register_tensor_container
-class TList(PyTreeMixin, TDictList[torch.Tensor]):
-    """
-    Conceptually, a `list[torch.Tensor]`.
-    A loose collection of non homogeneous tensors, each tensor is one item,
-    e.g. shapes `[3], [3], [1]` give `len` 3. See `TArr` for the concatenated view.
-
-    This is backed by a `td.TensorDict` where `key` = index and `val` is the tensor.
-
-    Lookups (`in`, `index`, `count`, `remove`) are by identity.
-    """
-
-    def __init__(self, tensors: cabc.Iterable[torch.Tensor] = (), /) -> None:
-        super().__init__(td.TensorDict())
-        self.extend(tensors)
-
-    @typing.override
-    def _from_list(self, items: list[torch.Tensor]) -> typing.Self:
-        return type(self)(items)
-
-    def _tree_flatten(self) -> PyTreeFlatten:
-        return list(self), None
-
-    def _tree_flatten_with_keys(self) -> PyTreeFlattenWithKey:
-        key: typing.Any = SequenceKey
-        return [(key(i), t) for i, t in enumerate(self)], None
-
-    @classmethod
-    def _tree_unflatten(cls, children: cabc.Iterable, context) -> typing.Self:
-        return cls(children)
-
-
-class TArr:
+class TCat[I: torch.Tensor | td.TensorDictBase | td.TensorClass]:
     """
     Conceptually, `torch.cat(chunks)` without copying, chunks are homogeneous outside dim 0.
-    E.g. shapes `[3, 5], [3, 5], [1, 5]` give `len` 7, each item of shape `[5]` (`TList` gives 3).
+    E.g. shapes `[3, 5], [3, 5], [1, 5]` give `len` 7, each item of shape `[5]`.
+    An item `I` is a `torch.Tensor`, `td.TensorDictBase` or `td.TensorClass`.
 
     Backed by `TDictList`, the first (data) dim moved to last,
     s.t. the shared `shape[1:]` is the `td.TensorDict.batch_size`.
@@ -190,13 +148,11 @@ class TArr:
     Future optimization is possible.
     """
 
-    def __init__(self, chunks: cabc.Sequence[torch.Tensor], /) -> None:
+    def __init__(self, chunks: cabc.Sequence[I], /) -> None:
         if not chunks:
             raise ValueError("Needs at least 1 chunk.")
 
-        self._chunks = TDictList[torch.Tensor](
-            td.TensorDict(batch_size=chunks[0].shape[1:])
-        )
+        self._chunks = TDictList[I](td.TensorDict(batch_size=chunks[0].shape[1:]))
         self._lens: list[int] = []
         "The length of each chunk."
 
@@ -211,7 +167,7 @@ class TArr:
         return sum(self._lens)
 
     @typing.overload
-    def __getitem__(self, i: int) -> torch.Tensor: ...
+    def __getitem__(self, i: int) -> I: ...
 
     @typing.overload
     def __getitem__(self, i: slice | list[int]) -> typing.Self: ...
@@ -222,15 +178,16 @@ class TArr:
             return self._chunks[loc.chunk][..., loc.offset]
 
         # Copies the rows into 1 chunk.
-        rows = [self[j] for j in self._indices(i)]
+        rows: list[typing.Any] = [self[j] for j in self._indices(i)]
         return type(self)([torch.stack(rows) if rows else self._empty_chunk()])
 
-    def __setitem__(self, i: int | slice | list[int], value: torch.Tensor) -> None:
+    def __setitem__(self, i: int | slice | list[int], value: I) -> None:
         "Replace rows in place, never resizes. Writes through to the original chunks."
 
         if isinstance(i, int):
             loc = self._locate(i)
-            self._chunks[loc.chunk][..., loc.offset] = value
+            chunk: typing.Any = self._chunks[loc.chunk]
+            chunk[..., loc.offset] = value
             return
 
         # Iteratively call `.__setitem__(int)`.
@@ -239,19 +196,20 @@ class TArr:
         if len(value) != len(indices):
             raise ValueError(f"Expected {len(indices)} rows. Got {len(value)}.")
 
-        for j, row in zip(indices, value):
+        rows: typing.Any = value
+        for j, row in zip(indices, rows):
             self[j] = row
 
-    def append(self, row: torch.Tensor, /) -> None:
+    def append(self, row: I, /) -> None:
         "Add 1 row, as a chunk of length 1."
 
-        self.extend(row[None])
+        self.extend(typing.cast(I, row[None]))
 
-    def extend(self, chunk: torch.Tensor, /) -> None:
+    def extend(self, chunk: I, /) -> None:
         "Add `chunk` of shape `[n, *shape]` as a new entry."
 
         shape = self._chunks.tdict.batch_size
-        if chunk.ndim != len(shape) + 1 or chunk.shape[1:] != shape:
+        if len(chunk.shape) != len(shape) + 1 or chunk.shape[1:] != shape:
             raise ValueError(
                 f"Expected shape `[n, *{list(shape)}]`. Got {list(chunk.shape)}."
             )
@@ -259,7 +217,7 @@ class TArr:
         # TensorDict has `.batch_size`, but it requires first few dims to be the same, and don't care about last few dims.
         # Here we are the opposite, last few dims is the same, first dim can be different.
         # So, we do `movedim` last to first.
-        self._chunks.append(chunk.movedim(0, -1))
+        self._chunks.append(typing.cast(I, chunk.movedim(0, -1)))
         self._lens.append(len(chunk))
 
     def _locate(self, i: int) -> _Loc:
