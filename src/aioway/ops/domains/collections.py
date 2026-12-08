@@ -1,9 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"""
-Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch).
-No `T` prefix: `T*` domains (`TDictDomain`, `TClassDomain`, ...) are homogeneous kinds.
-"""
+"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch)."
 
 import typing
 from collections import abc as cabc
@@ -33,9 +30,7 @@ class CollectionDomain[T = typing.Any](PureDomain[T]):
         fields = self.__domain_fields__
 
         if items.keys() != fields.keys():
-            raise InvalidValueForDomain(
-                f"keys {list(items)}, expected {list(fields)}"
-            )
+            raise InvalidValueForDomain(f"keys {list(items)}, expected {list(fields)}")
 
         for key, domain in fields.items():
             domain.check_type(items[key])
