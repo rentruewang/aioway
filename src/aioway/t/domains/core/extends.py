@@ -109,9 +109,10 @@ class Refines(Extends):
     items: frozendict[type[Refine], Refine] = frozendict()
 
     def _is_sub(self, other: typing.Any, /) -> bool:
-        return isinstance(other, Refines) and all(
-            self.items.get(key) == val for key, val in other.items.items()
-        )
+        if not isinstance(other, Refines):
+            return False
+
+        return all(self.items.get(key) == val for key, val in other.items.items())
 
     def get[R: Refine](self, cls: type[R], /) -> R | None:
         return self.items.get(cls)  # type: ignore[return-value]
