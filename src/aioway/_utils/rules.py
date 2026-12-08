@@ -2,6 +2,7 @@
 
 "Rules: the first rule that `handles` an item `process`es it."
 
+import collections
 import types
 import typing
 from collections import abc as cabc
@@ -133,7 +134,7 @@ class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R])
     def groups(self) -> cabc.Iterator[tuple[set[str], cabc.Callable[[I], O]]]:
         "Yields `(conds, impl)`: all conditions with the same `impl`."
 
-        return _groups(self._rules, _conds)
+        return _groups(self._rules, _rule_to_key_strings)
 
 
 class RegRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, Rule[I, O]]):
@@ -232,7 +233,7 @@ class TypeRuleList[I = typing.Any, O = typing.Any](
         return sum(1 for _ in self)
 
     def __repr__(self) -> str:
-        return _render(type(self).__name__, _groups(self._rules, _conds))
+        return _render(type(self).__name__, _groups(self._rules, _rule_to_key_strings))
 
     def groups(self) -> cabc.Iterator[tuple[set[type], cabc.Callable[[I], O]]]:
         "Yields `(types, impl)`: all types registered with the same `impl`."
@@ -249,9 +250,9 @@ def _groups[R: Rule, C](
 ) -> cabc.Iterator[tuple[set[C], cabc.Callable]]:
     "Groups `conds` of `rules` by `process`."
 
-    grouped: dict[cabc.Callable, set[C]] = {}
+    grouped: dict[cabc.Callable, set[C]] = collections.defaultdict(set)
     for rule in rules:
-        grouped.setdefault(rule.process, set()).update(conds(rule))
+        grouped[rule.process].update(conds(rule))
 
     for impl, group in grouped.items():
         yield group, impl
@@ -266,7 +267,8 @@ def _render(title: str, groups: cabc.Iterable[tuple[set[str], cabc.Callable]]) -
     return f"{title}: {{\n{''.join(lines)}}}"
 
 
-def _conds(rule: Rule) -> set[str]:
+def _rule_to_key_strings(rule: Rule) -> set[str]:
+    "Display the `handles` conditions as strings."
     match rule:
         case TypeRule(types=types):
             return {_name(t) for t in _as_tuple(types)}
