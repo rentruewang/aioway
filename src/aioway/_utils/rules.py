@@ -36,7 +36,7 @@ class Rule[I = typing.Any, O = typing.Any](typing.Protocol):
             if rule_2.handles(item):
                 return rule_2.process(item)
             ...
-            return NotImplemented
+            return None
 
     So any context a rule needs can be saved as part of `item`.
     """
@@ -103,25 +103,20 @@ class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R])
     def __init__(self, rules: cabc.Iterable[R] = (), /) -> None:
         self._rules = list(rules)
 
-    def __call__(self, item: I, /) -> O | types.NotImplementedType:
-        "`NotImplemented` if no rule handles `item`."
+    def __call__(self, item: I, /) -> O | None:
+        "`None` if no rule handles `item`."
 
         for rule in self._rules:
             if rule.handles(item):
                 return rule.process(item)
 
-        return NotImplemented
+        return None
 
     def __repr__(self) -> str:
         return _render(type(self).__name__, self.groups())
 
     def __len__(self) -> int:
         return len(self._rules)
-
-    def groups(self) -> cabc.Iterator[tuple[set[str], cabc.Callable[[I], O]]]:
-        "Yields `(conds, impl)`: all conditions with the same `impl`."
-
-        return _groups(self._rules, _conds)
 
     @typing.overload
     def __getitem__(self, index: int) -> R: ...
@@ -134,6 +129,11 @@ class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R])
             return type(self)(self._rules[index])
 
         return self._rules[index]
+
+    def groups(self) -> cabc.Iterator[tuple[set[str], cabc.Callable[[I], O]]]:
+        "Yields `(conds, impl)`: all conditions with the same `impl`."
+
+        return _groups(self._rules, _conds)
 
 
 class RegRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, Rule[I, O]]):
@@ -195,14 +195,14 @@ class TypeRuleList[I = typing.Any, O = typing.Any](
         for rule in rules:
             self._append(rule)
 
-    def __call__(self, item: I, /) -> O | types.NotImplementedType:
-        "`NotImplemented` if no rule handles `item`."
+    def __call__(self, item: I, /) -> O | None:
+        "`None` if no rule handles `item`."
 
         for rule in self._rules:
             if rule.handles(item):
                 return rule.process(item)
 
-        return NotImplemented
+        return None
 
     def _append(self, rule: TypeRule[I, O], /) -> None:
         assert isinstance(rule.process, types.FunctionType), rule.process

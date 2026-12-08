@@ -100,7 +100,7 @@ class RouteFatenMode(TorchDispMode):
     @typing.override
     def run(self, thunk: TorchDispThunk) -> object:
         try:
-            if (out := FATEN_RULES(thunk)) is not NotImplemented:
+            if (out := FATEN_RULES(thunk)) is not None:
                 return out
 
             return thunk()

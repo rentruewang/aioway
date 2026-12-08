@@ -36,7 +36,7 @@ def tcol_to_tdict(item) -> td.TensorDict:
 
 def render_torch_func_name(func: cabc.Callable[..., typing.Any]) -> str:
     # Don't know what this is. Just use `__qualname__`.
-    if (name := _FUNC_NAME_RULES(func)) is NotImplemented:
+    if (name := _FUNC_NAME_RULES(func)) is None:
         return func.__qualname__
     else:
         return name

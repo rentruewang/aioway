@@ -27,7 +27,7 @@ class TestTypeRuleList:
         rules = _rules()
         assert rules(1) == "num"
         assert rules("a") == "str"
-        assert rules(None) is NotImplemented
+        assert rules(None) is None
 
     def test_mapping(self):
         rules = _rules()
