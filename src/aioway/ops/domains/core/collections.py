@@ -2,6 +2,7 @@
 
 "Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch)."
 
+import abc
 import typing
 from collections import abc as cabc
 
@@ -10,16 +11,18 @@ from .domains import Domain, InvalidValueForDomain, PureDomain
 __all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
 
 
-class CollectionDomain[T = typing.Any](PureDomain[T]):
+class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
     "Base of loose collections: str keys, each item in its own `PureDomain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [PureDomain()]
 
     @property
+    @abc.abstractmethod
     def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
         raise NotImplementedError
 
+    @abc.abstractmethod
     def _items(self, obj: T, /) -> cabc.Mapping[str, typing.Any]:
         "`obj` as a mapping keyed like `__domain_fields__`."
 
