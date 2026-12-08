@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import inspect
+import typing
 from collections import abc as cabc
 
 import pytest
@@ -143,9 +144,10 @@ class TestSign:
         assert list(sign.params) == ["x", "y"]
         assert sign.return_annotation is int
 
+    @typing.no_type_check
     def test_nn_forward_only_nn(self):
         with pytest.raises(TypeError):
-            NnModuleRule.from_nn_forward(int)  # type: ignore[arg-type]
+            NnModuleRule.from_nn_forward(int)
 
     def test_predicates(self, greet: Sign):
         name, greeting, args, loud, kwargs = greet.param_list

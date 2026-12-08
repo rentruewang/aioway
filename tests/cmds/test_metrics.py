@@ -107,7 +107,8 @@ class TestMetric:
 
     def test_update_checks_input(self, metric: _CountMetric):
         with pytest.raises(InvalidValueForDomain):
-            metric.update("not a tensor")  # type: ignore
+            t: typing.Any = "not a tensor"
+            metric.update(t)
 
     def test_compute_checks_output(self):
         metric = _WrongOutputMetric()

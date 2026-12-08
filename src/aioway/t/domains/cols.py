@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from aioway.t.cols import TList, TNode, TSet
 
-from .domains import InvalidValueForDomain, PureDomain
+from .core import InvalidValueForDomain, PureDomain
 from .tensors import ListDomain
 
 __all__ = ["TListDomain", "TSetDomain", "TNodeDomain"]

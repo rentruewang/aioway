@@ -9,15 +9,14 @@ Batch is implicit: any leading dimensions in front of the ones a domain describe
 """
 
 import dataclasses as dcls
-import enum
 from collections import abc as cabc
 
 import torch
 
 from aioway.t.attrs import DTypeFamily, ShapeGlob, parse_attr
 
-from .domains import InvalidValueForDomain, PureDomain
-from .extends import ABCEnumMeta, SearchExtends
+from .core import AxisOrdering, InvalidValueForDomain, PureDomain
+from .legacy import LegacyDomainMixin
 
 __all__ = [
     "TensorDomain",
@@ -31,7 +30,6 @@ __all__ = [
     "IntItemDomain",
     "IntRangeItemDomain",
     "SizedTensorDomain",
-    "AxisOrdering",
     "ListDomain",
     "TensorListDomain",
     "SizedListDomain",
@@ -43,7 +41,7 @@ __all__ = [
 # Tensors ====
 
 
-class TensorDomain(PureDomain[torch.Tensor]):
+class TensorDomain(LegacyDomainMixin, PureDomain[torch.Tensor]):
     "Any tensor."
 
     def _extends_bases(self) -> cabc.Sequence[PureDomain]:
@@ -160,30 +158,6 @@ type SizedTensorDomain = TensorItemDomain | TensorListDomain
 # Lists ====
 
 
-class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
-    """
-    The flag to show what type of ordering this axis has.
-    If fields are needed in the future,
-    refactor this field (enum) into subclasses of listdomains.
-    """
-
-    RANDOM = "random"
-    "No relation."
-
-    TEMPORAL = "temporal"
-    "Locality and causality, e.g. time."
-
-    SPATIAL = "spatial"
-    "Locality but no causality, e.g. image height / width, frequency bins."
-
-    DISTRIBUTION = "distribution"
-    "Sums to 1."
-
-    def _extends_bases(self) -> cabc.Sequence[AxisOrdering]:
-        # Any ordering is under `RANDOM`.
-        return [] if self is AxisOrdering.RANDOM else [AxisOrdering.RANDOM]
-
-
 class ListDomain(PureDomain):
     """
     A mixin for `inner` values in order, contiguous or not.
@@ -192,7 +166,7 @@ class ListDomain(PureDomain):
     inner: PureDomain = PureDomain()
     "The type for the elements."
 
-    ordering: AxisOrdering = AxisOrdering.RANDOM
+    ordering: AxisOrdering = AxisOrdering.PLAIN
     "The ordering of this axis."
 
 
