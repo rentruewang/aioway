@@ -83,7 +83,13 @@ class ListKindDomain(KindDomain):
         return self.inner if isinstance(self.inner, KindDomain) else None
 
     def check_type(self, obj, /) -> None:
-        dims = _dims_of(obj)
+        if not isinstance(obj, torch.Tensor) or not td.is_tensor_collection(obj):
+
+            raise InvalidValueForDomain(
+                f"expected a tensor or tensordict, got {type(obj)=}"
+            )
+
+        dims = tuple(obj.shape)
         ndim = self.ndim
 
         if len(dims) < ndim:
@@ -113,13 +119,3 @@ class SeqDomain(ListKindDomain):
 
     def __str__(self) -> str:
         return f"Seq[{self.inner}, {self.ordering.value}, {self.length}]"
-
-
-def _dims_of(obj) -> tuple[int, ...]:
-    if isinstance(obj, torch.Tensor):
-        return tuple(obj.shape)
-
-    if td.is_tensor_collection(obj):
-        return tuple(obj.batch_size)
-
-    raise InvalidValueForDomain(f"expected a tensor or tensordict, got {type(obj)=}")
