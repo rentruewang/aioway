@@ -11,7 +11,7 @@ from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
-from aioway.t import InvalidValueForDomain, PureDomain
+from aioway.ops import InvalidValueForDomain, PureDomain
 
 
 class _Tensors(IdxDset):

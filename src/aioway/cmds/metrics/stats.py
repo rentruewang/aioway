@@ -8,7 +8,7 @@ from collections import abc as cabc
 import tensordict as td
 from torch import nn
 
-from aioway.t import PureDomain, dict_domain
+from aioway.ops import PureDomain, dict_domain
 
 from .ariths import CountMetric, MaxMetric, MeanMetric, MinMetric, StdMetric
 from .metrics import Metric

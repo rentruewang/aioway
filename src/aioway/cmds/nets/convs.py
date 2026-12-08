@@ -9,7 +9,8 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain, fake_mode
+from aioway.t import fake_mode
+from aioway.ops import SeqDomain
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of

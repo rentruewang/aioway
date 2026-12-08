@@ -4,7 +4,7 @@ import typing
 
 import torch
 
-from aioway.t import AnyDomain, PureDomain, UnitDomain, tensor_domain
+from aioway.ops import AnyDomain, PureDomain, UnitDomain, tensor_domain
 
 
 def test_unit_accepts_only_none():

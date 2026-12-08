@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 import pytest
 
-from aioway.t import ABCEnumMeta, Refine, SearchExtends, TypeReq
+from aioway.ops import ABCEnumMeta, Refine, SearchExtends, TypeReq
 
 
 class Color(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):

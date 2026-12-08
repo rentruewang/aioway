@@ -31,19 +31,8 @@ from aioway._pytrees import (
 )
 from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
-from aioway.t import (
-    DecomposeAtenMode,
-    RouteFatenMode,
-    TorchDispMode,
-    TorchFuncMode,
-    fake_mode,
-    is_aten_op,
-    is_tensor_method,
-    is_torch_function,
-    register_module_forward_hook,
-    register_module_forward_pre_hook,
-    tensor_domain,
-)
+from aioway.t import DecomposeAtenMode, RouteFatenMode, TorchDispMode, TorchFuncMode, fake_mode, is_aten_op, is_tensor_method, is_torch_function, register_module_forward_hook, register_module_forward_pre_hook
+from .domains import tensor_domain
 
 from .funcs import FuncInputOp, OpFunc
 from .ops import Op

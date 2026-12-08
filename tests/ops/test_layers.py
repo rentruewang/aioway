@@ -20,7 +20,7 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.t import ItemDomain, float_tensor_domain, int_tensor_domain
+from aioway.ops import ItemDomain, float_tensor_domain, int_tensor_domain
 
 # Layers ====
 

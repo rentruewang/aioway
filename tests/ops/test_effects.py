@@ -6,7 +6,7 @@ from torch import nn, optim
 from torch import testing as tt
 
 from aioway.ops import BackwardOp, CallOp, StepOp, TensorOp, TrainStepOp
-from aioway.t import UnitDomain
+from aioway.ops import UnitDomain
 
 
 @pytest.fixture

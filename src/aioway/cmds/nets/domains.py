@@ -2,18 +2,8 @@
 
 "The domains emitters take: sized seqs of float / int items, maybe with a range."
 
-from aioway.t import (
-    DTypeFamily,
-    DTypeRefine,
-    ItemDomain,
-    RangeRefine,
-    SeqDomain,
-    float_range_domain,
-    float_tensor_domain,
-    int_range_domain,
-    int_tensor_domain,
-    sized_domain,
-)
+from aioway.t import DTypeFamily
+from aioway.ops import DTypeRefine, ItemDomain, RangeRefine, SeqDomain, float_range_domain, float_tensor_domain, int_range_domain, int_tensor_domain, sized_domain
 
 __all__ = [
     "float_list_domain",

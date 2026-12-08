@@ -22,7 +22,7 @@ from aioway.ops import (
     OpFunc,
     StepOp,
 )
-from aioway.t import Pair
+from aioway.ops import Pair
 
 from .callbacks import Callback, State
 

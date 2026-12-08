@@ -7,7 +7,7 @@ import typing
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain
+from aioway.ops import SeqDomain
 
 from ._utils import observ_op
 from .domains import family_of

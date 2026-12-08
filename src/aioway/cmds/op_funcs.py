@@ -12,7 +12,7 @@ from aioway._pytrees import tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
 from aioway.io import ChunkDset, IdxDset
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import PureDomain
+from aioway.ops import PureDomain
 
 from .cmds import func_cmd
 

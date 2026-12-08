@@ -25,7 +25,7 @@ from aioway.ops import (
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
-from aioway.t import AnyDomain, Domain, float_tensor_domain, int_tensor_domain
+from aioway.ops import AnyDomain, Domain, float_tensor_domain, int_tensor_domain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."

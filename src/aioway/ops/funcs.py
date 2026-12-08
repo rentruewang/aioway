@@ -9,7 +9,7 @@ from torch import nn
 
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
-from aioway.t import PureDomain
+from .domains import PureDomain
 
 from .execs import OpExec, executor, set_executor
 from .ops import ExprOp, Op

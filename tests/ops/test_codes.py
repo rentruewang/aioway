@@ -16,7 +16,7 @@ from aioway.ops import (
     TrainStepOp,
     VarName,
 )
-from aioway.t import PureDomain
+from aioway.ops import PureDomain
 
 
 def _effects():

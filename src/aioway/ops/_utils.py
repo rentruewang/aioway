@@ -6,7 +6,7 @@ import functools as ft
 from collections import abc as cabc
 
 from aioway._pytrees import tree_map_only
-from aioway.t import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
+from .domains import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
 
 from .ops import Op, OpDomainMismatch
 

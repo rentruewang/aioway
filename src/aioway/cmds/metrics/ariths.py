@@ -7,7 +7,7 @@ import typing
 
 import torch
 
-from aioway.t import PureDomain, float_tensor_domain, int_tensor_domain, tensor_domain
+from aioway.ops import PureDomain, float_tensor_domain, int_tensor_domain, tensor_domain
 
 from ._utils import as_buffer
 from .metrics import Metric

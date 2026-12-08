@@ -4,9 +4,9 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.t import Fields, Refine, Refines, TypeReq
+from aioway.ops import Fields, Refine, Refines, TypeReq
 from aioway.t.cols import TNode, TSet
-from aioway.t.domains.core import (
+from aioway.ops.domains.core import (
     AnyDomain,
     AxisOrdering,
     DictDomain,

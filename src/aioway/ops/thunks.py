@@ -8,7 +8,7 @@ from torch import nn
 
 from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
-from aioway.t import PureDomain
+from .domains import PureDomain
 
 from ._utils import exec_nested_ops
 from .ops import ExprOp

@@ -6,7 +6,7 @@ from torch import nn
 
 from aioway._signs import Param
 from aioway.ops import FuncInputOp, Op, OpFunc, wrap_nn_op
-from aioway.t import tensor_domain
+from aioway.ops import tensor_domain
 
 __all__ = ["unroll_sequential"]
 

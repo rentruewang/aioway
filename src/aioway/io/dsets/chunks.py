@@ -7,7 +7,7 @@ import tensordict as td
 import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
-from aioway.t import PureDomain
+from aioway.ops import PureDomain
 
 from .dsets import IdxDset
 
