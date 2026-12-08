@@ -13,7 +13,6 @@ import tensordict as td
 import torch
 
 from aioway.t.attrs import ShapeGlob
-from aioway.t.cols import TDictList
 
 from .domains import (
     AnyDomain,
@@ -108,25 +107,12 @@ class ListKindDomain(KindDomain):
 
 
 class SeqDomain(ListKindDomain):
-    "Ordered `inner[length]`. `Seq[Any]` also takes a ragged `TDictList`."
+    "Ordered `inner[length]`."
 
     ordering: AxisOrdering = dcls.field(default=AxisOrdering.PLAIN, kw_only=True)
 
     def __str__(self) -> str:
         return f"Seq[{self.inner}, {self.ordering.value}, {self.length}]"
-
-    def check_type(self, obj, /) -> None:
-        if not isinstance(obj, TDictList):
-            return super().check_type(obj)
-
-        if not isinstance(self.inner, AnyDomain):
-            raise InvalidValueForDomain(f"a TDictList is only Seq[Any], not {self}")
-
-        self._check_length(len(obj))
-
-    def check_data(self, obj, /) -> None:
-        if not isinstance(obj, TDictList):
-            super().check_data(obj)
 
 
 def _dims_of(obj) -> tuple[int, ...]:
