@@ -4,6 +4,7 @@ import pytest
 import tensordict as td
 import torch
 
+from aioway.t import Fields, Refine, Refines, TypeWrap
 from aioway.t.cols import TNode, TSet
 from aioway.t.domains.core import (
     AnyDomain,
@@ -17,7 +18,6 @@ from aioway.t.domains.core import (
     StructDomain,
     TreeDomain,
 )
-from aioway.t.domains.core.extends import Fields, Refine, Refines, TypeWrap
 
 T, S, P = AxisOrdering.TEMPORAL, AxisOrdering.SPATIAL, AxisOrdering.PLAIN
 
