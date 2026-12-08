@@ -246,13 +246,13 @@ def _as_tuple(types: type | tuple[type, ...]) -> tuple[type, ...]:
 
 
 def _groups[R: Rule, C](
-    rules: cabc.Iterable[R], conds: cabc.Callable[[R], cabc.Iterable[C]]
+    rules: cabc.Iterable[R], handles_strings: cabc.Callable[[R], cabc.Iterable[C]]
 ) -> cabc.Iterator[tuple[set[C], cabc.Callable]]:
-    "Groups `conds` of `rules` by `process`."
+    "Groups `handles` of `rules` by `process`."
 
     grouped: dict[cabc.Callable, set[C]] = collections.defaultdict(set)
     for rule in rules:
-        grouped[rule.process].update(conds(rule))
+        grouped[rule.process].update(handles_strings(rule))
 
     for impl, group in grouped.items():
         yield group, impl
