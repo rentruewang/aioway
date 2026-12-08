@@ -18,7 +18,7 @@ from aioway.ops.domains.core import (
     StructDomain,
     TreeDomain,
 )
-from aioway.t.cols import TNode, TSet
+from aioway.t import TNode, TSet
 
 T, S, P = AxisOrdering.TEMPORAL, AxisOrdering.SPATIAL, AxisOrdering.PLAIN
 

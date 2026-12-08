@@ -5,7 +5,7 @@ The set family: unordered `inner[length]`, no uniqueness promised.
 A `TSet` (items on their own), or padded (list dim at `-ndim`, empty slots marked by the producer).
 """
 
-from aioway.t.cols import TSet
+from aioway.t import TSet
 
 from .seqs import ListKindDomain
 

@@ -2,7 +2,7 @@
 
 "The tree family: a `TNode` tree, every node's `data` in `data`."
 
-from aioway.t.cols import TNode
+from aioway.t import TNode
 
 from .domains import (
     AnyDomain,
