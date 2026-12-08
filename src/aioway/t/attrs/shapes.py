@@ -219,44 +219,28 @@ class Shape(TorchAttrBase[torch.Size], cabc.Sequence[int]):
 @dcls.dataclass(frozen=True)
 class ShapeGlob:
     """
-    A pattern of `Shape`s, e.g. `(-1, ..., 3, 2)`.
+    A pattern of `Shape`s, e.g. `(-1, ..., 3, ..., 2)`.
 
-    `-1` matches any one dim, `...` zero or more dims (at most once).
+    `-1` matches any one dim, `...` zero or more dims.
+    Several `...` are allowed, but never two in a row.
     """
 
     dims: tuple[GlobDim, ...] = (...,)
 
     def __post_init__(self) -> None:
-        if self.dims.count(...) > 1:
-            raise ValueError(f"`...` at most once, got {self.dims}")
+        if any(a is ... and b is ... for a, b in zip(self.dims, self.dims[1:])):
+            raise ValueError(f"`...` must not be adjacent, got {self.dims}")
 
     def __str__(self) -> str:
         return "(" + ", ".join("..." if d is ... else str(d) for d in self.dims) + ")"
 
     def __contains__(self, shape: cabc.Sequence[int]) -> bool:
-        return ShapeGlob(tuple(shape)) <= self
+        return bool(self.match(shape))
 
     def __le__(self, pattern: ShapeGlob) -> bool:
-        "Every shape `self` matches, `other` matches too."
+        "Every shape `self` matches, `pattern` matches too."
 
-        if ... not in pattern.dims:
-            return ... not in self.dims and _applies_to_pattern(self.dims, pattern.dims)
-
-        pre_1, suf_1 = pattern.split_dims()
-
-        # Fixed `self`: split where `other`'s prefix ends, s.t. the ends don't overlap.
-        if ... in self.dims:
-            pre_0, suf_0 = self.split_dims()
-        else:
-            pre_0, suf_0 = self.dims[: len(pre_1)], self.dims[len(pre_1) :]
-
-        # Check head and tails (before and after `...`).
-        # So check if `self`'s dims can map to `pattern`'s dimension.
-        return (
-            True
-            and _applies_to_pattern(pre_0[: len(pre_1)], pre_1)
-            and _applies_to_pattern(suf_0[len(suf_0) - len(suf_1) :], suf_1)
-        )
+        return _glob_le(self.dims, pattern.dims)
 
     @property
     def exact_shape(self) -> Shape | None:
@@ -275,15 +259,16 @@ class ShapeGlob:
 
         return ... not in self.dims
 
-    def match(self, shape: cabc.Sequence[int], /) -> Shape | None:
-        "Like `re.match`: the dims `...` matched (`()` if no `...`), `None` if no match."
+    def match(self, shape: cabc.Sequence[int], /) -> list[tuple[Shape, ...]]:
+        """
+        Every way `shape` matches: one `Shape` per `...`, in order.
+        `[()]` if it matches with no `...`, `[]` if no match.
+        """
 
-        if shape not in self:
-            return None
-
-        pre, suf = self.split_dims()
-        dims = tuple(shape)
-        return Shape.parse(dims[len(pre) : len(dims) - len(suf)])
+        return [
+            tuple(Shape.parse(r) for r in regions)
+            for regions in _glob_match(tuple(shape), self.dims)
+        ]
 
     @property
     def ndim(self) -> int:
@@ -293,13 +278,6 @@ class ShapeGlob:
             raise WrongNdim(f"{self} has no fixed ndim")
 
         return len(self.dims)
-
-    def split_dims(self):
-        "Dims before and after `...`, after is `()` if no `...`."
-
-        dims = self.dims
-        idx = dims.index(...) if ... in dims else len(dims)
-        return dims[:idx], dims[idx + 1 :]
 
     @classmethod
     def parse(cls, *dims: GlobDim) -> typing.Self:
@@ -313,11 +291,44 @@ class ShapeGlob:
 # Util functions for globbing ====
 
 
-def _applies_to_pattern(
-    dims: tuple[GlobDim, ...], pattern: tuple[GlobDim, ...]
-) -> bool:
-    return (
-        True
-        and len(dims) == len(pattern)
-        and all(p == -1 or d == p for d, p in zip(dims, pattern))
-    )
+def _glob_match(
+    dims: tuple[int, ...], pattern: tuple[GlobDim, ...]
+) -> list[tuple[tuple[int, ...], ...]]:
+    "All splits of `dims` against `pattern`: the dims each `...` takes."
+
+    # Not dims => no pattern, if we mimic regex, is match.
+    if not pattern:
+        return [()] if not dims else []
+
+    head, rest = pattern[0], pattern[1:]
+
+    if head is ...:
+        return [
+            (dims[:cut], *regions)
+            for cut in range(len(dims) + 1)
+            for regions in _glob_match(dims[cut:], rest)
+        ]
+
+    if not dims or (head != -1 and dims[0] != head):
+        return []
+
+    return _glob_match(dims[1:], rest)
+
+
+def _glob_le(dims: tuple[GlobDim, ...], pattern: tuple[GlobDim, ...]) -> bool:
+    "If every shape `dims` matches, `pattern` matches too."
+
+    # If not pattern then it is a match unless searching in empty dims.
+    if not pattern:
+        return not dims
+
+    head, rest = pattern[0], pattern[1:]
+
+    if head is ...:
+        # `...` takes nothing, or eats the next dim (a `...` in `dims` too).
+        return _glob_le(dims, rest) or (bool(dims) and _glob_le(dims[1:], pattern))
+
+    if not dims or dims[0] is ...:
+        return False
+
+    return (head == -1 or dims[0] == head) and _glob_le(dims[1:], rest)

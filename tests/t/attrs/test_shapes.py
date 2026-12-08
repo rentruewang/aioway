@@ -42,6 +42,16 @@ def _glob_shapes():
     yield (3, ..., 3), (3,), False
 
 
+def _match_cases():
+    yield (1, ..., 2), (1, 2), [((),)]
+    yield (1, ..., 2), (1, 5, 6, 2), [((5, 6),)]
+    yield (...,), (4, 5), [((4, 5),)]
+    yield (-1, 3), (5, 3), [()]
+    yield (-1, 3), (5, 4), []
+    yield (1, ..., 2), (2,), []
+    yield (..., 3, ...), (3, 1, 3), [((), (1, 3)), ((3, 1), ())]
+
+
 class TestShape:
     @pytest.fixture(params=_shapes())
     def shape(self, request: pytest.FixtureRequest) -> Shape:
@@ -98,17 +108,7 @@ class TestShapeGlob:
     def test_fixed_ndim(self, dims, fixed):
         assert ShapeGlob(dims).fixed_ndim == fixed
 
-    @pytest.mark.parametrize(
-        "dims, shape, matched",
-        [
-            ((1, ..., 2), (1, 2), ()),
-            ((1, ..., 2), (1, 5, 6, 2), (5, 6)),
-            ((...,), (4, 5), (4, 5)),
-            ((-1, 3), (5, 3), ()),
-            ((-1, 3), (5, 4), None),
-            ((1, ..., 2), (2,), None),
-        ],
-    )
+    @pytest.mark.parametrize("dims, shape, matched", _match_cases())
     def test_match(self, dims, shape, matched):
         assert ShapeGlob(dims).match(shape) == matched
 
