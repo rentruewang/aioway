@@ -72,6 +72,9 @@ class _RefineDclsMixin:
         _ = dcls.dataclass(frozen=True, kw_only=True)(cls)
 
 
+# Refine, the tags that compare with `==` ====
+
+
 class Refine(Extends, _RefineDclsMixin):
     """
     Value facts that narrow a domain, e.g. `AudioRefine(sample_rate=16000)`, a dtype, a range.
@@ -105,10 +108,6 @@ class Refines(Extends):
 
     items: frozendict[type[Refine], Refine] = frozendict()
 
-    @classmethod
-    def of(cls, *refines: Refine) -> typing.Self:
-        return cls(frozendict({type(r): r for r in refines}))
-
     def _is_sub(self, other: typing.Any, /) -> bool:
         return isinstance(other, Refines) and all(
             self.items.get(key) == val for key, val in other.items.items()
@@ -124,6 +123,10 @@ class Refines(Extends):
     def check_data(self, obj: typing.Any, /) -> None:
         for r in self.items.values():
             r.check_data(obj)
+
+    @classmethod
+    def of(cls, *refines: Refine) -> typing.Self:
+        return cls(frozendict({type(r): r for r in refines}))
 
 
 @dcls.dataclass(frozen=True)
