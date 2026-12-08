@@ -5,10 +5,12 @@
 import tensordict as td
 import torch
 
-from aioway._pytrees import tree_all
+from aioway._pytrees import tree_all, tree_map
 
 __all__ = [
     "register_tensor_container",
+    "is_t_leaf",
+    "t_map",
     "is_tensor_container",
     "is_tensor_or_none_container",
 ]
@@ -24,6 +26,22 @@ def register_tensor_container[T: type](cls: T) -> T:
     return cls
 
 
+def is_t_leaf(obj: object) -> bool:
+    "A tensor, tensordict, tensorclass or registered `T*`: indexed directly, never decomposed."
+
+    return (
+        isinstance(obj, torch.Tensor)
+        or td.is_tensor_collection(obj)
+        or isinstance(obj, tuple(_REGISTRY))
+    )
+
+
+def t_map(fn, tree):
+    "Apply `fn` to every `is_t_leaf` in `tree` (e.g. `t[i]`), keeping each one whole s.t. its `batch_size` stays right."
+
+    return tree_map(lambda x: fn(x) if is_t_leaf(x) else x, tree, is_leaf=is_t_leaf)
+
+
 def is_tensor_container(obj: object) -> bool:
     """
     If `obj` is a tensor, a tensor collection (`TensorDict`, tensorclass),
@@ -31,13 +49,7 @@ def is_tensor_container(obj: object) -> bool:
     or a pytree (e.g. `list`, `dict`) whose leaves are all tensors.
     """
 
-    if isinstance(obj, torch.Tensor):
-        return True
-
-    if td.is_tensor_collection(obj):
-        return True
-
-    if isinstance(obj, tuple(_REGISTRY)):
+    if is_t_leaf(obj):
         return True
 
     return tree_all(lambda x: isinstance(x, torch.Tensor), obj)
