@@ -9,7 +9,7 @@ import torch
 from torch import nn, optim
 from torch.nn import utils as nn_utils
 
-from aioway.t import Domain, UnitDomain, tensor
+from aioway.t import Domain, UnitDomain, tensor_domain
 
 from .ops import EffectOp, Op
 
@@ -30,7 +30,7 @@ class BackwardOp(EffectOp):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor()]
+        return [tensor_domain()]
 
     @typing.override
     def execute(self) -> None:
@@ -101,7 +101,7 @@ class TrainStepOp(EffectOp):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor()]
+        return [tensor_domain()]
 
     @typing.override
     def execute(self) -> None:

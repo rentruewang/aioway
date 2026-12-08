@@ -9,7 +9,7 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from aioway.t import PureDomain, float_tensor, int_tensor, tensor
+from aioway.t import PureDomain, float_tensor_domain, int_tensor_domain, tensor_domain
 
 from .ops import ExprOp, Op
 from .scores import ScoreOp
@@ -243,15 +243,15 @@ class _UnaryModuleOpMixin[M: nn.Module](
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [tensor()]
+        return [tensor_domain()]
 
     @typing.override
     def _infer_domain(self) -> PureDomain:
         domain = self.input.__domain__
 
         # A super domain (e.g. `ANY`) is narrowed.
-        if not isinstance(domain, PureDomain) or not domain.is_sub(tensor()):
-            domain = tensor()
+        if not isinstance(domain, PureDomain) or not domain.is_sub(tensor_domain()):
+            domain = tensor_domain()
 
         return self._layer_domain(domain)
 
@@ -280,7 +280,7 @@ class LinearOp(_UnaryModuleOpMixin[nn.Module]):
 
     @typing.override
     def _layer_domain(self, input: PureDomain) -> PureDomain:
-        return tensor()
+        return tensor_domain()
 
 
 class SameShapeOp(_UnaryModuleOpMixin[nn.Module]):
@@ -310,7 +310,7 @@ class ViewOp(_UnaryModuleOpMixin[nn.Module]):
 
     @typing.override
     def _layer_domain(self, input: PureDomain) -> PureDomain:
-        return tensor()
+        return tensor_domain()
 
 
 class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
@@ -323,11 +323,11 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [int_tensor()]
+        return [int_tensor_domain()]
 
     @typing.override
     def _layer_domain(self, input: PureDomain) -> PureDomain:
-        return float_tensor()
+        return float_tensor_domain()
 
 
 class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
@@ -340,7 +340,7 @@ class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
 
     @typing.override
     def _layer_domain(self, input: PureDomain) -> PureDomain:
-        return tensor()
+        return tensor_domain()
 
     @property
     def dim(self) -> int | None:
@@ -361,7 +361,7 @@ class GridLayerOp(_UnaryModuleOpMixin[nn.Module]):
 
     @typing.override
     def _layer_domain(self, input: PureDomain) -> PureDomain:
-        return tensor()
+        return tensor_domain()
 
 
 # Losses ====
@@ -409,7 +409,7 @@ class SameShapeLossOp(_BinaryLossOpMixin):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [float_tensor(), float_tensor()]
+        return [float_tensor_domain(), float_tensor_domain()]
 
 
 class ClassLossOp(_BinaryLossOpMixin):
@@ -424,4 +424,4 @@ class ClassLossOp(_BinaryLossOpMixin):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [float_tensor(), int_tensor()]
+        return [float_tensor_domain(), int_tensor_domain()]

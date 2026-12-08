@@ -25,7 +25,7 @@ from aioway.ops import (
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
-from aioway.t import AnyDomain, Domain, float_tensor, int_tensor
+from aioway.t import AnyDomain, Domain, float_tensor_domain, int_tensor_domain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
@@ -159,7 +159,7 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=int_tensor())
+    return FuncInputOp(param=Param.build(name), domain=int_tensor_domain())
 
 
 def test_func_name():
@@ -200,13 +200,13 @@ def test_func_input_mismatch():
 
     # Same name, different param.
     diff_param = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor())]
+        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountOp(0, [x, FuncInputOp(param=Param.build("x")), float_tensor()])
+    diff_typ = SumCountOp(0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()])
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
 
@@ -237,7 +237,7 @@ def test_func_module():
     f = OpFunc(
         ModuleThunkOp(
             func=layer,
-            args=(FuncInputOp(Param.build("x"), domain=float_tensor()),),
+            args=(FuncInputOp(Param.build("x"), domain=float_tensor_domain()),),
             kwargs={},
         )
     )

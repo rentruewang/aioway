@@ -42,7 +42,7 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
-    tensor,
+    tensor_domain,
 )
 
 from .funcs import FuncInputOp, OpFunc
@@ -152,7 +152,7 @@ class OpHist:
         mapping: AnyDict[Op, Op] = any_dict()
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param.build(f"t{idx}"), domain=tensor()
+                param=Param.build(f"t{idx}"), domain=tensor_domain()
             )
 
         return OpFunc(self.output.replace(mapping))

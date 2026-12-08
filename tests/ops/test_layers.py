@@ -20,7 +20,7 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.t import ItemDomain, float_tensor, int_tensor
+from aioway.t import ItemDomain, float_tensor_domain, int_tensor_domain
 
 # Layers ====
 
@@ -93,11 +93,11 @@ class _TypedTensorOp(Op[torch.Tensor]):
 
 
 def _floats(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, float_tensor())
+    return _TypedTensorOp(x, float_tensor_domain())
 
 
 def _ints(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, int_tensor())
+    return _TypedTensorOp(x, int_tensor_domain())
 
 
 def _randn(*shape: int) -> _TypedTensorOp:

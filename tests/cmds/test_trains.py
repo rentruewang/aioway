@@ -7,7 +7,7 @@ import torch
 from torch import nn, optim
 
 from aioway.cmds import Eval, FitIter, Train
-from aioway.cmds.nets import float_list
+from aioway.cmds.nets import float_list_domain
 from aioway.io import InputTarget, InputTargetLikeDset
 
 
@@ -30,11 +30,11 @@ class _LinearDset(InputTargetLikeDset):
 
     @property
     def input_domain(self):
-        return float_list(4)
+        return float_list_domain(4)
 
     @property
     def target_domain(self):
-        return float_list(1)
+        return float_list_domain(1)
 
     @property
     def collate_fn(self):

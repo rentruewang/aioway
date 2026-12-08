@@ -7,7 +7,7 @@ import typing
 
 import torch
 
-from aioway.t import ItemDomain, float_tensor
+from aioway.t import ItemDomain, float_tensor_domain
 
 from .ops import ExprOp
 
@@ -21,4 +21,4 @@ class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
 
     @typing.override
     def _infer_domain(self) -> ItemDomain:
-        return float_tensor()
+        return float_tensor_domain()

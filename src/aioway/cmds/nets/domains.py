@@ -8,48 +8,48 @@ from aioway.t import (
     ItemDomain,
     RangeRefine,
     SeqDomain,
-    float_range,
-    float_tensor,
-    int_range,
-    int_tensor,
-    sized_of,
+    float_range_domain,
+    float_tensor_domain,
+    int_range_domain,
+    int_tensor_domain,
+    sized_domain,
 )
 
 __all__ = [
-    "float_list",
-    "float_range_list",
-    "int_range_item",
-    "int_list",
+    "float_list_domain",
+    "float_range_list_domain",
+    "int_range_item_domain",
+    "int_list_domain",
     "leaf_of",
     "family_of",
     "range_of",
 ]
 
 
-def float_list(length: int, *shape: int) -> SeqDomain | ItemDomain:
+def float_list_domain(length: int, *shape: int) -> SeqDomain | ItemDomain:
     "Float examples of shape `[length, *shape]`."
 
-    return sized_of(length, *shape, inner=float_tensor())
+    return sized_domain(length, *shape, inner=float_tensor_domain())
 
 
-def float_range_list(
+def float_range_list_domain(
     low: float, high: float, length: int, *shape: int
 ) -> SeqDomain | ItemDomain:
     "Float examples of shape `[length, *shape]`, values in `[low, high]`."
 
-    return sized_of(length, *shape, inner=float_range(low, high))
+    return sized_domain(length, *shape, inner=float_range_domain(low, high))
 
 
-def int_range_item(low: int, high: int) -> ItemDomain:
+def int_range_item_domain(low: int, high: int) -> ItemDomain:
     "One int per example, values in `[low, high]`."
 
-    return int_range(low, high)
+    return int_range_domain(low, high)
 
 
-def int_list(length: int, *shape: int) -> SeqDomain | ItemDomain:
+def int_list_domain(length: int, *shape: int) -> SeqDomain | ItemDomain:
     "Int examples of shape `[length, *shape]`."
 
-    return sized_of(length, *shape, inner=int_tensor())
+    return sized_domain(length, *shape, inner=int_tensor_domain())
 
 
 def leaf_of(domain: object, /) -> ItemDomain | None:

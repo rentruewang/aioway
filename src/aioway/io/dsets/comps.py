@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import DictDomain, PureDomain, dict_of
+from aioway.t import DictDomain, PureDomain, dict_domain
 
 from .dsets import Dset, IdxDset
 
@@ -46,7 +46,7 @@ class ComposedDset(CompositeDset):
     def __domain__(self) -> DictDomain:
         "The composed domain, one entry per `Dset`."
 
-        return dict_of({key: val.__domain__ for key, val in self.dsets.items()})
+        return dict_domain({key: val.__domain__ for key, val in self.dsets.items()})
 
     @property
     def dsets(self) -> cabc.Mapping[str, Dset]:
@@ -89,7 +89,7 @@ class InputTarget(td.TensorClass):
 class InputTargetLikeDset(IdxDset, abc.ABC):
     @property
     def __domain__(self) -> DictDomain:
-        return dict_of({"input": self.input_domain, "target": self.target_domain})
+        return dict_domain({"input": self.input_domain, "target": self.target_domain})
 
     @property
     @abc.abstractmethod

@@ -10,14 +10,14 @@ from aioway.t import (
     SeqDomain,
     SetDomain,
     TreeDomain,
-    dict_of,
-    float_tensor,
-    int_range,
-    int_tensor,
-    pair_of,
-    sized_image,
-    tensor,
-    video,
+    dict_domain,
+    float_tensor_domain,
+    int_range_domain,
+    int_tensor_domain,
+    pair_domain,
+    sized_image_domain,
+    tensor_domain,
+    video_domain,
 )
 
 # Hashing ====
@@ -26,16 +26,16 @@ from aioway.t import (
 @pytest.fixture(
     params=[
         lambda: AnyDomain(),
-        lambda: tensor(),
-        lambda: float_tensor(),
-        lambda: int_range(0, 9),
-        lambda: sized_image(3, 4, 5),
-        lambda: video(),
-        lambda: pair_of(float_tensor(), int_tensor()),
-        lambda: dict_of({"x": float_tensor(), "y": sized_image(3, 4, 5)}),
-        lambda: SeqDomain(float_tensor(), ordering=AxisOrdering.TEMPORAL),
-        lambda: SetDomain(float_tensor()),
-        lambda: TreeDomain(dict_of({"x": float_tensor()})),
+        lambda: tensor_domain(),
+        lambda: float_tensor_domain(),
+        lambda: int_range_domain(0, 9),
+        lambda: sized_image_domain(3, 4, 5),
+        lambda: video_domain(),
+        lambda: pair_domain(float_tensor_domain(), int_tensor_domain()),
+        lambda: dict_domain({"x": float_tensor_domain(), "y": sized_image_domain(3, 4, 5)}),
+        lambda: SeqDomain(float_tensor_domain(), ordering=AxisOrdering.TEMPORAL),
+        lambda: SetDomain(float_tensor_domain()),
+        lambda: TreeDomain(dict_domain({"x": float_tensor_domain()})),
     ]
 )
 def make_domain(request) -> typing.Callable[[], typing.Any]:

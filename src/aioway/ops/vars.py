@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t import ItemDomain, PureDomain, tensor
+from aioway.t import ItemDomain, PureDomain, tensor_domain
 
 from .ops import ExprOp
 
@@ -56,7 +56,7 @@ class TensorOp(ExprOp[torch.Tensor]):
 
     @typing.override
     def _infer_domain(self) -> ItemDomain:
-        return tensor()
+        return tensor_domain()
 
     @typing.override
     def execute(self) -> torch.Tensor:
