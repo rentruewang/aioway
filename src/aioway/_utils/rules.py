@@ -268,7 +268,12 @@ def _render(title: str, groups: cabc.Iterable[tuple[set[str], cabc.Callable]]) -
 
 
 def _rule_to_key_strings(rule: Rule) -> set[str]:
-    "Display the `handles` conditions as strings."
+    """
+    Display the `handles` conditions as strings.
+    Since a rule is many handles -> 1 process,
+    this returns the "many handles"'s representation.
+    """
+
     match rule:
         case TypeRule(types=types):
             return {_name(t) for t in _as_tuple(types)}
