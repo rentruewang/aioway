@@ -12,7 +12,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t.attrs import ShapeGlob
+from aioway.t import ShapeGlob
 
 from .domains import (
     AnyDomain,

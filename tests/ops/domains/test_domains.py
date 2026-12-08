@@ -4,7 +4,7 @@ import typing
 
 import pytest
 
-from aioway.t import (
+from aioway.ops import (
     AnyDomain,
     AxisOrdering,
     SeqDomain,

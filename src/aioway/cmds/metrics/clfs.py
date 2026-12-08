@@ -8,7 +8,7 @@ import typing
 
 import torch
 
-from aioway.t import (
+from aioway.ops import (
     Pair,
     PureDomain,
     float_tensor_domain,

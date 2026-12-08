@@ -42,9 +42,9 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
-    tensor_domain,
 )
 
+from .domains import tensor_domain
 from .funcs import FuncInputOp, OpFunc
 from .ops import Op
 from .thunks import CallOp, ModuleThunkOp

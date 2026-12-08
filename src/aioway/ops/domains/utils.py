@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Utilities to build domains. Outside `aioway.t.domains`, build domains with these."
+"Utilities to build domains. Outside `aioway.ops.domains`, build domains with these."
 
 from collections import abc as cabc
 

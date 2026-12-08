@@ -8,7 +8,7 @@ import numpy as np
 from torch.utils import data as du
 
 from aioway._utils import IntArray
-from aioway.t import PureDomain
+from aioway.ops import PureDomain
 
 __all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
 

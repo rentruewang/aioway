@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import DictDomain, PureDomain, dict_domain
+from aioway.ops import DictDomain, PureDomain, dict_domain
 
 from .dsets import Dset, IdxDset
 

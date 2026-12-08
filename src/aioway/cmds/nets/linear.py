@@ -2,8 +2,7 @@
 
 from torch import nn
 
-from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import ItemDomain, SeqDomain
+from aioway.ops import ItemDomain, OpFunc, SeqDomain, wrap_nn_op
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of

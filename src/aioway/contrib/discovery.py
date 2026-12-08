@@ -9,15 +9,14 @@ import tensordict as td
 import torch
 
 from aioway.cmds.nets import float_list_domain, int_list_domain
-from aioway.t import (
+from aioway.ops import (
     PureDomain,
     dict_domain,
     float_tensor_domain,
     int_tensor_domain,
-    parse_attr,
     sized_domain,
-    tcol_to_tdict,
 )
+from aioway.t import parse_attr, tcol_to_tdict
 
 __all__ = ["batch_domain", "iter_domain", "domain_of_tensor"]
 

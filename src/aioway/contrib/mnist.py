@@ -8,7 +8,7 @@ from torchvision.transforms import v2 as tvt
 
 from aioway.cmds.nets import float_range_list_domain, int_range_item_domain
 from aioway.io import InputTarget, InputTargetLikeDset
-from aioway.t import ItemDomain, SeqDomain
+from aioway.ops import ItemDomain, SeqDomain
 
 __all__ = ["MnistDataset"]
 

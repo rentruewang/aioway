@@ -7,8 +7,7 @@ import typing
 
 import torch
 
-from aioway.t import ItemDomain, float_tensor_domain
-
+from .domains import ItemDomain, float_tensor_domain
 from .ops import ExprOp
 
 __all__ = ["ScoreOp"]

@@ -5,8 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t import ItemDomain, PureDomain, tensor_domain
-
+from .domains import ItemDomain, PureDomain, tensor_domain
 from .ops import ExprOp
 
 __all__ = ["ValueOp", "TensorOp"]

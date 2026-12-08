@@ -26,7 +26,7 @@ from aioway.cmds import (
     VarMetric,
 )
 from aioway.cmds.metrics._utils import as_buffer
-from aioway.t import (
+from aioway.ops import (
     InvalidValueForDomain,
     Pair,
     PureDomain,

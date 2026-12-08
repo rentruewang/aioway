@@ -5,7 +5,7 @@ from torch.utils import data as du
 
 from aioway.cmds.nets import float_list_domain, int_range_item_domain
 from aioway.io import DatasetIdxDset, IdxComposedDset, InputTargetDset
-from aioway.t import dict_domain
+from aioway.ops import dict_domain
 
 
 def _dset(domain, *shape: int) -> DatasetIdxDset:

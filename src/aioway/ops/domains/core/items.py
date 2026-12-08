@@ -13,8 +13,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t._utils import tcol_to_tdict
-from aioway.t.attrs import DTypeFamily, parse_attr
+from aioway.t import DTypeFamily, parse_attr, tcol_to_tdict
 
 from .domains import (
     InvalidValueForDomain,

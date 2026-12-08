@@ -4,8 +4,8 @@ import dataclasses as dcls
 import typing
 
 from aioway._utils import AnyDict, any_dict, any_set
+from aioway.ops.domains import Domain
 from aioway.ops.ops import Op
-from aioway.t import Domain
 
 __all__ = ["DomainReqs"]
 
