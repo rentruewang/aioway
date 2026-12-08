@@ -290,6 +290,9 @@ class ShapeGlob:
 
 # Util functions for globbing ====
 
+# Note: This code is short but packed with boundary conditions.
+# It's short though and should have 100% test coverage, so read the tests.
+
 
 def _glob_match(
     dims: tuple[int, ...], pattern: tuple[GlobDim, ...]

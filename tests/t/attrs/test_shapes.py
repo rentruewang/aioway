@@ -89,6 +89,14 @@ def test_zero_dim():
 
 
 class TestShapeGlob:
+    """
+    The tests for shape globs.
+
+    Since the implementation may be delicate,
+    the test aims for 100% coverage and are clear to read,
+    s.t. you wouldn't need to read the code.
+    """
+
     def test_le(self, glob_pair):
         sub, sup = glob_pair
         assert sub <= sup
