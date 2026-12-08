@@ -14,9 +14,13 @@ class Color(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
     DARK_RED = "dark_red"
 
     def _extends_bases(self) -> cabc.Sequence[Color]:
-        return {Color.ANY: [], Color.RED: [Color.ANY], Color.DARK_RED: [Color.RED]}[
-            self
-        ]
+        match self:
+            case self.ANY:
+                return []
+            case self.RED:
+                return [self.ANY]
+            case self.DARK_RED:
+                return [self.RED]
 
 
 class Rate(Refine):
