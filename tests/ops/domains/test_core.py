@@ -4,19 +4,22 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import Fields, Refine, Refines, TypeReq
-from aioway.ops.domains.core import (
+from aioway.ops import (
     AnyDomain,
     AxisOrdering,
     DictDomain,
     DTypeRefine,
+    Fields,
     ItemDomain,
     LengthRefine,
     RangeRefine,
+    Refine,
+    Refines,
     SeqDomain,
     SetDomain,
     StructDomain,
     TreeDomain,
+    TypeReq,
 )
 from aioway.t import TNode, TSet
 
