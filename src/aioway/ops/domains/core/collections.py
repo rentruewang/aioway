@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from .core import Domain, InvalidValueForDomain, PureDomain
+from .domains import Domain, InvalidValueForDomain, PureDomain
 
 __all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
 

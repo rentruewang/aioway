@@ -7,10 +7,11 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from .collections import DictDomain, TupleDomain
 from .core import (
     AxisOrdering,
+    DictDomain,
     TDictDomain,
+    TupleDomain,
     Domain,
     DTypeRefine,
     ItemDomain,
