@@ -93,7 +93,7 @@ def _unique2_worst(
 def _is_repeat_interleave(thunk: TorchDispThunk) -> bool:
     # Data dependent only without `output_size`.
     return (
-        thunk.func is aten.repeat_interleave.Tensor
+        _thunk_is_func(aten.repeat_interleave.Tensor)(thunk)
         and thunk.kwargs.get("output_size") is None
     )
 
