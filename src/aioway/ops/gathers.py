@@ -39,8 +39,8 @@ class GatherOp(Op[tuple]):
 
         if len(pures) == len(domains):
             return TupleDomain(pures)
-
-        return EffectTupleDomain(domains)
+        else:
+            return EffectTupleDomain(domains)
 
     @typing.override
     def execute(self) -> tuple:
