@@ -87,6 +87,9 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
         if not all(isinstance(d, PureDomain) for d in domains):
             raise ValueError(f"Values must be `PureDomain`s. Got {self.fields=}.")
 
+        if both := self.fields.keys() & self.optional.keys():
+            raise ValueError(f"Keys both required and optional: {sorted(both)}.")
+
     def __str__(self) -> str:
         return "{" + ", ".join(f"{k}: {v}" for k, v in self.fields.items()) + "}"
 
@@ -98,6 +101,7 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
         PureDomain.check_type(self, obj)
         items = self._items(obj)
 
+        # Missing required.
         if missing := self.fields.keys() - items.keys():
             raise InvalidValueForDomain(f"missing keys {sorted(missing)}")
 
