@@ -121,7 +121,7 @@ def test_all_heads():
 
 
 @pytest.mark.parametrize("auto, model_type, mode", _heads())
-def test_fake(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
+def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
     model, tokenizer = from_fake_pretrained(
         str(tmp_path), Autos(auto, _NoTokenizer, mode)
@@ -228,7 +228,9 @@ _FORWARD_FAILS = {
 
 
 @pytest.mark.parametrize("auto, model_type, mode", _heads())
-def test_forward(request: pytest.FixtureRequest, auto: type, model_type: str, mode):
+def test_fake_forward(
+    request: pytest.FixtureRequest, auto: type, model_type: str, mode
+):
     if auto not in HEAD_RULES:
         pytest.skip("no signature")
 
