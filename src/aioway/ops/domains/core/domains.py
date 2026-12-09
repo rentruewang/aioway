@@ -102,15 +102,18 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         return []
 
-    @abc.abstractmethod
+    @typing.final
     def check(self, obj: T, /) -> None:
         """
-        Check if `obj` is valid.
+        Check if `obj` is valid: `check_type`, then `check_data` if `obj` has real values.
 
-        Raises `InvalidValueForDomain` if not.
+        Raises `InvalidValueForDomain` if not. Override `check_type` / `check_data`, not this.
         """
 
-        raise NotImplementedError
+        self.check_type(obj)
+
+        if has_real(obj):
+            self.check_data(obj)
 
     def check_type(self, obj: T, /) -> None:
         """
@@ -132,14 +135,9 @@ class PureDomain[T = typing.Any](Domain[T]):
     def __str__(self) -> str:
         return "PURE"
 
-    def check(self, obj: T, /) -> None:
+    def check_type(self, obj: T, /) -> None:
         if not is_tensor_container(obj):
             raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
-
-        self.check_type(obj)
-
-        if has_real(obj):
-            self.check_data(obj)
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -224,9 +222,11 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         return ours == domain or super()._is_sub(domain)
 
     def check_type(self, obj: T, /) -> None:
+        super().check_type(obj)
         self.refine.check_type(obj)
 
     def check_data(self, obj: T, /) -> None:
+        super().check_data(obj)
         self.refine.check_data(obj)
 
 
@@ -238,9 +238,11 @@ class EffectDomain[T = typing.Any](Domain[T]):
     def __str__(self) -> str:
         return "EFFECT"
 
-    def check(self, obj: T, /) -> None:
+    def check_type(self, obj: T, /) -> None:
         if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(f"Not a tensor or none container: {type(obj)=}.")
+            raise InvalidValueForDomain(
+                f"Not a tensor or none container: {type(obj)=}."
+            )
 
 
 class UnitDomain(EffectDomain[None]):
@@ -254,7 +256,7 @@ class UnitDomain(EffectDomain[None]):
     def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [EffectDomain()]
 
-    def check(self, obj: None, /) -> None:
+    def check_type(self, obj: None, /) -> None:
         if obj is not None:
             raise InvalidValueForDomain(f"Expected None, got {type(obj)=}.")
 
@@ -271,8 +273,5 @@ class AnyDomain(Domain):
     def __str__(self) -> str:
         return "ANY"
 
-    def check(self, obj, /) -> None:
-        if obj is None:
-            return
-
-        EffectDomain().check(obj)
+    def check_type(self, obj, /) -> None:
+        EffectDomain().check_type(obj)

@@ -10,7 +10,7 @@ import torch
 from torch import nn
 
 from .domains import PureDomain, float_tensor_domain, int_tensor_domain, tensor_domain
-from .ops import PureOp, Op
+from .ops import Op, PureOp
 from .scores import ScoreOp
 from .thunks import ModuleOp
 

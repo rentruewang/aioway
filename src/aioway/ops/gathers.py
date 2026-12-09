@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, StepsDomain
+from .domains import AnyDomain, Domain, EffectTupleDomain
 from .ops import EffectOp, Op
 
 __all__ = ["GatherOp"]
@@ -28,8 +28,8 @@ class GatherOp(EffectOp[tuple]):
         return [AnyDomain() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> StepsDomain:
-        return StepsDomain(tuple(op.__domain__ for op in self.ops))
+    def _infer_domain(self) -> EffectTupleDomain:
+        return EffectTupleDomain(tuple(op.__domain__ for op in self.ops))
 
     @typing.override
     def execute(self) -> tuple:

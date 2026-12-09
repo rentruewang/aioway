@@ -12,7 +12,7 @@ from aioway._utils import AnyDict, any_dict
 
 from .domains import PureDomain
 from .execs import OpExec, executor, set_executor
-from .ops import PureOp, Op
+from .ops import Op, PureOp
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module

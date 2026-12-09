@@ -9,9 +9,9 @@ import torch
 
 from aioway.ops import (
     EffectOp,
+    EffectTupleDomain,
     GatherOp,
     PureDomain,
-    StepsDomain,
     TensorOp,
     dict_domain,
     float_tensor_domain,
@@ -62,9 +62,9 @@ def test_sub():
     assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
 
 
-def test_not_steps():
-    assert not tuple_domain(F).is_sub(StepsDomain((F,)))
-    assert not StepsDomain((F,)).is_sub(tuple_domain(F))
+def test_not_effect():
+    assert not tuple_domain(F).is_sub(EffectTupleDomain((F,)))
+    assert not EffectTupleDomain((F,)).is_sub(tuple_domain(F))
 
 
 class Noop(EffectOp):
@@ -78,5 +78,5 @@ class Noop(EffectOp):
 
 def test_gather():
     pure = TensorOp(torch.rand(2))
-    assert isinstance(GatherOp((pure, pure)).__domain__, StepsDomain)
-    assert isinstance(GatherOp((pure, Noop())).__domain__, StepsDomain)
+    assert isinstance(GatherOp((pure, pure)).__domain__, EffectTupleDomain)
+    assert isinstance(GatherOp((pure, Noop())).__domain__, EffectTupleDomain)

@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch). Plus `StepsDomain`, the effect tuple."
+"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch). Plus `EffectTupleDomain`, the effect tuple."
 
 import abc
 import typing
@@ -8,7 +8,7 @@ from collections import abc as cabc
 
 from .domains import Domain, EffectDomain, InvalidValueForDomain, PureDomain
 
-__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "StepsDomain"]
+__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "EffectTupleDomain"]
 
 
 class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
@@ -29,6 +29,7 @@ class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
         raise NotImplementedError
 
     def check_type(self, obj: T, /) -> None:
+        super().check_type(obj)
         items = self._items(obj)
         fields = self.__domain_fields__
 
@@ -93,14 +94,14 @@ class DictDomain(CollectionDomain[dict]):
         return obj
 
 
-class StepsDomain(EffectDomain[tuple]):
+class EffectTupleDomain(EffectDomain[tuple]):
     "An effect tuple, items in any domain (may be `UnitDomain`), keys `'0'`, `'1'`, ... E.g. `GatherOp`."
 
     domains: tuple[Domain, ...]
     "The domain of each item."
 
     def __str__(self) -> str:
-        return "Steps(" + ", ".join(str(d) for d in self.domains) + ")"
+        return "EffectTuple(" + ", ".join(str(d) for d in self.domains) + ")"
 
     @property
     def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
@@ -109,11 +110,15 @@ class StepsDomain(EffectDomain[tuple]):
     def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [EffectDomain()]
 
-    def check(self, obj: tuple, /) -> None:
+    def check_type(self, obj: tuple, /) -> None:
         if not isinstance(obj, tuple) or len(obj) != len(self.domains):
             raise InvalidValueForDomain(
                 f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
             )
 
         for domain, item in zip(self.domains, obj):
-            domain.check(item)
+            domain.check_type(item)
+
+    def check_data(self, obj: tuple, /) -> None:
+        for domain, item in zip(self.domains, obj):
+            domain.check_data(item)
