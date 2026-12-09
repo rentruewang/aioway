@@ -8,7 +8,7 @@ import typing
 from collections import abc as cabc
 
 import tensordict as td
-import transformers
+import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
@@ -30,8 +30,8 @@ def _register_dict(cls: typing.Any) -> None:
     )
 
 
-_register_dict(transformers.BatchEncoding)
-_register_dict(transformers.BatchFeature)
+_register_dict(T.BatchEncoding)
+_register_dict(T.BatchFeature)
 
 
 class HfFwdOp(PureOp):
