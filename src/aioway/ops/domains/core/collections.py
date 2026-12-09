@@ -1,0 +1,93 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch)."
+
+import abc
+import typing
+from collections import abc as cabc
+
+from .domains import Domain, InvalidValueForDomain, PureDomain
+
+__all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
+
+
+class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
+    "Base of loose collections: str keys, each item in its own `PureDomain`, compared per key."
+
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
+        return [PureDomain()]
+
+    @property
+    @abc.abstractmethod
+    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def _items(self, obj: T, /) -> cabc.Mapping[str, typing.Any]:
+        "`obj` as a mapping keyed like `__domain_fields__`."
+
+        raise NotImplementedError
+
+    def check_type(self, obj: T, /) -> None:
+        items = self._items(obj)
+        fields = self.__domain_fields__
+
+        if items.keys() != fields.keys():
+            raise InvalidValueForDomain(f"keys {list(items)}, expected {list(fields)}")
+
+        for key, domain in fields.items():
+            domain.check_type(items[key])
+
+    def check_data(self, obj: T, /) -> None:
+        items = self._items(obj)
+
+        for key, domain in self.__domain_fields__.items():
+            domain.check_data(items[key])
+
+
+class TupleDomain(CollectionDomain[tuple]):
+    "A plain tuple, keys `'0'`, `'1'`, ... E.g. `torch.max` -> `(values, indices)`."
+
+    domains: tuple[PureDomain, ...]
+    "The domain of each item."
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(d, PureDomain) for d in self.domains):
+            raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
+
+    def __str__(self) -> str:
+        return "(" + ", ".join(str(d) for d in self.domains) + ")"
+
+    @property
+    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+        return {str(i): d for i, d in enumerate(self.domains)}
+
+    def _items(self, obj: tuple, /) -> cabc.Mapping[str, typing.Any]:
+        if not isinstance(obj, tuple):
+            raise InvalidValueForDomain(f"Expected a tuple, got {type(obj)=}.")
+
+        return {str(i): item for i, item in enumerate(obj)}
+
+
+class DictDomain(CollectionDomain[dict]):
+    "A plain dict with exactly these str keys. Loose, unlike the homogeneous `TDictDomain`."
+
+    fields: frozendict[str, PureDomain]
+    "The domain of each key."
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(d, PureDomain) for d in self.fields.values()):
+            raise ValueError(f"Values must be `PureDomain`s. Got {self.fields=}.")
+
+    def __str__(self) -> str:
+        return "{" + ", ".join(f"{k}: {v}" for k, v in self.fields.items()) + "}"
+
+    @property
+    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+        return self.fields
+
+    def _items(self, obj: dict, /) -> cabc.Mapping[str, typing.Any]:
+        if not isinstance(obj, dict):
+            raise InvalidValueForDomain(f"Expected a dict, got {type(obj)=}.")
+
+        return obj

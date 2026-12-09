@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Utilities to build domains. Outside `aioway.ops.domains`, build domains with these."
+"Generic utilities to build domains. Outside `aioway.ops.domains`, build domains with these (also `audio`, `vision`, `text`, `probs`)."
 
 from collections import abc as cabc
 
@@ -16,34 +16,25 @@ from .core import (
     LengthRefine,
     PureDomain,
     RangeRefine,
-    Refine,
     Refines,
     SeqDomain,
     SetDomain,
+    TDictDomain,
+    TupleDomain,
 )
 
 __all__ = [
     "Pair",
-    "AudioRefine",
     "tensor_domain",
     "float_tensor_domain",
     "int_tensor_domain",
     "int_range_domain",
     "float_range_domain",
+    "tdict_domain",
     "dict_domain",
+    "tuple_domain",
     "pair_domain",
     "sized_domain",
-    "grid_domain",
-    "image_domain",
-    "sized_image_domain",
-    "video_domain",
-    "sized_video_domain",
-    "wave_domain",
-    "spectrogram_domain",
-    "tokens_domain",
-    "dist_domain",
-    "dists_domain",
-    "boxes_domain",
     "padded_set_domain",
 ]
 
@@ -56,12 +47,6 @@ class Pair(td.TensorClass):
 
     target: torch.Tensor
     "What the model should predict from `input`."
-
-
-class AudioRefine(Refine):
-    "Audio sampled at `sample_rate` Hz. Different rates are different domains."
-
-    sample_rate: int
 
 
 # Items ====
@@ -101,22 +86,34 @@ def float_range_domain(low: float, high: float) -> ItemDomain:
     )
 
 
-def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
+def tdict_domain(fields: cabc.Mapping[str, PureDomain], /) -> TDictDomain:
     "A tensordict with these fields, other fields allowed."
 
-    return DictDomain.from_mapping(fields)
+    return TDictDomain.from_mapping(fields)
 
 
-def pair_domain(input: PureDomain, target: PureDomain) -> DictDomain:
+def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
+    "A plain (loose) dict with exactly these keys. Not homogeneous, see `tdict_domain`."
+
+    return DictDomain(frozendict(fields))
+
+
+def tuple_domain(*domains: PureDomain) -> TupleDomain:
+    "A plain (loose) tuple, one domain per item."
+
+    return TupleDomain(domains)
+
+
+def pair_domain(input: PureDomain, target: PureDomain) -> TDictDomain:
     "A `Pair`'s fields: `input` and `target` in these domains."
 
-    return dict_domain({"input": input, "target": target})
+    return tdict_domain({"input": input, "target": target})
 
 
 # Seqs ====
 
 
-def _seq(
+def seq(
     inner: Domain, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
 ) -> SeqDomain:
     refine = Refines.of(LengthRefine(length=length)) if length != -1 else Refines()
@@ -131,93 +128,9 @@ def sized_domain(
     domain: SeqDomain | ItemDomain = inner
 
     for length in reversed(shape):
-        domain = _seq(domain, length=length)
+        domain = seq(domain, length=length)
 
     return domain
-
-
-def grid_domain(inner: Domain = ItemDomain()) -> SeqDomain:
-    "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
-
-    spatial = AxisOrdering.SPATIAL
-    return _seq(_seq(inner, spatial), spatial)
-
-
-def image_domain() -> SeqDomain:
-    "`Seq[Spatial[Spatial]]`, `[C, H, W]`."
-
-    return _seq(grid_domain())
-
-
-def sized_image_domain(channels: int, height: int, width: int) -> SeqDomain:
-    "An image of this many channels, height and width."
-
-    spatial = AxisOrdering.SPATIAL
-    row = _seq(tensor_domain(), spatial, width)
-    return _seq(_seq(row, spatial, height), length=channels)
-
-
-def video_domain() -> SeqDomain:
-    "`Temporal[Seq[Spatial[Spatial]]]`, `[T, C, H, W]`."
-
-    return _seq(image_domain(), AxisOrdering.TEMPORAL)
-
-
-def sized_video_domain(
-    frames: int, channels: int, height: int, width: int
-) -> SeqDomain:
-    "A video of this many frames, channels, height and width."
-
-    return _seq(
-        sized_image_domain(channels, height, width), AxisOrdering.TEMPORAL, frames
-    )
-
-
-def wave_domain(sample_rate: int) -> SeqDomain:
-    "Mono audio sampled at `sample_rate` Hz, `Temporal[float]`, `[S]`."
-
-    return SeqDomain(
-        float_tensor_domain(),
-        ordering=AxisOrdering.TEMPORAL,
-        refine=Refines.of(AudioRefine(sample_rate=sample_rate)),
-    )
-
-
-def spectrogram_domain(bins: int, sample_rate: int) -> SeqDomain:
-    "Real spectrogram, `Spatial[Temporal[float]]`, `[bins, frames]`, e.g. Whisper's log-mel."
-
-    frames = _seq(float_tensor_domain(), AxisOrdering.TEMPORAL)
-    return SeqDomain(
-        frames,
-        ordering=AxisOrdering.SPATIAL,
-        refine=Refines.of(
-            LengthRefine(length=bins), AudioRefine(sample_rate=sample_rate)
-        ),
-    )
-
-
-def tokens_domain(vocab: int) -> SeqDomain:
-    "`Temporal[int]`, `[T]`, token ids in `[0, vocab)`."
-
-    return _seq(int_range_domain(0, vocab - 1), AxisOrdering.TEMPORAL)
-
-
-def dist_domain(size: int) -> SeqDomain:
-    "Logits over `size` choices, `[size]`."
-
-    return _seq(float_tensor_domain(), AxisOrdering.DISTRIBUTION, size)
-
-
-def dists_domain(size: int) -> SeqDomain:
-    "`Temporal[dist]`, `[T, size]`, logits per step, e.g. a language model's."
-
-    return _seq(dist_domain(size), AxisOrdering.TEMPORAL)
-
-
-def boxes_domain() -> SeqDomain:
-    "A box, `[4]`."
-
-    return _seq(tensor_domain(), length=4)
 
 
 def padded_set_domain(inner: Domain, size: int = -1) -> SetDomain:

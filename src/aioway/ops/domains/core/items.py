@@ -2,7 +2,7 @@
 
 """
 The item kind: one element per example, no list dims.
-`ItemDomain` (a tensor, the primitive), `StructDomain` (a tensorclass), `DictDomain` (a tensordict).
+`ItemDomain` (a tensor, the primitive), `TClassDomain` (a tensorclass), `TDictDomain` (a tensordict).
 Any leading dims of an item are batch.
 """
 
@@ -28,8 +28,8 @@ __all__ = [
     "RangeRefine",
     "ItemDomain",
     "FieldsDomain",
-    "StructDomain",
-    "DictDomain",
+    "TClassDomain",
+    "TDictDomain",
 ]
 
 
@@ -102,7 +102,7 @@ class FieldsDomain[T](KindDomain[T]):
         raise NotImplementedError
 
 
-class StructDomain(FieldsDomain[td.TensorClass]):
+class TClassDomain(FieldsDomain[td.TensorClass]):
     "A tensorclass `cls`, fields fixed by `cls`. Only compares to structs."
 
     cls: TypeReq = dcls.field(kw_only=True)
@@ -119,7 +119,7 @@ class StructDomain(FieldsDomain[td.TensorClass]):
         return getattr(obj, key)
 
 
-class DictDomain(FieldsDomain[td.TensorDictBase]):
+class TDictDomain(FieldsDomain[td.TensorDictBase]):
     "A tensordict, other fields allowed (`void*`). Only compares to dicts."
 
     @classmethod

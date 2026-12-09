@@ -11,10 +11,10 @@ import torch
 from aioway.cmds.nets import float_list_domain, int_list_domain
 from aioway.ops import (
     PureDomain,
-    dict_domain,
     float_tensor_domain,
     int_tensor_domain,
     sized_domain,
+    tdict_domain,
 )
 from aioway.t import parse_attr, tcol_to_tdict
 
@@ -33,7 +33,7 @@ def batch_domain(item: typing.Any, /) -> PureDomain:
 
     if td.is_tensor_collection(item):
         tdict = tcol_to_tdict(item)
-        return dict_domain({key: batch_domain(val) for key, val in tdict.items()})
+        return tdict_domain({key: batch_domain(val) for key, val in tdict.items()})
 
     return NotImplemented
 

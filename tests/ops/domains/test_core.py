@@ -7,7 +7,6 @@ import torch
 from aioway.ops import (
     AnyDomain,
     AxisOrdering,
-    DictDomain,
     DTypeRefine,
     Fields,
     ItemDomain,
@@ -17,7 +16,8 @@ from aioway.ops import (
     Refines,
     SeqDomain,
     SetDomain,
-    StructDomain,
+    TClassDomain,
+    TDictDomain,
     TreeDomain,
     TypeReq,
 )
@@ -79,19 +79,19 @@ class TestItem:
 
 class TestDict:
     def test_fields(self):
-        d = DictDomain.from_mapping({"a": ItemDomain()})
+        d = TDictDomain.from_mapping({"a": ItemDomain()})
         assert td.TensorDict(a=torch.zeros(2), b=torch.zeros(2)) in d
         assert td.TensorDict(b=torch.zeros(2)) not in d
 
     def test_width(self):
-        wide = DictDomain.from_mapping({"a": ItemDomain(), "b": ItemDomain()})
-        narrow = DictDomain.from_mapping({"a": ItemDomain()})
+        wide = TDictDomain.from_mapping({"a": ItemDomain(), "b": ItemDomain()})
+        narrow = TDictDomain.from_mapping({"a": ItemDomain()})
         assert wide.is_sub(narrow)
         assert not narrow.is_sub(wide)
 
     def test_vs_struct(self):
-        s = StructDomain(Fields(frozendict(data=ItemDomain())), cls=TypeReq(Leaf))
-        d = DictDomain.from_mapping({"data": ItemDomain()})
+        s = TClassDomain(Fields(frozendict(data=ItemDomain())), cls=TypeReq(Leaf))
+        d = TDictDomain.from_mapping({"data": ItemDomain()})
         assert not s.is_sub(d)
         assert not d.is_sub(s)
 
@@ -109,7 +109,7 @@ class TestSeq:
         assert torch.zeros(2, 3, 5) in grid(3, 5)
 
     def test_tdict(self):
-        row = DictDomain.from_mapping({"a": ItemDomain()})
+        row = TDictDomain.from_mapping({"a": ItemDomain()})
         assert td.TensorDict(a=torch.zeros(2, 3), batch_size=[2, 3]) in seq(
             row, length=3
         )
@@ -153,8 +153,8 @@ class TestTree:
         node = Leaf(
             data=td.TensorDict(a=torch.zeros(4), batch_size=[4]), batch_size=[4]
         )
-        assert node in TreeDomain(DictDomain.from_mapping({"a": ItemDomain()}))
-        assert node not in TreeDomain(DictDomain.from_mapping({"b": ItemDomain()}))
+        assert node in TreeDomain(TDictDomain.from_mapping({"a": ItemDomain()}))
+        assert node not in TreeDomain(TDictDomain.from_mapping({"b": ItemDomain()}))
 
 
 class TestKinds:
