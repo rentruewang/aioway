@@ -8,12 +8,13 @@ import typing
 import transformers
 
 from aioway._utils import TypeRuleList, type_rule_list
-
-from ..domains import (
+from aioway.ops.domains import (
     AxisOrdering,
     DictDomain,
     Domain,
+    ListKindDomain,
     PureDomain,
+    TDictDomain,
     boxes_domain,
     dict_domain,
     dist_domain,
@@ -30,8 +31,7 @@ from ..domains import (
     video_domain,
     wave_domain,
 )
-from ..domains.core import ListKindDomain, TDictDomain
-from ..domains.utils import seq
+from aioway.ops.domains.utils import seq
 
 __all__ = ["HEAD_RULES", "HeadSig"]
 

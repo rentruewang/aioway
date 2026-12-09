@@ -12,9 +12,9 @@ import transformers
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
+from aioway.ops.domains import Domain
+from aioway.ops.ops import Op, OpDomainMismatch, PureOp
 
-from ..domains import Domain
-from ..ops import Op, OpDomainMismatch, PureOp
 from .rules import HEAD_RULES, HeadSig
 
 __all__ = ["HfFwdOp"]
