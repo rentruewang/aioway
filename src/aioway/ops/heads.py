@@ -46,7 +46,7 @@ def alt_bool_fake_mode() -> cabc.Generator[None]:
 
 @dcls.dataclass(frozen=True)
 class Autos:
-    "A head's HF auto classes, and the fake mode to build it in."
+    "Strategy for a head's HF auto classes, and the fake mode to build it in."
 
     model: type
     "E.g. `transformers.AutoModelForSequenceClassification`."
@@ -54,7 +54,7 @@ class Autos:
     tokenizer: type
     "E.g. `transformers.AutoTokenizer`, `transformers.AutoImageProcessor`."
 
-    mode: cabc.Callable[[], typing.ContextManager] = fake_mode
+    fake_mode: cabc.Callable[[], typing.ContextManager] = fake_mode
     "Entered while building the model. Default plain fake mode."
 
 
@@ -63,7 +63,7 @@ def from_fake_pretrained(name: str, autos: Autos) -> tuple[typing.Any, typing.An
 
     config = transformers.AutoConfig.from_pretrained(name)
 
-    with autos.mode():
+    with autos.fake_mode():
         model = autos.model.from_config(config)
 
     tokenizer = autos.tokenizer.from_pretrained(name)

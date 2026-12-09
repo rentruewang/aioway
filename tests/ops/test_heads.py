@@ -10,8 +10,6 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 from aioway.ops import Autos, alt_bool_fake_mode, from_fake_pretrained
 from aioway.t import all_fake, fake_mode
 
-_CONFIG = "default config doesn't build, also in real mode"
-
 
 def _head(
     auto: type,
@@ -39,25 +37,16 @@ def _head(
 def _heads():
     "Every `AutoModelFor*` head."
 
+    # Plain fake mode.
     yield _head(_T.AutoModelForAudioClassification, "audio-spectrogram-transformer")
     yield _head(_T.AutoModelForAudioFrameClassification, "data2vec-audio")
-    yield _head(_T.AutoModelForAudioTokenization, "dac", mode=alt_bool_fake_mode)
     yield _head(_T.AutoModelForAudioXVector, "data2vec-audio")
     yield _head(_T.AutoModelForCTC, "data2vec-audio")
     yield _head(_T.AutoModelForCausalLM, "gpt2")
     yield _head(_T.AutoModelForDecision, "jev")
     yield _head(_T.AutoModelForDepthEstimation, "dpt")
     yield _head(_T.AutoModelForDocumentQuestionAnswering, "layoutlm")
-    yield _head(_T.AutoModelForImageClassification, "vit", mode=alt_bool_fake_mode)
-    yield _head(_T.AutoModelForImageMatting, "vitmatte", fail=_CONFIG)
-    yield _head(_T.AutoModelForImageSegmentation, "detr", needs="timm")
     yield _head(_T.AutoModelForImageTextToText, "cosmos3_edge")
-    yield _head(_T.AutoModelForImageToImage, "swin2sr", mode=alt_bool_fake_mode)
-    yield _head(
-        _T.AutoModelForInstanceSegmentation,
-        "rf_detr",
-        mode=alt_bool_fake_mode,
-    )
     yield _head(_T.AutoModelForKeypointDetection, "superpoint")
     yield _head(_T.AutoModelForKeypointMatching, "efficientloftr")
     yield _head(_T.AutoModelForMaskGeneration, "sam")
@@ -66,10 +55,7 @@ def _heads():
     yield _head(_T.AutoModelForMultimodalLM, "cosmos3_edge")
     yield _head(_T.AutoModelForMultipleChoice, "bert")
     yield _head(_T.AutoModelForNextSentencePrediction, "bert")
-    yield _head(_T.AutoModelForNormalEstimation, "tipsv2_dpt", mode=alt_bool_fake_mode)
     yield _head(_T.AutoModelForObjectDetection, "yolos")
-    yield _head(_T.AutoModelForPointmapEstimation, "sapiens2", fail=_CONFIG)
-    yield _head(_T.AutoModelForPoseEstimation, "vitpose", mode=alt_bool_fake_mode)
     yield _head(_T.AutoModelForPreTraining, "bert")
     yield _head(_T.AutoModelForQuestionAnswering, "bert")
     yield _head(_T.AutoModelForRNNT, "nemotron3_5_asr")
@@ -79,11 +65,6 @@ def _heads():
     yield _head(_T.AutoModelForSpeechSeq2Seq, "whisper")
     yield _head(_T.AutoModelForTDT, "parakeet_tdt")
     yield _head(_T.AutoModelForTableQuestionAnswering, "tapas")
-    yield _head(
-        _T.AutoModelForTableRecognition,
-        "slanext",
-        fail="can't swap `Linear.weight` in fake mode",
-    )
     yield _head(_T.AutoModelForTextEncoding, "bert")
     yield _head(_T.AutoModelForTextRecognition, "pp_ocrv5_mobile_rec")
     yield _head(_T.AutoModelForTextToSpectrogram, "fastspeech2_conformer")
@@ -95,6 +76,27 @@ def _heads():
     yield _head(_T.AutoModelForVisualQuestionAnswering, "vilt")
     yield _head(_T.AutoModelForZeroShotImageClassification, "clip")
     yield _head(_T.AutoModelForZeroShotObjectDetection, "owlvit")
+
+    # Init loops on a bool `.item()` (e.g. `trunc_normal_` resampling): alternate it.
+    alt = alt_bool_fake_mode
+    yield _head(_T.AutoModelForAudioTokenization, "dac", mode=alt)
+    yield _head(_T.AutoModelForImageClassification, "vit", mode=alt)
+    yield _head(_T.AutoModelForImageToImage, "swin2sr", mode=alt)
+    yield _head(_T.AutoModelForInstanceSegmentation, "rf_detr", mode=alt)
+    yield _head(_T.AutoModelForNormalEstimation, "tipsv2_dpt", mode=alt)
+    yield _head(_T.AutoModelForPoseEstimation, "vitpose", mode=alt)
+
+    # Optional dependency `timm`: skipped if not installed.
+    yield _head(_T.AutoModelForImageSegmentation, "detr", needs="timm")
+
+    # BUG inside HF: default config doesn't build, also in real mode.
+    bug = "BUG inside HF: default config doesn't build, also in real mode"
+    yield _head(_T.AutoModelForImageMatting, "vitmatte", fail=bug)
+    yield _head(_T.AutoModelForPointmapEstimation, "sapiens2", fail=bug)
+
+    # BUG in fake mode: `.to()` in init swaps params, fake params have weakrefs.
+    bug = "BUG in fake mode: can't swap `Linear.weight`"
+    yield _head(_T.AutoModelForTableRecognition, "slanext", fail=bug)
 
 
 class _NoTokenizer:
