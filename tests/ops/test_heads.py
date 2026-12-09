@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pathlib
+from importlib import util
 
 import pytest
 import transformers
@@ -9,14 +10,23 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 from aioway.ops import Autos, alt_bool_fake_mode, from_fake_pretrained
 from aioway.t import all_fake, fake_mode
 
-_TIMM = "needs `timm`"
 _CONFIG = "default config doesn't build, also in real mode"
 
 
-def _head(auto: type, model_type: str, mode=fake_mode, fail: str | None = None):
-    "A head, a model type it maps to, the fake mode to build in, why it fails if it does."
+def _head(
+    auto: type,
+    model_type: str,
+    mode=fake_mode,
+    fail: str | None = None,
+    needs: str = "",
+):
+    "A head, a model type it maps to, the fake mode to build in, why it fails if it does, a package it needs."
 
     marks = [pytest.mark.xfail(reason=fail, strict=True)] if fail else []
+
+    if needs and util.find_spec(needs) is None:
+        marks.append(pytest.mark.skip(reason=f"needs `{needs}`"))
+
     return pytest.param(
         auto,
         model_type,
@@ -33,7 +43,9 @@ def _heads():
         transformers.AutoModelForAudioClassification, "audio-spectrogram-transformer"
     )
     yield _head(transformers.AutoModelForAudioFrameClassification, "data2vec-audio")
-    yield _head(transformers.AutoModelForAudioTokenization, "liquid_codec")
+    yield _head(
+        transformers.AutoModelForAudioTokenization, "dac", mode=alt_bool_fake_mode
+    )
     yield _head(transformers.AutoModelForAudioXVector, "data2vec-audio")
     yield _head(transformers.AutoModelForCTC, "data2vec-audio")
     yield _head(transformers.AutoModelForCausalLM, "gpt2")
@@ -44,7 +56,7 @@ def _heads():
         transformers.AutoModelForImageClassification, "vit", mode=alt_bool_fake_mode
     )
     yield _head(transformers.AutoModelForImageMatting, "vitmatte", fail=_CONFIG)
-    yield _head(transformers.AutoModelForImageSegmentation, "detr", fail=_TIMM)
+    yield _head(transformers.AutoModelForImageSegmentation, "detr", needs="timm")
     yield _head(transformers.AutoModelForImageTextToText, "cosmos3_edge")
     yield _head(
         transformers.AutoModelForImageToImage, "swin2sr", mode=alt_bool_fake_mode
@@ -65,7 +77,7 @@ def _heads():
     yield _head(
         transformers.AutoModelForNormalEstimation, "tipsv2_dpt", mode=alt_bool_fake_mode
     )
-    yield _head(transformers.AutoModelForObjectDetection, "d_fine")
+    yield _head(transformers.AutoModelForObjectDetection, "yolos")
     yield _head(transformers.AutoModelForPointmapEstimation, "sapiens2", fail=_CONFIG)
     yield _head(
         transformers.AutoModelForPoseEstimation, "vitpose", mode=alt_bool_fake_mode
@@ -90,9 +102,7 @@ def _heads():
     yield _head(transformers.AutoModelForTextToWaveform, "bark")
     yield _head(transformers.AutoModelForTimeSeriesPrediction, "timesfm")
     yield _head(transformers.AutoModelForTokenClassification, "bert")
-    yield _head(
-        transformers.AutoModelForUniversalSegmentation, "mask2former", fail=_TIMM
-    )
+    yield _head(transformers.AutoModelForUniversalSegmentation, "mask2former")
     yield _head(transformers.AutoModelForVideoClassification, "videomae")
     yield _head(transformers.AutoModelForVisualQuestionAnswering, "vilt")
     yield _head(transformers.AutoModelForZeroShotImageClassification, "clip")
