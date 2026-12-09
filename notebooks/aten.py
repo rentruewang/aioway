@@ -19,13 +19,19 @@ import contextlib as ctxl
 import torch
 from torch import nn
 
-from aioway.t import PrintTorchDisp, PrintTorchFunc, fake_mode, route_aten_mode
+from aioway.t import (
+    DecomposeAtenMode,
+    PrintTorchDisp,
+    PrintTorchFunc,
+    RouteFatenMode,
+    fake_mode,
+)
 
 
 # %%
 @ctxl.contextmanager
 def track_torch_fake_thunks():
-    with fake_mode(), route_aten_mode.activate():
+    with fake_mode(), RouteFatenMode().activate(), DecomposeAtenMode().activate():
         yield
 
 

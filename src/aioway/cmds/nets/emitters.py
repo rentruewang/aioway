@@ -8,8 +8,9 @@ from collections import abc as cabc
 
 from aioway._signs import Sign
 from aioway._utils import AnySet, any_set
-from aioway.ops import OpFunc
-from aioway.t import Domain
+from aioway.cmds.cmds import func_cmd
+from aioway.ops import OpFunc, PureDomain
+from aioway.t import InexactShape
 
 __all__ = [
     "EmitterLike",
@@ -25,7 +26,8 @@ _EMITTERS: AnySet[Emitter] = any_set()
 "The emitters that are considered."
 
 
-def emit_one(observ: Domain, action: Domain) -> OpFunc:
+@func_cmd()
+def emit_one(observ: PureDomain, action: PureDomain) -> OpFunc:
     """
     A convenient wrapper to only emit the first target found.
     """
@@ -34,7 +36,7 @@ def emit_one(observ: Domain, action: Domain) -> OpFunc:
     return route_emitter(observ, action)
 
 
-def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
+def emit(observ: PureDomain, action: PureDomain, /) -> cabc.Generator[OpFunc]:
     """
     Emit some candidates based on the given spaces.
     """
@@ -50,7 +52,7 @@ class EmitterLike(typing.Protocol):
     """
 
     @abc.abstractmethod
-    def __call__(self, observ: Domain, action: Domain, /) -> OpFunc:
+    def __call__(self, observ: PureDomain, action: PureDomain, /) -> OpFunc:
         raise NotImplementedError
 
 
@@ -61,7 +63,7 @@ class _EmitterDclsMixin:
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class Emitter[O: Domain, A: Domain](_EmitterDclsMixin, EmitterLike, abc.ABC):
+class Emitter[O: PureDomain, A: PureDomain](_EmitterDclsMixin, EmitterLike, abc.ABC):
     """
     The base class for `Emitter`s.
 
@@ -74,14 +76,18 @@ class Emitter[O: Domain, A: Domain](_EmitterDclsMixin, EmitterLike, abc.ABC):
         self._validate()
 
     @typing.final
-    def __call__(self, observ: Domain, action: Domain, /) -> OpFunc:
+    def __call__(self, observ: PureDomain, action: PureDomain, /) -> OpFunc:
         if not isinstance(observ, self.observ_type):
             return NotImplemented
 
         if not isinstance(action, self.action_type):
             return NotImplemented
 
-        return self.emit(observ, action)
+        # Emitters need exact shapes, a glob means unsupported.
+        try:
+            return self.emit(observ, action)
+        except InexactShape:
+            return NotImplemented
 
     @property
     def observ_type(self) -> type[O]:
@@ -129,7 +135,7 @@ class Emitter[O: Domain, A: Domain](_EmitterDclsMixin, EmitterLike, abc.ABC):
             _EMITTERS.discard(self)
 
 
-class RouteEmitter(Emitter[Domain, Domain]):
+class RouteEmitter(Emitter[PureDomain, PureDomain]):
     """
     The emitter that explicitly emits from a list of emitters.
     """
@@ -139,14 +145,16 @@ class RouteEmitter(Emitter[Domain, Domain]):
     The emitters to choose to emit from.
     """
 
-    def emit(self, observ: Domain, action: Domain, /) -> OpFunc:
+    def emit(self, observ: PureDomain, action: PureDomain, /) -> OpFunc:
         for func in self.candidates(observ, action):
             return func
 
         else:
             raise ValueError(f"No candidate found for {observ=} and {action=}.")
 
-    def candidates(self, observ: Domain, action: Domain) -> cabc.Generator[OpFunc]:
+    def candidates(
+        self, observ: PureDomain, action: PureDomain
+    ) -> cabc.Generator[OpFunc]:
         """
         Emit all possible candidates.
         """
@@ -164,7 +172,7 @@ class RouteEmitter(Emitter[Domain, Domain]):
         return cls(emitters_in_scope())
 
 
-class _FuncEmitter[O: Domain, A: Domain](Emitter[O, A]):
+class _FuncEmitter[O: PureDomain, A: PureDomain](Emitter[O, A]):
     "The emitter function."
 
     function: cabc.Callable[[O, A], OpFunc]
@@ -179,7 +187,7 @@ class _FuncEmitter[O: Domain, A: Domain](Emitter[O, A]):
         return Sign.from_callable(self.function)
 
 
-def emitter_function[O: Domain, A: Domain](
+def emitter_function[O: PureDomain, A: PureDomain](
     function: cabc.Callable[[O, A], OpFunc],
 ) -> Emitter[O, A]:
     "The decorator function to wrap a function as an `Emitter`."

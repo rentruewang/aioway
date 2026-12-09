@@ -53,6 +53,7 @@ checks = [
     "black>=26",
     "isort>=8",
     "pyrefly>=1",
+    "pre-commit>=4",
 ]
 tests = [
     "pytest>=9",
@@ -79,9 +80,7 @@ build = [
     "setuptools-scm>=9",
 ]
 docs = [
-    "sphinx>=9",
-    "furo>=2025.12.19",
-    "myst-parser>=5",
+    "zensical>=0.1.4",
 ]
 
 [tool.black]
@@ -114,7 +113,7 @@ ignore-missing-imports = [
     "torchcodec",
 ]
 check-unannotated-defs = true
-infer-return-types = "checked" 
+infer-return-types = "checked"
 
 [tool.pyrefly.errors]
-unused-import = "error" 
+unused-import = "error"

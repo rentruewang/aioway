@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.t import Domain, TDictDomain
+from aioway.ops import PureDomain, TDictDomain, tdict_domain
 
 from .dsets import Dset, IdxDset
 
@@ -46,7 +46,7 @@ class ComposedDset(CompositeDset):
     def __domain__(self) -> TDictDomain:
         "The composed domain, one entry per `Dset`."
 
-        return TDictDomain({key: val.__domain__ for key, val in self.dsets.items()})
+        return tdict_domain({key: val.__domain__ for key, val in self.dsets.items()})
 
     @property
     def dsets(self) -> cabc.Mapping[str, Dset]:
@@ -88,18 +88,18 @@ class InputTarget(td.TensorClass):
 
 class InputTargetLikeDset(IdxDset, abc.ABC):
     @property
-    @abc.abstractmethod
-    def input_domain(self) -> Domain:
-        raise NotImplementedError
-
-    @property
-    @abc.abstractmethod
-    def target_domain(self) -> Domain:
-        raise NotImplementedError
-
-    @property
     def __domain__(self) -> TDictDomain:
-        return TDictDomain({"input": self.input_domain, "target": self.target_domain})
+        return tdict_domain({"input": self.input_domain, "target": self.target_domain})
+
+    @property
+    @abc.abstractmethod
+    def input_domain(self) -> PureDomain:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def target_domain(self) -> PureDomain:
+        raise NotImplementedError
 
 
 class InputTargetDset(InputTargetLikeDset):
@@ -127,9 +127,9 @@ class InputTargetDset(InputTargetLikeDset):
         return self._target
 
     @property
-    def input_domain(self) -> Domain:
+    def input_domain(self) -> PureDomain:
         return self.input.__domain__
 
     @property
-    def target_domain(self) -> Domain:
+    def target_domain(self) -> PureDomain:
         return self.target.__domain__

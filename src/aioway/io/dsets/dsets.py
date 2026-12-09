@@ -8,7 +8,7 @@ import numpy as np
 from torch.utils import data as du
 
 from aioway._utils import IntArray
-from aioway.t import Domain
+from aioway.ops import PureDomain
 
 __all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
 
@@ -22,7 +22,7 @@ class Dset[T](abc.ABC):
 
     @property
     @abc.abstractmethod
-    def __domain__(self) -> Domain:
+    def __domain__(self) -> PureDomain:
         "The domain of the data."
 
         raise NotImplementedError
@@ -58,11 +58,11 @@ class IdxDset[T](Dset[T], abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitem__(self, index: int, /):
+    def __getitem__(self, index: int, /) -> typing.Any:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitems__(self, index: IntArray, /):
+    def __getitems__(self, index: IntArray, /) -> typing.Any:
         raise NotImplementedError
 
     @typing.override
@@ -75,7 +75,9 @@ class DatasetIdxDset[T](IdxDset[T]):
     Adaptor from `du.Dataset` to `IdxDset`.
     """
 
-    def __init__(self, dataset: du.Dataset[T], domain: Domain, collate_fn=None) -> None:
+    def __init__(
+        self, dataset: du.Dataset[T], domain: PureDomain, collate_fn=None
+    ) -> None:
         self._dataset = dataset
         self._domain = domain
         self._colalte_fn = collate_fn
@@ -97,7 +99,7 @@ class DatasetIdxDset[T](IdxDset[T]):
         return self
 
     @property
-    def __domain__(self) -> Domain:
+    def __domain__(self) -> PureDomain:
         return self._domain
 
     @property
@@ -131,7 +133,7 @@ class _IdxDataset(du.Dataset):
         return self.dset.__getitems__(np.asarray(index))
 
     @property
-    def __domain__(self) -> Domain:
+    def __domain__(self) -> PureDomain:
         return self.dset.__domain__
 
     @property
@@ -173,7 +175,7 @@ class _IterDataset(du.IterableDataset):
         yield from self.dset
 
     @property
-    def __domain__(self) -> Domain:
+    def __domain__(self) -> PureDomain:
         return self.dset.__domain__
 
     @property

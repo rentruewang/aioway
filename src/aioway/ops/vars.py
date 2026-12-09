@@ -1,17 +1,17 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import typing
+from collections import abc as cabc
 
 import torch
 
-from aioway.t import AnyDomain, Domain, TensorDomain
-
-from .ops import Op
+from .domains import ItemDomain, PureDomain, tensor_domain
+from .ops import ExprOp
 
 __all__ = ["ValueOp", "TensorOp"]
 
 
-class ValueOp[T](Op[T]):
+class ValueOp[T](ExprOp[T]):
     """
     The `Op` that wraps any value.
     """
@@ -21,12 +21,12 @@ class ValueOp[T](Op[T]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> AnyDomain:
-        return AnyDomain()
+    def _infer_domain(self) -> PureDomain:
+        return PureDomain()
 
     @typing.override
     def execute(self) -> T:
@@ -38,7 +38,7 @@ class ValueOp[T](Op[T]):
         return ()
 
 
-class TensorOp(Op[torch.Tensor]):
+class TensorOp(ExprOp[torch.Tensor]):
     """
     The `Op` that just holds a `torch.Tensor`.
     """
@@ -50,12 +50,12 @@ class TensorOp(Op[torch.Tensor]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> TensorDomain:
-        return TensorDomain()
+    def _infer_domain(self) -> ItemDomain:
+        return tensor_domain()
 
     @typing.override
     def execute(self) -> torch.Tensor:

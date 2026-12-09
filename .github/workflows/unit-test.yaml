@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Unit Testing
 on: [push]
 jobs:
@@ -20,7 +22,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 🧪 Test with pytest
-        run: make setup install pytest
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/pytest.sh
 
   build:
     name: 👷 Build
@@ -39,4 +44,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 👷‍♂️ Build
-        run: make setup install build
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/build.sh

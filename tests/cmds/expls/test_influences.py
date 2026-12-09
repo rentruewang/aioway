@@ -10,6 +10,8 @@ from aioway.cmds import (
     BuildTracInCP,
     BuildTracInCPFast,
     CaptumInfluenceTask,
+    explain_influence,
+    list_cmds,
 )
 
 
@@ -39,11 +41,12 @@ def build(request):
     return request.param
 
 
-def test_influence_on_module(
+def test_explain_influence_cmd(
     linear: nn.Module,
     corpus: du.Dataset,
     dset: du.Dataset,
     build: CaptumInfluenceTask.Strategy,
 ):
-    influence = CaptumInfluenceTask(build, corpus, batch_size=8)(dset, linear)
+    assert explain_influence in list_cmds()
+    influence = explain_influence(dset, linear, build, corpus, batch_size=8)
     assert influence.shape == (16,)

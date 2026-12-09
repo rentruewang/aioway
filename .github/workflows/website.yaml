@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Docs
 on: [push]
 
@@ -18,13 +20,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: 📚 Build docs
-        run: make setup install docs
+      - name: 📚 Build website
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/website.sh
 
       - name: 📦 Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public/
+          path: site/
 
   publish:
     name: 🚀 Publish

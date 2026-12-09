@@ -6,10 +6,10 @@ import typing
 
 from torch import nn
 
-from aioway.ops import OpFunc, wrap_nn_op
+from aioway.ops import OpFunc, SeqDomain, wrap_nn_op
 
 from ._utils import observ_op
-from .domains import FloatListDomain
+from .domains import family_of
 from .emitters import Emitter, emitter_function
 
 __all__ = ["NormEmitter", "NormType", "layer_norm_emitter"]
@@ -17,12 +17,12 @@ __all__ = ["NormEmitter", "NormType", "layer_norm_emitter"]
 type NormType = typing.Literal["instance", "batch"]
 
 
-class NormEmitter(Emitter[FloatListDomain, FloatListDomain]):
+class NormEmitter(Emitter[SeqDomain, SeqDomain]):
     norm_type: NormType
     "The type of normalization layer."
 
-    def emit(self, observ: FloatListDomain, action: FloatListDomain, /) -> OpFunc:
-        if observ != action:
+    def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
+        if observ != action or family_of(observ) != "float":
             return NotImplemented
 
         shape = observ.shape.torch()
@@ -35,8 +35,8 @@ class NormEmitter(Emitter[FloatListDomain, FloatListDomain]):
 
 
 @emitter_function
-def layer_norm_emitter(observ: FloatListDomain, action: FloatListDomain) -> OpFunc:
-    if observ != action:
+def layer_norm_emitter(observ: SeqDomain, action: SeqDomain) -> OpFunc:
+    if observ != action or family_of(observ) != "float":
         return NotImplemented
 
     return OpFunc(wrap_nn_op(nn.LayerNorm(observ.shape.torch()), observ_op()))

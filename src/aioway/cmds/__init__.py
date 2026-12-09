@@ -1,9 +1,11 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 from .cmds import *
-from .distils import *
+from .dedups import *
+from .distills import *
 from .expls import *
 from .fits import *
 from .metrics import *
 from .nets import *
+from .op_funcs import *
 from .rewrites import *

@@ -7,7 +7,7 @@ import typing
 
 import torch
 
-from aioway.t import Domain, IntTensorDomain, ScoreTensorDomain, TensorDomain
+from aioway.ops import PureDomain, float_tensor_domain, int_tensor_domain, tensor_domain
 
 from ._utils import as_buffer
 from .metrics import Metric
@@ -27,12 +27,12 @@ class _ArithMetric(Metric[torch.Tensor, torch.Tensor], abc.ABC):
     "Any tensor in, a float out."
 
     @typing.override
-    def _input_domain(self) -> Domain[torch.Tensor]:
-        return TensorDomain()
+    def _input_domain(self) -> PureDomain[torch.Tensor]:
+        return tensor_domain()
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
-        return ScoreTensorDomain()
+    def _output_domain(self) -> PureDomain[torch.Tensor]:
+        return float_tensor_domain()
 
 
 class CountMetric(_ArithMetric):
@@ -43,8 +43,8 @@ class CountMetric(_ArithMetric):
         self.count = as_buffer(torch.tensor(0))
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
-        return IntTensorDomain()
+    def _output_domain(self) -> PureDomain[torch.Tensor]:
+        return int_tensor_domain()
 
     @typing.override
     def _update(self, batch: torch.Tensor, /) -> None:

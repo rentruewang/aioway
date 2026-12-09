@@ -6,8 +6,8 @@ import functools as ft
 from collections import abc as cabc
 
 from aioway._pytrees import tree_map_only
-from aioway.t import Domain, FloatTensorDomain, IntTensorDomain, TensorDomain
 
+from .domains import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
 from .ops import Op, OpDomainMismatch
 
 __all__ = [
@@ -35,24 +35,24 @@ def require_op(
     actual = op.__domain__
 
     # Checks are run if the domain is what we wanted.
-    if actual <= domain:
+    if actual.is_sub(domain):
         check(op)
         return
 
     # Super type is broader, give it a pass.
-    if actual > domain:
+    if domain.is_sub(actual):
         return
 
     raise OpDomainMismatch(f"expected {domain}, got {actual}")
 
 
-require_tensor_op = ft.partial(require_op, domain=TensorDomain())
+require_tensor_op = ft.partial(require_op, domain=tensor_domain())
 "Any tensor."
 
-require_float_op = ft.partial(require_op, domain=FloatTensorDomain())
+require_float_op = ft.partial(require_op, domain=float_tensor_domain())
 "A float tensor."
 
-require_int_op = ft.partial(require_op, domain=IntTensorDomain())
+require_int_op = ft.partial(require_op, domain=int_tensor_domain())
 "An int tensor."
 
 

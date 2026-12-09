@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Publish
 
 on:
@@ -26,4 +28,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 📦 Release
-        run: make setup install publish
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/publish.sh

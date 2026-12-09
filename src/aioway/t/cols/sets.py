@@ -52,6 +52,10 @@ class TSet(PyTreeMixin, cabc.MutableSet[torch.Tensor]):
 
         return _key(value) in self._tdict.keys()
 
+    @property
+    def shape(self) -> torch.Size:
+        return self._tdict.batch_size
+
     def add(self, value: torch.Tensor) -> None:
         self._tdict[_key(value)] = value
 
