@@ -3,7 +3,7 @@
 "Vision domains: grids, images, videos, boxes."
 
 from .core import AxisOrdering, Domain, ItemDomain, SeqDomain
-from .utils import seq, tensor_domain
+from .utils import int_range_domain, seq, tensor_domain
 
 __all__ = [
     "grid_domain",
@@ -12,6 +12,7 @@ __all__ = [
     "video_domain",
     "sized_video_domain",
     "boxes_domain",
+    "pixel_mask_domain",
 ]
 
 
@@ -56,3 +57,9 @@ def boxes_domain() -> SeqDomain:
     "A box, `[4]`."
 
     return seq(tensor_domain(), length=4)
+
+
+def pixel_mask_domain() -> SeqDomain:
+    "`Grid[{0, 1}]`, `[H, W]`, 1 = real pixel, 0 = padding. E.g. DETR's `pixel_mask`."
+
+    return grid_domain(int_range_domain(0, 1))

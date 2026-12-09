@@ -6,7 +6,7 @@ from .effects import *
 from .execs import *
 from .funcs import *
 from .gathers import *
-from .heads import *
+from .hf import *
 from .layers import *
 from .ops import *
 from .rebuilds import *
