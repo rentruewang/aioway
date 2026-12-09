@@ -29,10 +29,16 @@ def hf_faten_rules() -> RegRuleList[TorchDispThunk, object]:
     """
 
     alt = itertools.cycle([True, False])
+
     rules: RegRuleList[TorchDispThunk, object] = reg_rule_list()
+
+    # Overwrite the rules.
+    # Since the overrides are already handled by the base,
+    # register custom rules first so it gets routed there first.
     rules.register_adhoc(_is_bool_item)(lambda _: next(alt))
     for rule in FATEN_RULES:
         rules.append(rule)
+
     return rules
 
 
