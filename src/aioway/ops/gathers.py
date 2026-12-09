@@ -13,14 +13,21 @@ __all__ = ["GatherOp"]
 
 class GatherOp(EffectOp[tuple]):
     """
-    Run `ops` in order, and return their values as a tuple.
+    Run `ops`, and return their values as a tuple.
 
+    Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any domain is accepted, including `UnitDomain` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
+
+    TODO: Considering a new base for it (mixed pure / effect), instead of `EffectOp`.
     """
 
     ops: tuple[Op, ...]
     "The `Op`s to pull, in order."
+
+    @typing.override
+    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
+        return ()
 
     @property
     @typing.override
