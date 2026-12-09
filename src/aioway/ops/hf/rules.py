@@ -46,14 +46,21 @@ class HeadSignIO:
     output: Domain
     "`seq` / `set` wrappers (1 list dim each) around a tdict: its keys = `ModelOutput` fields kept."
 
-    def unwrap(self) -> tuple[int, typing.Any]:
+    def inner_most_domain_level(self):
         "List dims after batch, and the innermost tdict domain."
 
         ndim, dom = 0, self.output
         while isinstance(dom, ListKindDomain):
             ndim, dom = ndim + 1, dom.inner
         assert isinstance(dom, TDictDomain), dom
-        return ndim, dom
+        return _DomainLevel(ndim, dom)
+
+
+class _DomainLevel(typing.NamedTuple):
+    "Get how many `level`s the `domain` is nested."
+
+    level: int
+    domain: TDictDomain
 
 
 HEAD_RULES: TypeRuleList[typing.Any, HeadSignIO] = type_rule_list()

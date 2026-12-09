@@ -63,10 +63,10 @@ class HfFwdOp(PureOp):
 
     @typing.override
     def execute(self) -> typing.Any:
-        ndim, st = self.sig.unwrap()
+        level, st = self.sig.inner_most_domain_level()
         params = inspect.signature(self.model.forward).parameters
         out = self.model(**{k: v for k, v in self.x().items() if k in params})
 
         fields = {k: out[k] for k in st.fields.items}
         first = next(iter(fields.values()))
-        return td.TensorDict(fields, batch_size=first.shape[: 1 + ndim])
+        return td.TensorDict(fields, batch_size=first.shape[: 1 + level])
