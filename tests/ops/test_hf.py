@@ -204,6 +204,7 @@ def _inputs(auto: type, config) -> dict:
     if auto in special:
         return special[auto]()
 
+    # Common signature.
     sig = HEAD_RULES[auto](config)
     common = {
         "input_ids": lambda: _ids(config, B, L),
@@ -243,9 +244,8 @@ def test_fake_forward(
         model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
 
     with hf_fake_mode():
-        op = HfFwdOp(
-            ValueOp(T.BatchFeature(_inputs(auto, model.config))), model=model, head=auto
-        )
+        inputs = _inputs(auto, model.config)
+        op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
         out = op()
 
     op.__domain__.check(out)
