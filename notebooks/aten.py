@@ -23,15 +23,15 @@ from aioway.t import (
     DecomposeAtenMode,
     PrintTorchDisp,
     PrintTorchFunc,
-    RouteFatenMode,
     fake_mode,
+    route_faten_mode,
 )
 
 
 # %%
 @ctxl.contextmanager
 def track_torch_fake_thunks():
-    with fake_mode(), RouteFatenMode().activate(), DecomposeAtenMode().activate():
+    with route_faten_mode(), DecomposeAtenMode().activate():
         yield
 
 
