@@ -5,29 +5,27 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, EffectTupleDomain
-from .ops import EffectOp, Op
+from .domains import AnyDomain, Domain, EffectTupleDomain, PureDomain, TupleDomain
+from .ops import Op
 
 __all__ = ["GatherOp"]
 
 
-class GatherOp(EffectOp[tuple]):
+class GatherOp(Op[tuple]):
     """
     Run `ops`, and return their values as a tuple.
+    Pure (`TupleDomain`) if all `ops` are pure, else an effect (`EffectTupleDomain`).
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any domain is accepted, including `UnitDomain` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
-    TODO: Considering a new base for it (mixed pure / effect), instead of `EffectOp`.
+    Todo:
+        Considering a new base for it (mixed pure / effect), for now plain `Op`.
     """
 
     ops: tuple[Op, ...]
     "The `Op`s to pull, in order."
-
-    @typing.override
-    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
-        return ()
 
     @property
     @typing.override
@@ -35,8 +33,14 @@ class GatherOp(EffectOp[tuple]):
         return [AnyDomain() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> EffectTupleDomain:
-        return EffectTupleDomain(tuple(op.__domain__ for op in self.ops))
+    def _infer_domain(self) -> TupleDomain | EffectTupleDomain:
+        domains = tuple(op.__domain__ for op in self.ops)
+        pures = tuple(d for d in domains if isinstance(d, PureDomain))
+
+        if len(pures) == len(domains):
+            return TupleDomain(pures)
+
+        return EffectTupleDomain(domains)
 
     @typing.override
     def execute(self) -> tuple:

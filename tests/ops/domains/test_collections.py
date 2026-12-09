@@ -13,6 +13,7 @@ from aioway.ops import (
     GatherOp,
     PureDomain,
     TensorOp,
+    TupleDomain,
     dict_domain,
     float_tensor_domain,
     int_range_domain,
@@ -78,5 +79,5 @@ class Noop(EffectOp):
 
 def test_gather():
     pure = TensorOp(torch.rand(2))
-    assert isinstance(GatherOp((pure, pure)).__domain__, EffectTupleDomain)
+    assert isinstance(GatherOp((pure, pure)).__domain__, TupleDomain)
     assert isinstance(GatherOp((pure, Noop())).__domain__, EffectTupleDomain)
