@@ -11,20 +11,27 @@ from aioway.t import all_fake, fake_mode
 
 _TIMM = "needs `timm`"
 _CONFIG = "default config doesn't build, also in real mode"
-_ALT = alt_bool_fake_mode  # init calls `.item()`
 
 
 def _head(auto: type, model_type: str, mode=fake_mode, fail: str | None = None):
     "A head, a model type it maps to, the fake mode to build in, why it fails if it does."
 
     marks = [pytest.mark.xfail(reason=fail, strict=True)] if fail else []
-    return pytest.param(auto, model_type, mode, id=auto.__name__.removeprefix("AutoModelFor"), marks=marks)
+    return pytest.param(
+        auto,
+        model_type,
+        mode,
+        id=auto.__name__.removeprefix("AutoModelFor"),
+        marks=marks,
+    )
 
 
 def _heads():
     "Every `AutoModelFor*` head."
 
-    yield _head(transformers.AutoModelForAudioClassification, "audio-spectrogram-transformer")
+    yield _head(
+        transformers.AutoModelForAudioClassification, "audio-spectrogram-transformer"
+    )
     yield _head(transformers.AutoModelForAudioFrameClassification, "data2vec-audio")
     yield _head(transformers.AutoModelForAudioTokenization, "liquid_codec")
     yield _head(transformers.AutoModelForAudioXVector, "data2vec-audio")
@@ -33,12 +40,20 @@ def _heads():
     yield _head(transformers.AutoModelForDecision, "jev")
     yield _head(transformers.AutoModelForDepthEstimation, "dpt")
     yield _head(transformers.AutoModelForDocumentQuestionAnswering, "layoutlm")
-    yield _head(transformers.AutoModelForImageClassification, "vit", mode=_ALT)
+    yield _head(
+        transformers.AutoModelForImageClassification, "vit", mode=alt_bool_fake_mode
+    )
     yield _head(transformers.AutoModelForImageMatting, "vitmatte", fail=_CONFIG)
     yield _head(transformers.AutoModelForImageSegmentation, "detr", fail=_TIMM)
     yield _head(transformers.AutoModelForImageTextToText, "cosmos3_edge")
-    yield _head(transformers.AutoModelForImageToImage, "swin2sr", mode=_ALT)
-    yield _head(transformers.AutoModelForInstanceSegmentation, "rf_detr", mode=_ALT)
+    yield _head(
+        transformers.AutoModelForImageToImage, "swin2sr", mode=alt_bool_fake_mode
+    )
+    yield _head(
+        transformers.AutoModelForInstanceSegmentation,
+        "rf_detr",
+        mode=alt_bool_fake_mode,
+    )
     yield _head(transformers.AutoModelForKeypointDetection, "superpoint")
     yield _head(transformers.AutoModelForKeypointMatching, "efficientloftr")
     yield _head(transformers.AutoModelForMaskGeneration, "sam")
@@ -47,10 +62,14 @@ def _heads():
     yield _head(transformers.AutoModelForMultimodalLM, "cosmos3_edge")
     yield _head(transformers.AutoModelForMultipleChoice, "bert")
     yield _head(transformers.AutoModelForNextSentencePrediction, "bert")
-    yield _head(transformers.AutoModelForNormalEstimation, "tipsv2_dpt", mode=_ALT)
+    yield _head(
+        transformers.AutoModelForNormalEstimation, "tipsv2_dpt", mode=alt_bool_fake_mode
+    )
     yield _head(transformers.AutoModelForObjectDetection, "d_fine")
     yield _head(transformers.AutoModelForPointmapEstimation, "sapiens2", fail=_CONFIG)
-    yield _head(transformers.AutoModelForPoseEstimation, "vitpose", mode=_ALT)
+    yield _head(
+        transformers.AutoModelForPoseEstimation, "vitpose", mode=alt_bool_fake_mode
+    )
     yield _head(transformers.AutoModelForPreTraining, "bert")
     yield _head(transformers.AutoModelForQuestionAnswering, "bert")
     yield _head(transformers.AutoModelForRNNT, "nemotron3_5_asr")
@@ -60,14 +79,20 @@ def _heads():
     yield _head(transformers.AutoModelForSpeechSeq2Seq, "whisper")
     yield _head(transformers.AutoModelForTDT, "parakeet_tdt")
     yield _head(transformers.AutoModelForTableQuestionAnswering, "tapas")
-    yield _head(transformers.AutoModelForTableRecognition, "slanext", fail="can't swap `Linear.weight` in fake mode")
+    yield _head(
+        transformers.AutoModelForTableRecognition,
+        "slanext",
+        fail="can't swap `Linear.weight` in fake mode",
+    )
     yield _head(transformers.AutoModelForTextEncoding, "bert")
     yield _head(transformers.AutoModelForTextRecognition, "pp_ocrv5_mobile_rec")
     yield _head(transformers.AutoModelForTextToSpectrogram, "fastspeech2_conformer")
     yield _head(transformers.AutoModelForTextToWaveform, "bark")
     yield _head(transformers.AutoModelForTimeSeriesPrediction, "timesfm")
     yield _head(transformers.AutoModelForTokenClassification, "bert")
-    yield _head(transformers.AutoModelForUniversalSegmentation, "mask2former", fail=_TIMM)
+    yield _head(
+        transformers.AutoModelForUniversalSegmentation, "mask2former", fail=_TIMM
+    )
     yield _head(transformers.AutoModelForVideoClassification, "videomae")
     yield _head(transformers.AutoModelForVisualQuestionAnswering, "vilt")
     yield _head(transformers.AutoModelForZeroShotImageClassification, "clip")
@@ -90,7 +115,9 @@ def test_all_heads():
 @pytest.mark.parametrize("auto, model_type, mode", _heads())
 def test_fake(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
-    model, tokenizer = from_fake_pretrained(str(tmp_path), Autos(auto, _NoTokenizer, mode))
+    model, tokenizer = from_fake_pretrained(
+        str(tmp_path), Autos(auto, _NoTokenizer, mode)
+    )
 
     assert auto._model_mapping[type(model.config)] is type(model)
     assert all_fake(list(model.parameters()))
@@ -100,11 +127,15 @@ def test_fake(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
 def test_tokenizer(tmp_path: pathlib.Path):
     transformers.BertConfig(vocab_size=8).save_pretrained(tmp_path)
     vocab = tmp_path / "vocab.txt"
-    vocab.write_text("\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "hi", "a", "b"]))
+    vocab.write_text(
+        "\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "hi", "a", "b"])
+    )
     transformers.BertTokenizer(str(vocab)).save_pretrained(tmp_path)
 
     _, tokenizer = from_fake_pretrained(
         str(tmp_path),
-        Autos(transformers.AutoModelForSequenceClassification, transformers.AutoTokenizer),
+        Autos(
+            transformers.AutoModelForSequenceClassification, transformers.AutoTokenizer
+        ),
     )
     assert tokenizer("hi")["input_ids"] == [2, 5, 3]
