@@ -178,29 +178,31 @@ def _ids(config, *shape: int):
 def _inputs(auto: type, config) -> dict:
     "Fake `forward` kwargs, the required keys of `HEAD_RULES[auto]`'s input."
 
-    name = auto.__name__.removeprefix("AutoModelFor")
     special = {
-        "MultipleChoice": lambda: {"input_ids": _ids(config, B, 2, L)},
-        "VideoClassification": lambda: {
+        T.AutoModelForMultipleChoice: lambda: {"input_ids": _ids(config, B, 2, L)},
+        T.AutoModelForVideoClassification: lambda: {
             "pixel_values": _image(config, B, _cfg(config, "num_frames", 16))
         },
-        "KeypointMatching": lambda: {"pixel_values": _image(config, B, 2)},
-        "AudioTokenization": lambda: {"input_values": torch.rand(B, 1, 16_000)},
-        "SpeechSeq2Seq": lambda: {
+        T.AutoModelForKeypointMatching: lambda: {"pixel_values": _image(config, B, 2)},
+        T.AutoModelForAudioTokenization: lambda: {
+            "input_values": torch.rand(B, 1, 16_000)
+        },
+        T.AutoModelForSpeechSeq2Seq: lambda: {
             "input_features": torch.rand(B, config.num_mel_bins, 3000),
             "decoder_input_ids": _ids(config, B, 4),
         },
-        "TableQuestionAnswering": lambda: {
+        T.AutoModelForTableQuestionAnswering: lambda: {
             "input_ids": _ids(config, B, L),
             "token_type_ids": torch.zeros(B, L, 7, dtype=torch.long),
         },
-        "DocumentQuestionAnswering": lambda: {
+        T.AutoModelForDocumentQuestionAnswering: lambda: {
             "input_ids": _ids(config, B, L),
             "bbox": torch.zeros(B, L, 4, dtype=torch.long),
         },
     }
-    if name in special:
-        return special[name]()
+
+    if auto in special:
+        return special[auto]()
 
     sig = HEAD_RULES[auto](config)
     common = {
