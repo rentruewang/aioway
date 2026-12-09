@@ -82,12 +82,13 @@ def _bitokens(config) -> PureDomain:
     return seq(int_range_domain(0, _vocab(config) - 1), AxisOrdering.SPATIAL)
 
 
-def _text(ids: PureDomain, **more: PureDomain) -> DictDomain:
-    "A tokenizer's output: `input_ids`, optional `attention_mask`."
+def _text(
+    ids: PureDomain, optional: dict[str, PureDomain] | None = None, **more: PureDomain
+) -> DictDomain:
+    "A tokenizer's output: `input_ids`, optional `attention_mask` (+ `optional`)."
 
-    return dict_domain(
-        {"input_ids": ids, **more}, optional={"attention_mask": mask_domain()}
-    )
+    opt = {"attention_mask": mask_domain(), **(optional or {})}
+    return dict_domain({"input_ids": ids, **more}, optional=opt)
 
 
 def _pixels(**more: PureDomain) -> DictDomain:
@@ -141,7 +142,9 @@ def _pool_tokens(config) -> HeadSignIO:
 @HEAD_RULES.register_type(T.AutoModelForNextSentencePrediction)
 def _next_sentence(config) -> HeadSignIO:
     out = _st(logits=dist_domain(2))
-    return HeadSignIO(_text(_tokens(config)), out)
+    types = seq(int_range_domain(0, 1), AxisOrdering.SPATIAL)
+    ins = _text(_bitokens(config), optional={"token_type_ids": types})
+    return HeadSignIO(ins, out)
 
 
 @HEAD_RULES.register_type(T.AutoModelForImageClassification)
@@ -199,14 +202,20 @@ def _vlm(config) -> HeadSignIO:
 @HEAD_RULES.register_type(T.AutoModelForSeq2SeqLM)
 def _seq2seq(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
-    ins = _text(_tokens(config), decoder_input_ids=_tokens(config))
+    ins = _text(
+        _tokens(config),
+        decoder_input_ids=_tokens(config),
+        optional={"decoder_attention_mask": mask_domain()},
+    )
     return HeadSignIO(ins, out)
 
 
 @HEAD_RULES.register_type(T.AutoModelForSpeechSeq2Seq)
 def _speech2text(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
-    spec = spectrogram_domain(config.num_mel_bins, 16_000)
+    # Whisper `num_mel_bins`, Speech2Text `input_feat_per_channel`.
+    n_mels = getattr(config, "num_mel_bins", None) or config.input_feat_per_channel
+    spec = spectrogram_domain(n_mels, 16_000)
     ins = dict_domain(
         {"input_features": spec, "decoder_input_ids": _tokens(config)},
         optional={
@@ -232,9 +241,15 @@ def _frame_cls(config) -> HeadSignIO:
 # SetOp: list -> padded set ====
 
 
+def _det_classes(config) -> int:
+    # Softmax DETRs add a no-object class; the rest (focal / sigmoid, e.g. RT-DETR) don't.
+    no_object = config.model_type in ("detr", "table-transformer", "yolos")
+    return config.num_labels + no_object
+
+
 @HEAD_RULES.register_type(T.AutoModelForObjectDetection)
 def _detection(config) -> HeadSignIO:
-    slot = _st(logits=dist_domain(config.num_labels + 1), pred_boxes=boxes_domain())
+    slot = _st(logits=dist_domain(_det_classes(config)), pred_boxes=boxes_domain())
     # Config names vary per model (DETR `num_queries`, YOLOS `num_detection_tokens`).
     q = getattr(config, "num_queries", None) or getattr(
         config, "num_detection_tokens", -1
@@ -301,18 +316,21 @@ def _depth(config) -> HeadSignIO:
 
 @HEAD_RULES.register_type(T.AutoModelForNormalEstimation)
 def _normals(config) -> HeadSignIO:
-    return HeadSignIO(_pixels(), _st(normals=image_domain()))
+    # `[3, H, W]` unit vectors.
+    return HeadSignIO(_pixels(), _st(normals=seq(_grid(), length=3)))
 
 
 @HEAD_RULES.register_type(T.AutoModelForPointmapEstimation)
 def _pointmap(config) -> HeadSignIO:
-    return HeadSignIO(_pixels(), _st(pointmaps=image_domain()))
+    # `[3, H, W]` XYZ.
+    return HeadSignIO(_pixels(), _st(pointmaps=seq(_grid(), length=3)))
 
 
 @HEAD_RULES.register_type(T.AutoModelForImageMatting)
 def _matting(config) -> HeadSignIO:
-    # `pixel_values` = image + trimap channels.
-    return HeadSignIO(_pixels(), _st(alphas=image_domain()))
+    # `pixel_values` = RGB + trimap `[4, H, W]`; `alphas` `[1, H, W]`.
+    ins = dict_domain({"pixel_values": seq(_grid(), length=4)})
+    return HeadSignIO(ins, _st(alphas=seq(_grid(), length=1)))
 
 
 @HEAD_RULES.register_type(T.AutoModelForSemanticSegmentation)
@@ -402,7 +420,7 @@ def _codec(config) -> HeadSignIO:
 
 @HEAD_RULES.register_type((T.AutoModelForRNNT, T.AutoModelForTDT))
 def _transducer(config) -> HeadSignIO:
-    # ? NeMo layout `[frames, bins]`; blank is inside `vocab_size`.
+    # NeMo layout `[frames, bins]`; blank is inside `vocab_size`.
     ins = dict_domain(
         {
             "input_features": seq(_vec(), AxisOrdering.TEMPORAL),
@@ -410,7 +428,10 @@ def _transducer(config) -> HeadSignIO:
         },
         optional={"attention_mask": mask_domain()},
     )
-    return HeadSignIO(ins, _st(logits=float_tensor_domain()))
+    # Joint `[frames, U, V]`; TDT appends duration logits to the vocab ones.
+    width = _vocab(config) + len(getattr(config, "durations", ()))
+    joint = seq(seq(_vec(width), AxisOrdering.TEMPORAL), AxisOrdering.TEMPORAL)
+    return HeadSignIO(ins, _st(logits=joint))
 
 
 @HEAD_RULES.register_type(T.AutoModelForTextToSpectrogram)
