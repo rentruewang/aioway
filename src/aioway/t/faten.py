@@ -101,7 +101,7 @@ def _is_repeat_interleave(thunk: TorchDispThunk) -> bool:
 @FATEN_RULES.register_adhoc(_is_repeat_interleave)
 def _repeat_interleave(thunk: TorchDispThunk) -> torch.Tensor:
     # Data dependent. Placeholder: each repeated once, like `.item()`'s one.
-    (repeats,) = thunk.args
+    [repeats] = thunk.args
     return repeats.new_empty(repeats.numel())
 
 
