@@ -41,7 +41,11 @@ class HfFwdOp(PureOp):
     """
 
     x: Op
+    "The input e.g. BatchEncoding as an object not unpacked signautre."
+
     model: nn.Module = dcls.field(kw_only=True)
+    "The huggingface module."
+
     head: type = dcls.field(kw_only=True)
     "The `AutoModelFor*` class, e.g. from `Autos.model`."
 
@@ -50,7 +54,7 @@ class HfFwdOp(PureOp):
         if (rule := HEAD_RULES.get(self.head)) is None:
             raise OpDomainMismatch(f"{self.head.__name__} has no signature yet")
 
-        return rule(getattr(self.model, "config"))
+        return rule(self.model.config)
 
     @property
     @typing.override
@@ -62,8 +66,11 @@ class HfFwdOp(PureOp):
         return self.sig.output
 
     @typing.override
-    def execute(self) -> typing.Any:
+    def execute(self) -> td.TensorDict:
         level, st = self.sig.inner_most_domain_level()
+
+        # Skip using `.bind` because it checks the argument.
+        # Basically this allows missing keys. `x` unpacked here.
         params = inspect.signature(self.model.forward).parameters
         out = self.model(**{k: v for k, v in self.x().items() if k in params})
 
