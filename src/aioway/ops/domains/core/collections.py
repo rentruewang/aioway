@@ -1,14 +1,14 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch)."
+"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch). Plus `StepsDomain`, the effect tuple."
 
 import abc
 import typing
 from collections import abc as cabc
 
-from .domains import Domain, InvalidValueForDomain, PureDomain
+from .domains import Domain, EffectDomain, InvalidValueForDomain, PureDomain
 
-__all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
+__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "StepsDomain"]
 
 
 class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
@@ -91,3 +91,29 @@ class DictDomain(CollectionDomain[dict]):
             raise InvalidValueForDomain(f"Expected a dict, got {type(obj)=}.")
 
         return obj
+
+
+class StepsDomain(EffectDomain[tuple]):
+    "An effect tuple, items in any domain (may be `UnitDomain`), keys `'0'`, `'1'`, ... E.g. `GatherOp`."
+
+    domains: tuple[Domain, ...]
+    "The domain of each item."
+
+    def __str__(self) -> str:
+        return "Steps(" + ", ".join(str(d) for d in self.domains) + ")"
+
+    @property
+    def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
+        return {str(i): d for i, d in enumerate(self.domains)}
+
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
+        return [EffectDomain()]
+
+    def check(self, obj: tuple, /) -> None:
+        if not isinstance(obj, tuple) or len(obj) != len(self.domains):
+            raise InvalidValueForDomain(
+                f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
+            )
+
+        for domain, item in zip(self.domains, obj):
+            domain.check(item)

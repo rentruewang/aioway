@@ -8,10 +8,10 @@ from collections import abc as cabc
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, UnitDomain
+from .domains import Domain, EffectDomain, PureDomain, UnitDomain
 lazy from .execs import executor
 
-__all__ = ["Op", "ExprOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "PureOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -108,6 +108,11 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         return tuple(gen())
 
+    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
+        "Extra run order between `__deps__`, as `(before, after)` edges, on top of data dependencies. Default none."
+
+        return ()
+
     @abc.abstractmethod
     def execute(self) -> T:
         """
@@ -130,28 +135,40 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield self
 
 
-class ExprOp[T = typing.Any](Op[T], abc.ABC):
+class PureOp[T = typing.Any](Op[T], abc.ABC):
     """
-    An `Op` that computes a (non null) value.
-    """
-
-
-class EffectOp(Op[None], abc.ABC):
-    """
-    An `Op` that only has effects, e.g. a backward or an optimizer step.
-
-    The effects must only touch the `Op`'s own deps.
-    Its output is `None` (`UnitDomain`), depend on it to run after it.
+    An `Op` that computes a value from pure inputs only. Deps run in any order.
     """
 
-    @typing.final
     @typing.override
-    def _infer_domain(self) -> UnitDomain:
+    def _static_check_domain(self) -> None:
+        for dep in self.__deps__:
+            if not isinstance(dep.__domain__, PureDomain):
+                raise OpDomainMismatch(f"pure op got an effect: {dep.__domain__}")
+
+        super()._static_check_domain()
+
+
+class EffectOp[T = None](Op[T], abc.ABC):
+    """
+    An `Op` with effects, e.g. a backward or an optimizer step. Accepts any input, outputs an `EffectDomain`.
+
+    The effects must only touch the `Op`'s own deps. Deps run in order.
+    Default output is `None` (`UnitDomain`), depend on it to run after it.
+    """
+
+    @typing.override
+    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
+        deps = self.__deps__
+        return tuple(zip(deps, deps[1:]))
+
+    @typing.override
+    def _infer_domain(self) -> EffectDomain:
         return UnitDomain()
 
     @abc.abstractmethod
     @typing.override
-    def execute(self) -> None:
+    def execute(self) -> T:
         raise NotImplementedError
 
 

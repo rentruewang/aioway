@@ -134,6 +134,11 @@ def _topo_sort(op: Op) -> list[Op]:
     # Build the dependency graph on the ids.
     graph = {i: [id(dep) for dep in node.__deps__] for i, node in ops.items()}
 
+    # Extra run order: `before` runs before `after`.
+    for node in ops.values():
+        for before, after in node.__order__():
+            graph[id(after)].append(id(before))
+
     # Sort.
     return [ops[i] for i in graphlib.TopologicalSorter(graph).static_order()]
 

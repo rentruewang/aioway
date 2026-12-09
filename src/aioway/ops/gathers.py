@@ -5,13 +5,13 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, PureDomain, StepsDomain, TupleDomain
-from .ops import ExprOp, Op
+from .domains import AnyDomain, Domain, StepsDomain
+from .ops import EffectOp, Op
 
 __all__ = ["GatherOp"]
 
 
-class GatherOp(ExprOp[tuple]):
+class GatherOp(EffectOp[tuple]):
     """
     Run `ops` in order, and return their values as a tuple.
 
@@ -28,13 +28,8 @@ class GatherOp(ExprOp[tuple]):
         return [AnyDomain() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> TupleDomain | StepsDomain:
-        domains = tuple(op.__domain__ for op in self.ops)
-        pures = tuple(d for d in domains if isinstance(d, PureDomain))
-        if len(pures) == len(domains):
-            return TupleDomain(pures)
-        else:
-            return StepsDomain(domains)
+    def _infer_domain(self) -> StepsDomain:
+        return StepsDomain(tuple(op.__domain__ for op in self.ops))
 
     @typing.override
     def execute(self) -> tuple:

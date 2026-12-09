@@ -12,7 +12,7 @@ from aioway._utils import AnyDict, any_dict
 
 from .domains import PureDomain
 from .execs import OpExec, executor, set_executor
-from .ops import ExprOp, Op
+from .ops import PureOp, Op
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module
@@ -199,7 +199,7 @@ class OpFuncEnv(OpExec):
         return iter(self.bounded.arguments)
 
 
-class FuncInputOp[T](ExprOp[T]):
+class FuncInputOp[T](PureOp[T]):
     param: Param
     "The parameter that is associated with the input."
 

@@ -22,9 +22,9 @@ from .extends import Refines, SearchExtends
 __all__ = [
     "Domain",
     "InvalidValueForDomain",
-    "NotNullDomain",
     "PureDomain",
     "KindDomain",
+    "EffectDomain",
     "UnitDomain",
     "AnyDomain",
 ]
@@ -123,19 +123,23 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
         """
 
 
-class NotNullDomain[T = typing.Any](Domain[T]):
+class PureDomain[T = typing.Any](Domain[T]):
     """
-    Any non null value, i.e. a container whose leaves are tensors or `None` (from effects).
+    Any effect free value, i.e. a tensor container.
+    The base of the data domains.
     """
 
     def __str__(self) -> str:
-        return "NOT_NULL"
+        return "PURE"
 
     def check(self, obj: T, /) -> None:
-        if not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(
-                f"Not a tensor or none container: {type(obj)=}."
-            )
+        if not is_tensor_container(obj):
+            raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
+
+        self.check_type(obj)
+
+        if has_real(obj):
+            self.check_data(obj)
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -179,28 +183,6 @@ class NotNullDomain[T = typing.Any](Domain[T]):
         raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
 
 
-class PureDomain[T = typing.Any](NotNullDomain[T]):
-    """
-    Any effect free value, i.e. a tensor container.
-    The base of the data domains.
-    """
-
-    def __str__(self) -> str:
-        return "PURE"
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [NotNullDomain()]
-
-    def check(self, obj: T, /) -> None:
-        if not is_tensor_container(obj):
-            raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
-
-        self.check_type(obj)
-
-        if has_real(obj):
-            self.check_data(obj)
-
-
 class KindDomain[T = typing.Any](PureDomain[T]):
     """
     The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
@@ -222,7 +204,7 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         return None
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
-        if isinstance(domain, AnyDomain) or type(domain) in (PureDomain, NotNullDomain):
+        if isinstance(domain, AnyDomain) or type(domain) is PureDomain:
             return True
 
         if not isinstance(domain, KindDomain):
@@ -248,13 +230,29 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         self.refine.check_data(obj)
 
 
-class UnitDomain(Domain[None]):
+class EffectDomain[T = typing.Any](Domain[T]):
+    """
+    The output of an `EffectOp`: deps run in order. Contagious: anything depending on it is an effect.
+    """
+
+    def __str__(self) -> str:
+        return "EFFECT"
+
+    def check(self, obj: T, /) -> None:
+        if obj is not None and not is_tensor_or_none_container(obj):
+            raise InvalidValueForDomain(f"Not a tensor or none container: {type(obj)=}.")
+
+
+class UnitDomain(EffectDomain[None]):
     """
     Only `None`. The domain of `EffectOp`s, which only have effects.
     """
 
     def __str__(self) -> str:
         return "UNIT"
+
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
+        return [EffectDomain()]
 
     def check(self, obj: None, /) -> None:
         if obj is not None:
@@ -267,7 +265,7 @@ class UnitDomain(Domain[None]):
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
-    Either `NotNullDomain` or `UnitDomain`.
+    Either `PureDomain` or `EffectDomain`.
     """
 
     def __str__(self) -> str:
@@ -277,4 +275,4 @@ class AnyDomain(Domain):
         if obj is None:
             return
 
-        NotNullDomain().check(obj)
+        EffectDomain().check(obj)
