@@ -15,7 +15,7 @@ from aioway._pytrees.compat import register_pytree_node
 from aioway.ops.domains import Domain
 from aioway.ops.ops import Op, OpDomainMismatch, PureOp
 
-from .rules import HEAD_RULES, HeadSig
+from .rules import HEAD_RULES, HeadSignIO
 
 __all__ = ["HfFwdOp"]
 
@@ -46,7 +46,7 @@ class HfFwdOp(PureOp):
     "The `AutoModelFor*` class, e.g. from `Autos.model`."
 
     @property
-    def sig(self) -> HeadSig:
+    def sig(self) -> HeadSignIO:
         if (rule := HEAD_RULES.get(self.head)) is None:
             raise OpDomainMismatch(f"{self.head.__name__} has no signature yet")
 
