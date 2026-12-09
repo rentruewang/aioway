@@ -70,15 +70,25 @@ class TupleDomain(CollectionDomain[tuple]):
         return {str(i): item for i, item in enumerate(obj)}
 
 
-class DictDomain(CollectionDomain[dict]):
-    "A plain dict with exactly these str keys. Loose, unlike the homogeneous `TDictDomain`."
+class DictDomain(CollectionDomain[cabc.Mapping]):
+    """
+    A mapping (e.g. `dict`, HF `BatchEncoding`) with these str keys. Loose, unlike the homogeneous `TDictDomain`.
+    `optional` keys are checked if present, other keys are allowed.
+    """
 
     fields: frozendict[str, PureDomain]
-    "The domain of each key."
+    "The domain of each required key."
+
+    optional: frozendict[str, PureDomain] = frozendict()
+    "The domain of each optional key, checked if present."
 
     def __post_init__(self) -> None:
-        if not all(isinstance(d, PureDomain) for d in self.fields.values()):
+        domains = [*self.fields.values(), *self.optional.values()]
+        if not all(isinstance(d, PureDomain) for d in domains):
             raise ValueError(f"Values must be `PureDomain`s. Got {self.fields=}.")
+
+        if both := self.fields.keys() & self.optional.keys():
+            raise ValueError(f"Keys both required and optional: {sorted(both)}.")
 
     def __str__(self) -> str:
         return "{" + ", ".join(f"{k}: {v}" for k, v in self.fields.items()) + "}"
@@ -87,9 +97,32 @@ class DictDomain(CollectionDomain[dict]):
     def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
         return self.fields
 
-    def _items(self, obj: dict, /) -> cabc.Mapping[str, typing.Any]:
-        if not isinstance(obj, dict):
-            raise InvalidValueForDomain(f"Expected a dict, got {type(obj)=}.")
+    def check_type(self, obj: cabc.Mapping, /) -> None:
+        PureDomain.check_type(self, obj)
+        items = self._items(obj)
+
+        # Missing required.
+        if missing := self.fields.keys() - items.keys():
+            raise InvalidValueForDomain(f"missing keys {sorted(missing)}")
+
+        for key, domain in self._present(items):
+            domain.check_type(items[key])
+
+    def check_data(self, obj: cabc.Mapping, /) -> None:
+        items = self._items(obj)
+
+        for key, domain in self._present(items):
+            domain.check_data(items[key])
+
+    def _present(self, items: cabc.Mapping) -> list[tuple[str, PureDomain]]:
+        "Required keys, and the optional keys present in `items`."
+
+        opt = [(k, d) for k, d in self.optional.items() if k in items]
+        return [*self.fields.items(), *opt]
+
+    def _items(self, obj: cabc.Mapping, /) -> cabc.Mapping[str, typing.Any]:
+        if not isinstance(obj, cabc.Mapping):
+            raise InvalidValueForDomain(f"Expected a mapping, got {type(obj)=}.")
 
         return obj
 

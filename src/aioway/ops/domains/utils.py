@@ -92,10 +92,14 @@ def tdict_domain(fields: cabc.Mapping[str, PureDomain], /) -> TDictDomain:
     return TDictDomain.from_mapping(fields)
 
 
-def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
-    "A plain (loose) dict with exactly these keys. Not homogeneous, see `tdict_domain`."
+def dict_domain(
+    fields: cabc.Mapping[str, PureDomain],
+    /,
+    optional: cabc.Mapping[str, PureDomain] = frozendict(),
+) -> DictDomain:
+    "A (loose) mapping with these keys, `optional` ones checked if present. Not homogeneous, see `tdict_domain`."
 
-    return DictDomain(frozendict(fields))
+    return DictDomain(frozendict(fields), frozendict(optional))
 
 
 def tuple_domain(*domains: PureDomain) -> TupleDomain:

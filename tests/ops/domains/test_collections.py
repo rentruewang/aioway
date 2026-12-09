@@ -4,7 +4,6 @@ import typing
 from collections import abc as cabc
 
 import pytest
-import tensordict as td
 import torch
 
 from aioway.ops import (
@@ -40,20 +39,28 @@ def test_tuple_bad(obj):
     assert obj not in tuple_domain(F, I)
 
 
-def test_dict_ok():
-    assert {"a": torch.rand(2)} in dict_domain({"a": F})
+@pytest.mark.parametrize(
+    "obj",
+    [
+        {"a": torch.rand(2)},
+        {"a": torch.rand(2), "b": torch.arange(2)},
+        {"a": torch.rand(2), "c": torch.rand(3)},
+    ],
+)
+def test_dict_ok(obj):
+    assert obj in dict_domain({"a": F}, optional={"b": I})
 
 
 @pytest.mark.parametrize(
     "obj",
     [
         {},
+        {"b": torch.arange(2)},
         {"a": torch.rand(2), "b": torch.rand(2)},
-        td.TensorDict(a=torch.rand(2)),
     ],
 )
 def test_dict_bad(obj):
-    assert obj not in dict_domain({"a": F})
+    assert obj not in dict_domain({"a": F}, optional={"b": I})
 
 
 def test_sub():

@@ -3,7 +3,7 @@
 import torch
 from torch import nn
 
-from aioway.t import RouteFatenMode, fake_flop_counter, fake_mem_tracker, fake_mode
+from aioway.t import fake_flop_counter, fake_mem_tracker, route_faten_mode
 
 
 def _peak(mt) -> int:
@@ -11,15 +11,35 @@ def _peak(mt) -> int:
 
 
 def test_nonzero_worst_case():
-    with fake_mode(), RouteFatenMode().activate():
+    with route_faten_mode():
         out = torch.nonzero(torch.zeros(4, 3))
 
     assert out.shape == (12, 2)
     assert out.dtype == torch.long
 
 
+def test_unique_worst_case():
+    with route_faten_mode():
+        x = torch.zeros(4, 3)
+        out, inverse, counts = torch.unique(x, return_inverse=True, return_counts=True)
+
+    assert out.shape == (12,)
+    assert inverse.shape == (4, 3)
+    assert counts.shape == (12,)
+
+
+def test_repeat_interleave_placeholder():
+    with route_faten_mode():
+        repeats = torch.ones(4, dtype=torch.long)
+        out = torch.repeat_interleave(repeats)
+        rows = torch.zeros(4, 3).repeat_interleave(repeats, dim=0)
+
+    assert out.shape == (4,)
+    assert rows.shape == (4, 3)
+
+
 def test_bool_mask_worst_case():
-    with fake_mode(), RouteFatenMode().activate():
+    with route_faten_mode():
         x = torch.zeros(4, 3, 5)
         full = x[torch.zeros(4, 3, dtype=torch.bool)]
         cols = x[:, torch.zeros(3, dtype=torch.bool)]
@@ -29,14 +49,14 @@ def test_bool_mask_worst_case():
 
 
 def test_int_index():
-    with fake_mode(), RouteFatenMode().activate():
+    with route_faten_mode():
         out = torch.zeros(4, 3)[torch.zeros(2, dtype=torch.long)]
 
     assert out.shape == (2, 3)
 
 
 def test_item_placeholder():
-    with fake_mode(), RouteFatenMode().activate():
+    with route_faten_mode():
         out = torch.zeros(()).item()
 
     assert out == 1.0
