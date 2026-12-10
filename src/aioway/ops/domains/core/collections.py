@@ -8,14 +8,22 @@ from collections import abc as cabc
 
 from .domains import Domain, InvalidValueForDomain, NotNullDomain, ShapeMixin
 
-__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "check_exact_items", "check_optional_items"]
+__all__ = [
+    "CollectionDomain",
+    "TupleDomain",
+    "DictDomain",
+    "check_exact_items",
+    "check_optional_items",
+]
 
 
 class CollectionDomain[T = typing.Any](ShapeMixin, Domain[T], abc.ABC):
     "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
-        not_null = all(d.is_sub(NotNullDomain()) for d in self.__domain_fields__.values())
+        not_null = all(
+            d.is_sub(NotNullDomain()) for d in self.__domain_fields__.values()
+        )
         return [NotNullDomain()] if not_null else []
 
     @property
@@ -107,7 +115,9 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
 # Check utils ====
 
 
-def check_exact_items(items: cabc.Mapping[str, typing.Any], fields: cabc.Mapping[str, Domain]) -> None:
+def check_exact_items(
+    items: cabc.Mapping[str, typing.Any], fields: cabc.Mapping[str, Domain]
+) -> None:
     "`items` has exactly the keys of `fields`, each item `check_type`d by its domain."
 
     if items.keys() != fields.keys():
