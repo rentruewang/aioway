@@ -195,7 +195,16 @@ def _qa(config) -> HeadSignIO:
 @HEAD_RULES.register_type((T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM))
 def _vlm(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
-    return HeadSignIO(_text(_tokens(config), pixel_values=image_domain()), out)
+    # Layout per model: LLaVA `[C, H, W]`; Qwen-VL / Cosmos flattened patches `[N, C * p * p]` (+ grid).
+    ins = _text(
+        _tokens(config),
+        optional={
+            "image_grid_thw": seq(_ints(), length=3),
+            "mm_token_type_ids": seq(int_range_domain(0, 2), AxisOrdering.TEMPORAL),
+        },
+        pixel_values=image_domain() | _vec(),
+    )
+    return HeadSignIO(ins, out)
 
 
 @HEAD_RULES.register_type(T.AutoModelForSeq2SeqLM)
@@ -472,6 +481,13 @@ def _panoptic(config) -> HeadSignIO:
     (T.AutoModelForUniversalSegmentation, T.AutoModelForInstanceSegmentation)
 )
 def _mask_queries(config) -> HeadSignIO:
+    if config.model_type == "rf_detr":
+        # RF-DETR (sigmoid): DETR-style boxes + masks, no no-object class.
+        slot = _st(
+            logits=_labels(config), pred_boxes=boxes_domain(), pred_masks=_grid()
+        )
+        return HeadSignIO(_pixels(), padded_set_domain(slot, _queries(config)))
+
     slot = _st(
         class_queries_logits=dist_domain(config.num_labels + 1),
         masks_queries_logits=_grid(),
@@ -514,6 +530,26 @@ def _zero_shot_det(config) -> HeadSignIO:
     return HeadSignIO(ins, padded_set_domain(slot))
 
 
-# Not registered:
-# - Decision (`jev`): `forward` returns a bare tensor, no fields to key.
-# - TextToWaveform (`bark`): no `forward`, only `generate`.
+@HEAD_RULES.register_type(T.AutoModelForDecision)
+def _decision(config) -> HeadSignIO:
+    # Jev: a batch of ONE prompt; per mark (1-indexed token position) a question
+    # with `num_options` options scored from the row `offsets[question type]` on.
+    # `forward` returns a bare tensor: all options' logits, flat (ragged per question).
+    ins = dict_domain(
+        {
+            "input_ids": _tokens(config),
+            "marks": seq(_ints()),
+            "num_options": seq(_ints()),
+            "question_type_ids": seq(int_range_domain(0, 2)),
+        }
+    )
+    return HeadSignIO(ins, float_tensor_domain())
+
+
+@HEAD_RULES.register_type(T.AutoModelForTextToWaveform)
+def _text_to_wave(config) -> HeadSignIO:
+    # VITS-style: tokens -> padded waveform `[S]` (true lengths in `sequence_lengths`).
+    # Not bark (no `forward`, only `generate`); omni / musicgen take more inputs.
+    sr = getattr(config, "sampling_rate", 16_000)
+    ins = _text(_tokens(config), optional={"speaker_id": _ints()})
+    return HeadSignIO(ins, _st(waveform=wave_domain(sr)))
