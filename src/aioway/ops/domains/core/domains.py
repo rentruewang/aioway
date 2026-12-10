@@ -18,6 +18,7 @@ from aioway.t import (
 )
 
 from .extends import Refines, SearchExtends
+lazy from .logics import AndDomain, NotDomain, OrDomain
 
 __all__ = [
     "Domain",
@@ -52,6 +53,21 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
     For instance, images, videos, texts, trees etc.
     """
+
+    def __and__(self, other: Domain, /) -> Domain:
+        "Valid for both, see `AndDomain`."
+
+        return AndDomain(_flatten(AndDomain, self) + _flatten(AndDomain, other))
+
+    def __or__(self, other: Domain, /) -> Domain:
+        "Valid for either, see `OrDomain`."
+
+        return OrDomain(_flatten(OrDomain, self) + _flatten(OrDomain, other))
+
+    def __invert__(self) -> Domain:
+        "Valid if this rejects it, see `NotDomain`."
+
+        return NotDomain(self)
 
     def __contains__(self, value: T) -> bool:
         try:
@@ -266,3 +282,13 @@ class AnyDomain(Domain):
 def _check_tensors(obj: typing.Any) -> None:
     if not is_tensor_container(obj):
         raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
+
+
+def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domain, ...]:
+    "`(a & b) & c` -> parts `(a, b, c)`, same for `|`, at any depth."
+
+    if type(domain) is not cls:
+        assert isinstance(domain, Domain)
+        return (domain,)
+
+    return tuple(part for d in domain.domains for part in _flatten(cls, d))
