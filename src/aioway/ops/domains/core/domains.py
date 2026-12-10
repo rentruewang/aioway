@@ -57,12 +57,12 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
     def __and__(self, other: Domain, /) -> Domain:
         "Valid for both, see `AndDomain`."
 
-        return AndDomain(_flat(AndDomain, self) + _flat(AndDomain, other))
+        return AndDomain(_flatten(AndDomain, self) + _flatten(AndDomain, other))
 
     def __or__(self, other: Domain, /) -> Domain:
         "Valid for either, see `OrDomain`."
 
-        return OrDomain(_flat(OrDomain, self) + _flat(OrDomain, other))
+        return OrDomain(_flatten(OrDomain, self) + _flatten(OrDomain, other))
 
     def __invert__(self) -> Domain:
         "Valid if this rejects it, see `NotDomain`."
@@ -284,7 +284,11 @@ def _check_tensors(obj: typing.Any) -> None:
         raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
 
 
-def _flat(cls: type, domain: typing.Any) -> tuple:
-    "`(a & b) & c` -> parts `(a, b, c)`, same for `|`."
+def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domain, ...]:
+    "`(a & b) & c` -> parts `(a, b, c)`, same for `|`, at any depth."
 
-    return domain.domains if type(domain) is cls else (domain,)
+    if type(domain) is not cls:
+        assert isinstance(domain, Domain)
+        return (domain,)
+
+    return tuple(part for d in domain.domains for part in _flatten(cls, d))
