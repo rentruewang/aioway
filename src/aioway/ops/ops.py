@@ -2,7 +2,7 @@
 
 import abc
 import dataclasses as dcls
-import functools as ft
+import functools
 import typing
 from collections import abc as cabc
 
@@ -123,12 +123,14 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
                 raise OpDomainMismatch(f"order edge not in deps: {edge}")
         return order
 
-    @ft.cached_property
+    @functools.cached_property
     @typing.final
     def __pure__(self) -> bool:
         "No order (effect) here, and all deps are pure."
 
-        return self.__order__() is NotImplemented and all(dep.__pure__ for dep in self.__deps__)
+        return self.__order__() is NotImplemented and all(
+            dep.__pure__ for dep in self.__deps__
+        )
 
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."

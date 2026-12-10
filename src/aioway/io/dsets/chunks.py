@@ -8,7 +8,7 @@ import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.ops import Domain, OpFunc, PureDomain, OpFuncEnv, set_executor
+from aioway.ops import Domain, OpFunc, OpFuncEnv, PureDomain, set_executor
 from aioway.t import t_map_leaves
 
 from .dsets import IdxDset

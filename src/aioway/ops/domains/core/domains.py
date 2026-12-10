@@ -161,7 +161,9 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
         """
 
         if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(f"Not a tensor or none container: {type(obj)=}.")
+            raise InvalidValueForDomain(
+                f"Not a tensor or none container: {type(obj)=}."
+            )
 
     def check_data(self, obj: T, /) -> None:
         """

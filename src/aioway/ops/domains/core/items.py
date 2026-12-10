@@ -15,7 +15,7 @@ import torch
 
 from aioway.t import DTypeFamily, parse_attr, tcol_to_tdict
 
-from .domains import InvalidValueForDomain, KindDomain, Domain, PureDomain
+from .domains import Domain, InvalidValueForDomain, KindDomain, PureDomain
 from .extends import Fields, Refine, TypeReq
 
 __all__ = [

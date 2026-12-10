@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from .domains import ItemDomain, Domain, tensor_domain, PureDomain
+from .domains import Domain, ItemDomain, PureDomain, tensor_domain
 from .ops import PureOp
 
 __all__ = ["ValueOp", "TensorOp"]
