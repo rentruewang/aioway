@@ -5,7 +5,7 @@
 import typing
 
 from aioway._utils import RegRuleList, reg_rule_list
-from aioway.ops.ops import EffectOp, Op
+from aioway.ops.ops import Op, is_effect
 
 lazy from .codes import VarName
 
@@ -34,7 +34,7 @@ def _return(it: LhsItem) -> str:
 
 
 # Effects return `None`, no LHS.
-@LHS_RULES.register_adhoc(lambda it: isinstance(it.op, EffectOp))
+@LHS_RULES.register_adhoc(lambda it: is_effect(it.op))
 def _effect(it: LhsItem) -> str:
     return ""
 

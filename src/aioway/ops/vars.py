@@ -6,12 +6,12 @@ from collections import abc as cabc
 import torch
 
 from .domains import Domain, ItemDomain, NotNullDomain, tensor_domain
-from .ops import PureOp
+from .ops import Op
 
 __all__ = ["ValueOp", "TensorOp"]
 
 
-class ValueOp[T](PureOp[T]):
+class ValueOp[T](Op[T]):
     """
     The `Op` that wraps any value.
     """
@@ -38,7 +38,7 @@ class ValueOp[T](PureOp[T]):
         return ()
 
 
-class TensorOp(PureOp[torch.Tensor]):
+class TensorOp(Op[torch.Tensor]):
     """
     The `Op` that just holds a `torch.Tensor`.
     """

@@ -240,7 +240,7 @@ class KindDomain[T = typing.Any](ShapeMixin, Domain[T]):
 
 class UnitDomain(Domain[None]):
     """
-    Only `None`. The domain of `EffectOp`s, which only have effects.
+    Only `None`. The domain of effect `Op`s, which only have effects.
     """
 
     def __str__(self) -> str:

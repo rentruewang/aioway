@@ -10,7 +10,7 @@ import torch
 from torch import nn
 
 from .domains import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
-from .ops import Op, PureOp
+from .ops import Op
 from .scores import ScoreOp
 from .thunks import ModuleOp
 
@@ -226,9 +226,7 @@ def wrap_nn_op(module: nn.Module, /, *inputs: Op) -> SupportedModuleOp:
 # Unary ====
 
 
-class _UnaryModuleOpMixin[M: nn.Module](
-    SupportedModuleOp, PureOp[torch.Tensor], abc.ABC
-):
+class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, Op[torch.Tensor], abc.ABC):
     """
     A `nn.Module` applied to one input: `(input: tensor) -> tensor`.
     """

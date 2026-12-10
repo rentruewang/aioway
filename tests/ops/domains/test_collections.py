@@ -7,11 +7,12 @@ import pytest
 import torch
 
 from aioway.ops import (
-    EffectOp,
     GatherOp,
     NotNullDomain,
+    Op,
     TensorOp,
     TupleDomain,
+    UnitDomain,
     dict_domain,
     float_tensor_domain,
     int_range_domain,
@@ -69,10 +70,16 @@ def test_sub():
     assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
 
 
-class Noop(EffectOp):
+class Noop(Op):
     @property
     def __required_domains__(self) -> cabc.Sequence[typing.Any]:
         return []
+
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return ()
+
+    def _infer_domain(self) -> UnitDomain:
+        return UnitDomain()
 
     def execute(self) -> None:
         return None

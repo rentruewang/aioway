@@ -9,10 +9,10 @@ from collections import abc as cabc
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, UnitDomain
+from .domains import Domain
 lazy from .execs import executor
 
-__all__ = ["Op", "PureOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -97,7 +97,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     def __pure__(self) -> bool:
         "No order (effect) here, and all deps are pure."
 
-        return self._self_pure and all(dep.__pure__ for dep in self.__deps__)
+        return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
 
     def _static_check_domain(self) -> None:
         """
@@ -133,10 +133,6 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    @property
-    def _self_pure(self) -> bool:
-        return self.__order__() is NotImplemented
-
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
 
@@ -164,41 +160,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield self
 
 
-class PureOp[T = typing.Any](Op[T], abc.ABC):
-    """
-    An `Op` that computes a value from pure inputs only. Deps run in any order.
-    """
+def is_effect(op: Op) -> bool:
+    "`op` itself is an effect (defines an `__order__`), not just downstream of one."
 
-    @typing.override
-    def _static_check_domain(self) -> None:
-        for dep in self.__deps__:
-            if not dep.__pure__:
-                raise OpDomainMismatch(f"pure op got an effect: {dep}")
-
-        super()._static_check_domain()
-
-
-class EffectOp[T = None](Op[T], abc.ABC):
-    """
-    An `Op` with effects, e.g. a backward or an optimizer step. Accepts any input, outputs a `UnitDomain`.
-
-    The effects must only touch the `Op`'s own deps. Deps run in order.
-    Default output is `None` (`UnitDomain`), depend on it to run after it.
-    """
-
-    @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
-        deps = self.__deps__
-        return tuple(zip(deps, deps[1:]))
-
-    @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
-
-    @abc.abstractmethod
-    @typing.override
-    def execute(self) -> T:
-        raise NotImplementedError
+    return op.__order__() is not NotImplemented
 
 
 @dcls.dataclass(frozen=True)

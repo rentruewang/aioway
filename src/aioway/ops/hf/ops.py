@@ -13,7 +13,7 @@ from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
 from aioway.ops.domains import Domain
-from aioway.ops.ops import Op, OpDomainMismatch, PureOp
+from aioway.ops.ops import Op, OpDomainMismatch
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -34,7 +34,7 @@ _register_dict(T.BatchEncoding)
 _register_dict(T.BatchFeature)
 
 
-class HfFwdOp(PureOp):
+class HfFwdOp(Op):
     """
     An HF head's `forward` on `x`, a dict of `forward` kwargs (e.g. a tokenizer's `BatchEncoding`).
     Keys `forward` doesn't take are dropped. Contract from `HEAD_RULES[head]`.
