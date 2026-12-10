@@ -17,7 +17,6 @@ from aioway.ops import (
     HfFwdOp,
     HfGenOp,
     ValueOp,
-    from_fake_pretrained,
     hf_fake_mode,
     hf_faten_rules,
 )
@@ -142,9 +141,7 @@ def test_all_heads():
 @pytest.mark.parametrize("auto, model_type, mode, forward", _heads())
 def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, mode, forward):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
-    model, tokenizer = from_fake_pretrained(
-        str(tmp_path), Autos(auto, _NoTokenizer), mode
-    )
+    model, tokenizer = Autos(auto, _NoTokenizer, mode).from_pretrained(str(tmp_path))
 
     assert auto._model_mapping[type(model.config)] is type(model)
     assert all_fake(list(model.parameters()))
@@ -159,10 +156,8 @@ def test_tokenizer(tmp_path: pathlib.Path):
     )
     T.BertTokenizer(str(vocab)).save_pretrained(tmp_path)
 
-    _, tokenizer = from_fake_pretrained(
-        str(tmp_path),
-        Autos(T.AutoModelForSequenceClassification, T.AutoTokenizer),
-    )
+    autos = Autos(T.AutoModelForSequenceClassification, T.AutoTokenizer)
+    _, tokenizer = autos.from_pretrained(str(tmp_path))
     assert tokenizer("hi")["input_ids"] == [2, 5, 3]
 
 
