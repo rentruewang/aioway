@@ -62,40 +62,6 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    def _static_check_domain(self) -> None:
-        """
-        Check the domains of `__deps__` against `__required_domains__`.
-
-        A sub domain is a match.
-        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
-
-        Raises:
-            OpDomainMismatch: if neither a sub domain nor a super domain.
-        """
-
-        deps, required = self.__deps__, self.__required_domains__
-
-        if len(deps) != len(required):
-            raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
-
-        for dep, req in zip(deps, required):
-            actual = dep.__domain__
-
-            # For `<=` case, it's legal.
-            # For `>` case, need a run time check, so, not now.
-            if actual.is_sub(req) or req.is_sub(actual):
-                continue
-
-            raise OpDomainMismatch(f"expected {req}, got {actual}")
-
-    @abc.abstractmethod
-    def _infer_domain(self) -> Domain:
-        """
-        The output domain, given that `_static_check_domain` passed.
-        """
-
-        raise NotImplementedError
-
     @property
     def __deps__(self) -> tuple[Op, ...]:
         """
@@ -129,6 +95,40 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         "No order (effect) here, and all deps are pure."
 
         return self._self_pure and all(dep.__pure__ for dep in self.__deps__)
+
+    def _static_check_domain(self) -> None:
+        """
+        Check the domains of `__deps__` against `__required_domains__`.
+
+        A sub domain is a match.
+        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
+
+        Raises:
+            OpDomainMismatch: if neither a sub domain nor a super domain.
+        """
+
+        deps, required = self.__deps__, self.__required_domains__
+
+        if len(deps) != len(required):
+            raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
+
+        for dep, req in zip(deps, required):
+            actual = dep.__domain__
+
+            # For `<=` case, it's legal.
+            # For `>` case, need a run time check, so, not now.
+            if actual.is_sub(req) or req.is_sub(actual):
+                continue
+
+            raise OpDomainMismatch(f"expected {req}, got {actual}")
+
+    @abc.abstractmethod
+    def _infer_domain(self) -> Domain:
+        """
+        The output domain, given that `_static_check_domain` passed.
+        """
+
+        raise NotImplementedError
 
     @property
     def _self_pure(self) -> bool:
