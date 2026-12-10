@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Loose collections: a plain tuple / dict, NOT homogeneous (no shared batch). Pure if all items are."
+"Loose collections: a plain tuple / dict, NOT homogeneous (no shared batch). Not null if all items are."
 
 import abc
 import typing
@@ -8,15 +8,15 @@ from collections import abc as cabc
 
 from .domains import Domain, InvalidValueForDomain, NotNullDomain, ShapeMixin
 
-__all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
+__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "check_exact_items", "check_optional_items"]
 
 
 class CollectionDomain[T = typing.Any](ShapeMixin, Domain[T], abc.ABC):
     "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
-        pure = all(d.is_sub(NotNullDomain()) for d in self.__domain_fields__.values())
-        return [NotNullDomain()] if pure else []
+        not_null = all(d.is_sub(NotNullDomain()) for d in self.__domain_fields__.values())
+        return [NotNullDomain()] if not_null else []
 
     @property
     @abc.abstractmethod
@@ -30,15 +30,7 @@ class CollectionDomain[T = typing.Any](ShapeMixin, Domain[T], abc.ABC):
         raise NotImplementedError
 
     def check_type(self, obj: T, /) -> None:
-        super().check_type(obj)
-        items = self._items(obj)
-        fields = self.__domain_fields__
-
-        if items.keys() != fields.keys():
-            raise InvalidValueForDomain(f"keys {list(items)}, expected {list(fields)}")
-
-        for key, domain in fields.items():
-            domain.check_type(items[key])
+        check_exact_items(self._items(obj), self.__domain_fields__)
 
     def check_data(self, obj: T, /) -> None:
         items = self._items(obj)
@@ -91,15 +83,7 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
         return self.fields
 
     def check_type(self, obj: cabc.Mapping, /) -> None:
-        Domain.check_type(self, obj)
-        items = self._items(obj)
-
-        # Missing required.
-        if missing := self.fields.keys() - items.keys():
-            raise InvalidValueForDomain(f"missing keys {sorted(missing)}")
-
-        for key, domain in self._present(items):
-            domain.check_type(items[key])
+        check_optional_items(self._items(obj), self.fields, self.optional)
 
     def check_data(self, obj: cabc.Mapping, /) -> None:
         items = self._items(obj)
@@ -118,3 +102,31 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
             raise InvalidValueForDomain(f"Expected a mapping, got {type(obj)=}.")
 
         return obj
+
+
+# Check utils ====
+
+
+def check_exact_items(items: cabc.Mapping[str, typing.Any], fields: cabc.Mapping[str, Domain]) -> None:
+    "`items` has exactly the keys of `fields`, each item `check_type`d by its domain."
+
+    if items.keys() != fields.keys():
+        raise InvalidValueForDomain(f"keys {list(items)}, expected {list(fields)}")
+
+    for key, domain in fields.items():
+        domain.check_type(items[key])
+
+
+def check_optional_items(
+    items: cabc.Mapping[str, typing.Any],
+    fields: cabc.Mapping[str, Domain],
+    optional: cabc.Mapping[str, Domain],
+) -> None:
+    "`items` has all keys of `fields`, `optional` keys checked if present, other keys allowed."
+
+    if missing := fields.keys() - items.keys():
+        raise InvalidValueForDomain(f"missing keys {sorted(missing)}")
+
+    for key, domain in [*fields.items(), *optional.items()]:
+        if key in items:
+            domain.check_type(items[key])
