@@ -322,6 +322,23 @@ def test_fake_forward(
 
 
 @pytest.mark.parametrize(
+    "auto, model_type",
+    [
+        # Same head, a different output layout than the init test's model.
+        (T.AutoModelForUniversalSegmentation, "detr"),
+    ],
+)
+def test_fake_forward_detr(auto: type, model_type: str):
+    with hf_fake_mode():
+        model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
+        inputs = _inputs(auto, model.config)
+        op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
+        out = op()
+
+    op.__domain__.check(out)
+
+
+@pytest.mark.parametrize(
     "pixels, ok",
     [
         (torch.rand(2, 3, 8, 8), True),  # LLaVA `[B, C, H, W]`.
