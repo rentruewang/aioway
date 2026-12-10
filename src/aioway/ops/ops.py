@@ -2,16 +2,17 @@
 
 import abc
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, EffectDomain, PureDomain, UnitDomain
+from .domains import Domain
 lazy from .execs import executor
 
-__all__ = ["Op", "PureOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -61,6 +62,43 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
+    @property
+    def __deps__(self) -> tuple[Op, ...]:
+        """
+        The `Op`s that this current expression depends on, each appears once.
+        This is found automatically by default.
+        """
+
+        def gen():
+            for fo in _field_ops(self):
+                yield from fo.ops
+
+        return tuple(gen())
+
+    @typing.final
+    def __order__(self) -> tuple[tuple[Op, Op], ...]:
+        """
+        Extra run order between `__deps__`, as `(before, after)` edges.
+        `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
+        """
+
+        # No order, pure.
+        if (order := self._effect_order()) is NotImplemented:
+            return NotImplemented
+
+        ids = {id(dep) for dep in self.__deps__}
+        for edge in order:
+            if not all(id(op) in ids for op in edge):
+                raise OpDomainMismatch(f"order edge not in deps: {edge}")
+        return order
+
+    @functools.cached_property
+    @typing.final
+    def __pure__(self) -> bool:
+        "No order (effect) here, and all deps are pure."
+
+        return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
+
     def _static_check_domain(self) -> None:
         """
         Check the domains of `__deps__` against `__required_domains__`.
@@ -95,23 +133,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    @property
-    def __deps__(self) -> tuple[Op, ...]:
-        """
-        The `Op`s that this current expression depends on, each appears once.
-        This is found automatically by default.
-        """
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
 
-        def gen():
-            for fo in _field_ops(self):
-                yield from fo.ops
-
-        return tuple(gen())
-
-    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
-        "Extra run order between `__deps__`, as `(before, after)` edges, on top of data dependencies. Default none."
-
-        return ()
+        return NotImplemented
 
     @abc.abstractmethod
     def execute(self) -> T:
@@ -135,41 +160,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield self
 
 
-class PureOp[T = typing.Any](Op[T], abc.ABC):
-    """
-    An `Op` that computes a value from pure inputs only. Deps run in any order.
-    """
+def is_effect(op: Op) -> bool:
+    "`op` itself is an effect (defines an `__order__`), not just downstream of one."
 
-    @typing.override
-    def _static_check_domain(self) -> None:
-        for dep in self.__deps__:
-            if not isinstance(dep.__domain__, PureDomain):
-                raise OpDomainMismatch(f"pure op got an effect: {dep.__domain__}")
-
-        super()._static_check_domain()
-
-
-class EffectOp[T = None](Op[T], abc.ABC):
-    """
-    An `Op` with effects, e.g. a backward or an optimizer step. Accepts any input, outputs an `EffectDomain`.
-
-    The effects must only touch the `Op`'s own deps. Deps run in order.
-    Default output is `None` (`UnitDomain`), depend on it to run after it.
-    """
-
-    @typing.override
-    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
-        deps = self.__deps__
-        return tuple(zip(deps, deps[1:]))
-
-    @typing.override
-    def _infer_domain(self) -> EffectDomain:
-        return UnitDomain()
-
-    @abc.abstractmethod
-    @typing.override
-    def execute(self) -> T:
-        raise NotImplementedError
+    return op.__order__() is not NotImplemented
 
 
 @dcls.dataclass(frozen=True)

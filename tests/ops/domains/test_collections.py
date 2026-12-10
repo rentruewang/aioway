@@ -7,12 +7,12 @@ import pytest
 import torch
 
 from aioway.ops import (
-    EffectOp,
-    EffectTupleDomain,
     GatherOp,
-    PureDomain,
+    NotNullDomain,
+    Op,
     TensorOp,
     TupleDomain,
+    UnitDomain,
     dict_domain,
     float_tensor_domain,
     int_range_domain,
@@ -65,20 +65,21 @@ def test_dict_bad(obj):
 
 def test_sub():
     assert tuple_domain(int_range_domain(0, 9)).is_sub(tuple_domain(I))
-    assert tuple_domain(I).is_sub(PureDomain())
+    assert tuple_domain(I).is_sub(NotNullDomain())
     assert not tuple_domain(I).is_sub(tuple_domain(I, I))
     assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
 
 
-def test_not_effect():
-    assert not tuple_domain(F).is_sub(EffectTupleDomain((F,)))
-    assert not EffectTupleDomain((F,)).is_sub(tuple_domain(F))
-
-
-class Noop(EffectOp):
+class Noop(Op):
     @property
     def __required_domains__(self) -> cabc.Sequence[typing.Any]:
         return []
+
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return ()
+
+    def _infer_domain(self) -> UnitDomain:
+        return UnitDomain()
 
     def execute(self) -> None:
         return None
@@ -87,4 +88,5 @@ class Noop(EffectOp):
 def test_gather():
     pure = TensorOp(torch.rand(2))
     assert isinstance(GatherOp((pure, pure)).__domain__, TupleDomain)
-    assert isinstance(GatherOp((pure, Noop())).__domain__, EffectTupleDomain)
+    assert GatherOp((pure, pure)).__pure__
+    assert not GatherOp((pure, Noop())).__pure__

@@ -10,9 +10,9 @@ from torch import nn
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
 
-from .domains import PureDomain
+from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
-from .ops import Op, PureOp
+from .ops import Op
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module
@@ -199,20 +199,20 @@ class OpFuncEnv(OpExec):
         return iter(self.bounded.arguments)
 
 
-class FuncInputOp[T](PureOp[T]):
+class FuncInputOp[T](Op[T]):
     param: Param
     "The parameter that is associated with the input."
 
-    domain: PureDomain = dcls.field(default_factory=PureDomain)
+    domain: Domain = dcls.field(default_factory=NotNullDomain)
     "The domain field."
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
+    def _infer_domain(self) -> Domain:
         return self.domain
 
     @property

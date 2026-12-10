@@ -22,9 +22,9 @@ from .extends import Refines, SearchExtends
 __all__ = [
     "Domain",
     "InvalidValueForDomain",
-    "PureDomain",
+    "NotNullDomain",
+    "ShapeMixin",
     "KindDomain",
-    "EffectDomain",
     "UnitDomain",
     "AnyDomain",
 ]
@@ -117,8 +117,13 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
     def check_type(self, obj: T, /) -> None:
         """
-        Checks that can be run on fake values.
+        Checks that can be run on fake values. Default: a tensor or none container.
         """
+
+        if obj is not None and not is_tensor_or_none_container(obj):
+            raise InvalidValueForDomain(
+                f"Not a tensor or none container: {type(obj)=}."
+            )
 
     def check_data(self, obj: T, /) -> None:
         """
@@ -126,18 +131,8 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
         """
 
 
-class PureDomain[T = typing.Any](Domain[T]):
-    """
-    Any effect free value, i.e. a tensor container.
-    The base of the data domains.
-    """
-
-    def __str__(self) -> str:
-        return "PURE"
-
-    def check_type(self, obj: T, /) -> None:
-        if not is_tensor_container(obj):
-            raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
+class ShapeMixin:
+    "Shape related methods of a `Domain`, for tensor containers. E.g. `UnitDomain` has no shape."
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -181,7 +176,17 @@ class PureDomain[T = typing.Any](Domain[T]):
         raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
 
 
-class KindDomain[T = typing.Any](PureDomain[T]):
+class NotNullDomain(ShapeMixin, Domain):
+    "Any tensor container (no `None`s)."
+
+    def __str__(self) -> str:
+        return "NOT_NULL"
+
+    def check_type(self, obj, /) -> None:
+        _check_tensors(obj)
+
+
+class KindDomain[T = typing.Any](ShapeMixin, Domain[T]):
     """
     The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
     Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
@@ -196,13 +201,16 @@ class KindDomain[T = typing.Any](PureDomain[T]):
 
         return ShapeGlob.empty()
 
+    def check_type(self, obj: T, /) -> None:
+        _check_tensors(obj)
+
     def _peel(self) -> KindDomain | None:
         "The level inside, if this level can leak into the batch (seq / set)."
 
         return None
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
-        if isinstance(domain, AnyDomain) or type(domain) is PureDomain:
+        if isinstance(domain, AnyDomain) or type(domain) is NotNullDomain:
             return True
 
         if not isinstance(domain, KindDomain):
@@ -230,31 +238,13 @@ class KindDomain[T = typing.Any](PureDomain[T]):
         self.refine.check_data(obj)
 
 
-class EffectDomain[T = typing.Any](Domain[T]):
+class UnitDomain(Domain[None]):
     """
-    The output of an `EffectOp`: deps run in order. Contagious: anything depending on it is an effect.
-    """
-
-    def __str__(self) -> str:
-        return "EFFECT"
-
-    def check_type(self, obj: T, /) -> None:
-        if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(
-                f"Not a tensor or none container: {type(obj)=}."
-            )
-
-
-class UnitDomain(EffectDomain[None]):
-    """
-    Only `None`. The domain of `EffectOp`s, which only have effects.
+    Only `None`. The domain of effect `Op`s, which only have effects.
     """
 
     def __str__(self) -> str:
         return "UNIT"
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [EffectDomain()]
 
     def check_type(self, obj: None, /) -> None:
         if obj is not None:
@@ -267,11 +257,12 @@ class UnitDomain(EffectDomain[None]):
 class AnyDomain(Domain):
     """
     Accepts any value. The top of the `Domain` hierarchy.
-    Either `PureDomain` or `EffectDomain`.
     """
 
     def __str__(self) -> str:
         return "ANY"
 
-    def check_type(self, obj, /) -> None:
-        EffectDomain().check_type(obj)
+
+def _check_tensors(obj: typing.Any) -> None:
+    if not is_tensor_container(obj):
+        raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")

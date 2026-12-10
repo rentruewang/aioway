@@ -136,7 +136,9 @@ def _topo_sort(op: Op) -> list[Op]:
 
     # Extra run order: `before` runs before `after`.
     for node in ops.values():
-        for before, after in node.__order__():
+        if (order := node.__order__()) is NotImplemented:
+            continue
+        for before, after in order:
             graph[id(after)].append(id(before))
 
     # Sort.

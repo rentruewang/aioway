@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`EffectOp`s for training: backward and optimizer step."
+"Effect `Op`s for training: backward and optimizer step."
 
 import typing
 from collections import abc as cabc
@@ -10,12 +10,12 @@ from torch import nn, optim
 from torch.nn import utils as nn_utils
 
 from .domains import Domain, UnitDomain, tensor_domain
-from .ops import EffectOp, Op
+from .ops import Op
 
 __all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]
 
 
-class BackwardOp(EffectOp):
+class BackwardOp(Op):
     """
     Set `module`'s parameter grads to `None`, then backward from `loss`.
     """
@@ -32,16 +32,24 @@ class BackwardOp(EffectOp):
         return [tensor_domain()]
 
     @typing.override
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return _chain(self.__deps__)
+
+    @typing.override
+    def _infer_domain(self) -> Domain:
+        return UnitDomain()
+
+    @typing.override
     def execute(self) -> None:
         _backward(self.loss(), self.module)
 
 
-class ClipGradNormOp(EffectOp):
+class ClipGradNormOp(Op):
     """
     Clip `module`'s gradient norm to `max_norm`, after `backward`.
     """
 
-    backward: EffectOp
+    backward: Op
     "The backward to run after (explicit edge)."
 
     module: nn.Module
@@ -56,17 +64,25 @@ class ClipGradNormOp(EffectOp):
         return [UnitDomain()]
 
     @typing.override
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return _chain(self.__deps__)
+
+    @typing.override
+    def _infer_domain(self) -> Domain:
+        return UnitDomain()
+
+    @typing.override
     def execute(self) -> None:
         self.backward()
         nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
 
 
-class StepOp(EffectOp):
+class StepOp(Op):
     """
     Step the optimizer, after `backward`.
     """
 
-    backward: EffectOp
+    backward: Op
     "The backward to run after (explicit edge)."
 
     optimizer: optim.Optimizer
@@ -78,12 +94,20 @@ class StepOp(EffectOp):
         return [UnitDomain()]
 
     @typing.override
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return _chain(self.__deps__)
+
+    @typing.override
+    def _infer_domain(self) -> Domain:
+        return UnitDomain()
+
+    @typing.override
     def execute(self) -> None:
         self.backward()
         self.optimizer.step()
 
 
-class TrainStepOp(EffectOp):
+class TrainStepOp(Op):
     """
     One training step on a batch: `BackwardOp` then `StepOp`, fused.
     """
@@ -103,6 +127,14 @@ class TrainStepOp(EffectOp):
         return [tensor_domain()]
 
     @typing.override
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return _chain(self.__deps__)
+
+    @typing.override
+    def _infer_domain(self) -> Domain:
+        return UnitDomain()
+
+    @typing.override
     def execute(self) -> None:
         _backward(self.loss(), self.module)
         self.optimizer.step()
@@ -113,3 +145,9 @@ def _backward(loss: torch.Tensor, module: nn.Module) -> None:
         param.grad = None
 
     loss.backward()
+
+
+def _chain(deps: tuple[Op, ...]) -> tuple[tuple[Op, Op], ...]:
+    "Deps run in order."
+
+    return tuple(zip(deps, deps[1:]))

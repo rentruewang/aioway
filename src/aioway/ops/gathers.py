@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, EffectTupleDomain, PureDomain, TupleDomain
+from .domains import AnyDomain, Domain, TupleDomain
 from .ops import Op
 
 __all__ = ["GatherOp"]
@@ -14,7 +14,7 @@ __all__ = ["GatherOp"]
 class GatherOp(Op[tuple]):
     """
     Run `ops`, and return their values as a tuple.
-    Pure (`TupleDomain`) if all `ops` are pure, else an effect (`EffectTupleDomain`).
+    A `TupleDomain`, pure if all `ops` are.
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any domain is accepted, including `UnitDomain` (effects).
@@ -33,14 +33,8 @@ class GatherOp(Op[tuple]):
         return [AnyDomain() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> TupleDomain | EffectTupleDomain:
-        domains = tuple(op.__domain__ for op in self.ops)
-        pures = tuple(d for d in domains if isinstance(d, PureDomain))
-
-        if len(pures) == len(domains):
-            return TupleDomain(pures)
-        else:
-            return EffectTupleDomain(domains)
+    def _infer_domain(self) -> TupleDomain:
+        return TupleDomain(tuple(op.__domain__ for op in self.ops))
 
     @typing.override
     def execute(self) -> tuple:

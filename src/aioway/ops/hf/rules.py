@@ -13,7 +13,6 @@ from aioway.ops.domains import (
     DictDomain,
     Domain,
     ListKindDomain,
-    PureDomain,
     TDictDomain,
     boxes_domain,
     dict_domain,
@@ -74,16 +73,16 @@ def _vocab(config) -> int:
     return config.get_text_config().vocab_size
 
 
-def _tokens(config) -> PureDomain:
+def _tokens(config) -> Domain:
     return tokens_domain(_vocab(config))
 
 
-def _bitokens(config) -> PureDomain:
+def _bitokens(config) -> Domain:
     return seq(int_range_domain(0, _vocab(config) - 1), AxisOrdering.SPATIAL)
 
 
 def _text(
-    ids: PureDomain, optional: dict[str, PureDomain] | None = None, **more: PureDomain
+    ids: Domain, optional: dict[str, Domain] | None = None, **more: Domain
 ) -> DictDomain:
     "A tokenizer's output: `input_ids`, optional `attention_mask` (+ `optional`)."
 
@@ -91,7 +90,7 @@ def _text(
     return dict_domain({"input_ids": ids, **more}, optional=opt)
 
 
-def _pixels(**more: PureDomain) -> DictDomain:
+def _pixels(**more: Domain) -> DictDomain:
     "An image processor's output: `pixel_values`, optional `pixel_mask`."
 
     return dict_domain(
@@ -109,21 +108,21 @@ def _wave() -> DictDomain:
     )
 
 
-def _st(**fields: PureDomain) -> PureDomain:
+def _st(**fields: Domain) -> Domain:
     return tdict_domain(fields)
 
 
-def _vec(n: int = -1) -> PureDomain:
+def _vec(n: int = -1) -> Domain:
     "A float vector `[n]`, e.g. an embedding."
 
     return seq(float_tensor_domain(), length=n)
 
 
-def _ints() -> PureDomain:
+def _ints() -> Domain:
     return int_range_domain(0, 2**31 - 1)
 
 
-def _labels(config) -> PureDomain:
+def _labels(config) -> Domain:
     return dist_domain(config.num_labels)
 
 
@@ -305,7 +304,7 @@ def _pretraining(config) -> HeadSignIO:
 # Dense: image -> grid, pool with the grid as the field ====
 
 
-def _grid() -> PureDomain:
+def _grid() -> Domain:
     return grid_domain(float_tensor_domain())
 
 
