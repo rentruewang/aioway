@@ -8,12 +8,12 @@ import typing
 import torch
 
 from .domains import ItemDomain, float_tensor_domain
-from .ops import ExprOp
+from .ops import Op
 
 __all__ = ["ScoreOp"]
 
 
-class ScoreOp(ExprOp[torch.Tensor], abc.ABC):
+class ScoreOp(Op[torch.Tensor], abc.ABC):
     """
     How bad a prediction is (a loss), or how good (a metric): tensors in, a number out.
     """

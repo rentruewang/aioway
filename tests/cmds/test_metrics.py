@@ -27,9 +27,9 @@ from aioway.cmds import (
 )
 from aioway.cmds.metrics._utils import as_buffer
 from aioway.ops import (
+    Domain,
     InvalidValueForDomain,
     Pair,
-    PureDomain,
     float_tensor_domain,
     tensor_domain,
 )
@@ -67,11 +67,11 @@ class _CountMetric(Metric[torch.Tensor, torch.Tensor]):
         self.count = as_buffer(torch.tensor(0))
 
     @typing.override
-    def _input_domain(self) -> PureDomain[torch.Tensor]:
+    def _input_domain(self) -> Domain:
         return tensor_domain()
 
     @typing.override
-    def _output_domain(self) -> PureDomain[torch.Tensor]:
+    def _output_domain(self) -> Domain:
         return tensor_domain()
 
     @typing.override
@@ -87,7 +87,7 @@ class _WrongOutputMetric(_CountMetric):
     "Ad hoc: claims a float score, but computes an int count."
 
     @typing.override
-    def _output_domain(self) -> PureDomain[torch.Tensor]:
+    def _output_domain(self) -> Domain:
         return float_tensor_domain()
 
 

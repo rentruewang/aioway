@@ -11,7 +11,7 @@ from aioway.ops import (
     CallOp,
     ClipGradNormOp,
     FuncInputOp,
-    PureDomain,
+    NotNullDomain,
     RhsItem,
     StepOp,
     TrainStepOp,
@@ -23,7 +23,7 @@ def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
     loss = CallOp(
-        torch.sum, (FuncInputOp(param=Param.build("x"), domain=PureDomain()),), {}
+        torch.sum, (FuncInputOp(param=Param.build("x"), domain=NotNullDomain()),), {}
     )
     backward = BackwardOp(loss, net)
     return loss, [

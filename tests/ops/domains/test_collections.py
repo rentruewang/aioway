@@ -4,16 +4,15 @@ import typing
 from collections import abc as cabc
 
 import pytest
-import tensordict as td
 import torch
 
 from aioway.ops import (
-    EffectOp,
     GatherOp,
-    PureDomain,
-    StepsDomain,
+    NotNullDomain,
+    Op,
     TensorOp,
     TupleDomain,
+    UnitDomain,
     dict_domain,
     float_tensor_domain,
     int_range_domain,
@@ -40,38 +39,47 @@ def test_tuple_bad(obj):
     assert obj not in tuple_domain(F, I)
 
 
-def test_dict_ok():
-    assert {"a": torch.rand(2)} in dict_domain({"a": F})
+@pytest.mark.parametrize(
+    "obj",
+    [
+        {"a": torch.rand(2)},
+        {"a": torch.rand(2), "b": torch.arange(2)},
+        {"a": torch.rand(2), "c": torch.rand(3)},
+    ],
+)
+def test_dict_ok(obj):
+    assert obj in dict_domain({"a": F}, optional={"b": I})
 
 
 @pytest.mark.parametrize(
     "obj",
     [
         {},
+        {"b": torch.arange(2)},
         {"a": torch.rand(2), "b": torch.rand(2)},
-        td.TensorDict(a=torch.rand(2)),
     ],
 )
 def test_dict_bad(obj):
-    assert obj not in dict_domain({"a": F})
+    assert obj not in dict_domain({"a": F}, optional={"b": I})
 
 
 def test_sub():
     assert tuple_domain(int_range_domain(0, 9)).is_sub(tuple_domain(I))
-    assert tuple_domain(I).is_sub(PureDomain())
+    assert tuple_domain(I).is_sub(NotNullDomain())
     assert not tuple_domain(I).is_sub(tuple_domain(I, I))
     assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
 
 
-def test_not_steps():
-    assert not tuple_domain(F).is_sub(StepsDomain((F,)))
-    assert not StepsDomain((F,)).is_sub(tuple_domain(F))
-
-
-class Noop(EffectOp):
+class Noop(Op):
     @property
     def __required_domains__(self) -> cabc.Sequence[typing.Any]:
         return []
+
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        return ()
+
+    def _infer_domain(self) -> UnitDomain:
+        return UnitDomain()
 
     def execute(self) -> None:
         return None
@@ -80,4 +88,5 @@ class Noop(EffectOp):
 def test_gather():
     pure = TensorOp(torch.rand(2))
     assert isinstance(GatherOp((pure, pure)).__domain__, TupleDomain)
-    assert isinstance(GatherOp((pure, Noop())).__domain__, StepsDomain)
+    assert GatherOp((pure, pure)).__pure__
+    assert not GatherOp((pure, Noop())).__pure__

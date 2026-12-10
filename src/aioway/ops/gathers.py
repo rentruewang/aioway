@@ -5,18 +5,23 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, PureDomain, StepsDomain, TupleDomain
-from .ops import ExprOp, Op
+from .domains import AnyDomain, Domain, TupleDomain
+from .ops import Op
 
 __all__ = ["GatherOp"]
 
 
-class GatherOp(ExprOp[tuple]):
+class GatherOp(Op[tuple]):
     """
-    Run `ops` in order, and return their values as a tuple.
+    Run `ops`, and return their values as a tuple.
+    A `TupleDomain`, pure if all `ops` are.
 
+    Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any domain is accepted, including `UnitDomain` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
+
+    Todo:
+        Considering a new base for it (mixed pure / effect), for now plain `Op`.
     """
 
     ops: tuple[Op, ...]
@@ -28,13 +33,8 @@ class GatherOp(ExprOp[tuple]):
         return [AnyDomain() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> TupleDomain | StepsDomain:
-        domains = tuple(op.__domain__ for op in self.ops)
-        pures = tuple(d for d in domains if isinstance(d, PureDomain))
-        if len(pures) == len(domains):
-            return TupleDomain(pures)
-        else:
-            return StepsDomain(domains)
+    def _infer_domain(self) -> TupleDomain:
+        return TupleDomain(tuple(op.__domain__ for op in self.ops))
 
     @typing.override
     def execute(self) -> tuple:

@@ -10,13 +10,13 @@ from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
-from .domains import PureDomain
-from .ops import ExprOp
+from .domains import Domain, NotNullDomain
+from .ops import Op
 
 __all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "NnModuleRule"]
 
 
-class CallOp[F: cabc.Callable](ExprOp):
+class CallOp[F: cabc.Callable](Op):
     """
     The base class denoting a function call.
     """
@@ -38,12 +38,12 @@ class CallOp[F: cabc.Callable](ExprOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
-        return [PureDomain() for _ in self.__deps__]
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
+        return [NotNullDomain() for _ in self.__deps__]
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
-        return PureDomain()
+    def _infer_domain(self) -> Domain:
+        return NotNullDomain()
 
     @typing.override
     def execute(self):
@@ -57,7 +57,7 @@ class CallOp[F: cabc.Callable](ExprOp):
         return Sign.from_callable(self.func)
 
 
-class ModuleOp(ExprOp[typing.Any], abc.ABC):
+class ModuleOp(Op[typing.Any], abc.ABC):
     """
     A marker that the `Op` is an `nn.Module`.
     """

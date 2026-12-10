@@ -4,11 +4,31 @@
 [metadata]
 groups = ["default", "api", "build", "checks", "debugging", "docs", "gym", "networkx", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
-lock_version = "4.5.1"
-content_hash = "sha256:8ebca2c2b1d6418093dd49f1ffb2967562179cd76df020562c5b864d82614dc9"
+lock_version = "4.6.0"
+content_hash = "sha256:001cd2c7cdd52ba1ef2ac119b8c4054dacd7821c0fcd45ac464eefdaec55c709"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
+
+[[package]]
+name = "accelerate"
+version = "1.16.0"
+requires_python = ">=3.11.0"
+summary = "Accelerate"
+groups = ["default"]
+dependencies = [
+    "huggingface-hub>=0.21.0",
+    "numpy>=1.17",
+    "packaging>=20.0",
+    "psutil",
+    "pyyaml",
+    "safetensors>=0.4.3",
+    "torch>=2.6.0",
+]
+files = [
+    {file = "accelerate-1.16.0-py3-none-any.whl", hash = "sha256:180885b6d7b05a19dc2dd6f722c5ce930f615e81e9e5f79d3ca910ddb9e6859e"},
+    {file = "accelerate-1.16.0.tar.gz", hash = "sha256:43c446b9affb145220946a63fe32e14e968fcfca645d25b5f1f3fdbc375657ae"},
+]
 
 [[package]]
 name = "aiofile"
@@ -2859,8 +2879,7 @@ name = "psutil"
 version = "7.2.2"
 requires_python = ">=3.6"
 summary = "Cross-platform lib for process and system monitoring."
-groups = ["debugging"]
-marker = "sys_platform != \"emscripten\" and sys_platform != \"cygwin\" and sys_platform != \"android\""
+groups = ["default", "debugging"]
 files = [
     {file = "psutil-7.2.2-cp36-abi3-macosx_10_9_x86_64.whl", hash = "sha256:ed0cace939114f62738d808fdcecd4c869222507e266e574799e9c0faa17d486"},
     {file = "psutil-7.2.2-cp36-abi3-macosx_11_0_arm64.whl", hash = "sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979"},

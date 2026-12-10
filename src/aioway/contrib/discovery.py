@@ -10,7 +10,7 @@ import torch
 
 from aioway.cmds.nets import float_list_domain, int_list_domain
 from aioway.ops import (
-    PureDomain,
+    Domain,
     float_tensor_domain,
     int_tensor_domain,
     sized_domain,
@@ -21,7 +21,7 @@ from aioway.t import parse_attr, tcol_to_tdict
 __all__ = ["batch_domain", "iter_domain", "domain_of_tensor"]
 
 
-def batch_domain(item: typing.Any, /) -> PureDomain:
+def batch_domain(item: typing.Any, /) -> Domain:
     """
     The domain of a batch, where the first dimension is the batch.
 
@@ -38,7 +38,7 @@ def batch_domain(item: typing.Any, /) -> PureDomain:
     return NotImplemented
 
 
-def iter_domain(stream: cabc.Iterable[typing.Any], /) -> PureDomain:
+def iter_domain(stream: cabc.Iterable[typing.Any], /) -> Domain:
     "The domain shared by every batch in `stream`."
 
     domains = {batch_domain(item) for item in stream}
@@ -50,7 +50,7 @@ def iter_domain(stream: cabc.Iterable[typing.Any], /) -> PureDomain:
     return domain
 
 
-def domain_of_tensor(tensor: torch.Tensor, /) -> PureDomain:
+def domain_of_tensor(tensor: torch.Tensor, /) -> Domain:
     """
     The domain of a batched tensor, `[B, ...]`, by the first rule that matches.
 
@@ -64,35 +64,35 @@ def domain_of_tensor(tensor: torch.Tensor, /) -> PureDomain:
     return sized_domain(*tensor.shape[1:])
 
 
-def _float_item(tensor: torch.Tensor) -> PureDomain:
+def _float_item(tensor: torch.Tensor) -> Domain:
     if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "float":
         return float_tensor_domain()
 
     return NotImplemented
 
 
-def _float_list(tensor: torch.Tensor) -> PureDomain:
+def _float_list(tensor: torch.Tensor) -> Domain:
     if tensor.ndim > 1 and parse_attr(tensor).dtype.family == "float":
         return float_list_domain(*tensor.shape[1:])
 
     return NotImplemented
 
 
-def _int_item(tensor: torch.Tensor) -> PureDomain:
+def _int_item(tensor: torch.Tensor) -> Domain:
     if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "int":
         return int_tensor_domain()
 
     return NotImplemented
 
 
-def _int_list(tensor: torch.Tensor) -> PureDomain:
+def _int_list(tensor: torch.Tensor) -> Domain:
     if tensor.ndim > 1 and parse_attr(tensor).dtype.family == "int":
         return int_list_domain(*tensor.shape[1:])
 
     return NotImplemented
 
 
-_TENSOR_RULES: list[cabc.Callable[[torch.Tensor], PureDomain]] = [
+_TENSOR_RULES: list[cabc.Callable[[torch.Tensor], Domain]] = [
     _float_item,
     _float_list,
     _int_item,

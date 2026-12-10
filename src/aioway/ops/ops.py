@@ -2,16 +2,17 @@
 
 import abc
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, UnitDomain
+from .domains import Domain
 lazy from .execs import executor
 
-__all__ = ["Op", "ExprOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -61,6 +62,43 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
+    @property
+    def __deps__(self) -> tuple[Op, ...]:
+        """
+        The `Op`s that this current expression depends on, each appears once.
+        This is found automatically by default.
+        """
+
+        def gen():
+            for fo in _field_ops(self):
+                yield from fo.ops
+
+        return tuple(gen())
+
+    @typing.final
+    def __order__(self) -> tuple[tuple[Op, Op], ...]:
+        """
+        Extra run order between `__deps__`, as `(before, after)` edges.
+        `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
+        """
+
+        # No order, pure.
+        if (order := self._effect_order()) is NotImplemented:
+            return NotImplemented
+
+        ids = {id(dep) for dep in self.__deps__}
+        for edge in order:
+            if not all(id(op) in ids for op in edge):
+                raise OpDomainMismatch(f"order edge not in deps: {edge}")
+        return order
+
+    @functools.cached_property
+    @typing.final
+    def __pure__(self) -> bool:
+        "No order (effect) here, and all deps are pure."
+
+        return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
+
     def _static_check_domain(self) -> None:
         """
         Check the domains of `__deps__` against `__required_domains__`.
@@ -95,18 +133,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    @property
-    def __deps__(self) -> tuple[Op, ...]:
-        """
-        The `Op`s that this current expression depends on, each appears once.
-        This is found automatically by default.
-        """
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
 
-        def gen():
-            for fo in _field_ops(self):
-                yield from fo.ops
-
-        return tuple(gen())
+        return NotImplemented
 
     @abc.abstractmethod
     def execute(self) -> T:
@@ -130,29 +160,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield self
 
 
-class ExprOp[T = typing.Any](Op[T], abc.ABC):
-    """
-    An `Op` that computes a (non null) value.
-    """
+def is_effect(op: Op) -> bool:
+    "`op` itself is an effect (defines an `__order__`), not just downstream of one."
 
-
-class EffectOp(Op[None], abc.ABC):
-    """
-    An `Op` that only has effects, e.g. a backward or an optimizer step.
-
-    The effects must only touch the `Op`'s own deps.
-    Its output is `None` (`UnitDomain`), depend on it to run after it.
-    """
-
-    @typing.final
-    @typing.override
-    def _infer_domain(self) -> UnitDomain:
-        return UnitDomain()
-
-    @abc.abstractmethod
-    @typing.override
-    def execute(self) -> None:
-        raise NotImplementedError
+    return op.__order__() is not NotImplemented
 
 
 @dcls.dataclass(frozen=True)

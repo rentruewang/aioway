@@ -14,7 +14,6 @@ from .core import (
     DTypeRefine,
     ItemDomain,
     LengthRefine,
-    PureDomain,
     RangeRefine,
     Refines,
     SeqDomain,
@@ -86,25 +85,29 @@ def float_range_domain(low: float, high: float) -> ItemDomain:
     )
 
 
-def tdict_domain(fields: cabc.Mapping[str, PureDomain], /) -> TDictDomain:
+def tdict_domain(fields: cabc.Mapping[str, Domain], /) -> TDictDomain:
     "A tensordict with these fields, other fields allowed."
 
     return TDictDomain.from_mapping(fields)
 
 
-def dict_domain(fields: cabc.Mapping[str, PureDomain], /) -> DictDomain:
-    "A plain (loose) dict with exactly these keys. Not homogeneous, see `tdict_domain`."
+def dict_domain(
+    fields: cabc.Mapping[str, Domain],
+    /,
+    optional: cabc.Mapping[str, Domain] = frozendict(),
+) -> DictDomain:
+    "A (loose) mapping with these keys, `optional` ones checked if present. Not homogeneous, see `tdict_domain`."
 
-    return DictDomain(frozendict(fields))
+    return DictDomain(frozendict(fields), frozendict(optional))
 
 
-def tuple_domain(*domains: PureDomain) -> TupleDomain:
+def tuple_domain(*domains: Domain) -> TupleDomain:
     "A plain (loose) tuple, one domain per item."
 
     return TupleDomain(domains)
 
 
-def pair_domain(input: PureDomain, target: PureDomain) -> TDictDomain:
+def pair_domain(input: Domain, target: Domain) -> TDictDomain:
     "A `Pair`'s fields: `input` and `target` in these domains."
 
     return tdict_domain({"input": input, "target": target})

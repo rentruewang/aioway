@@ -5,13 +5,13 @@ from collections import abc as cabc
 
 import torch
 
-from .domains import ItemDomain, PureDomain, tensor_domain
-from .ops import ExprOp
+from .domains import Domain, ItemDomain, NotNullDomain, tensor_domain
+from .ops import Op
 
 __all__ = ["ValueOp", "TensorOp"]
 
 
-class ValueOp[T](ExprOp[T]):
+class ValueOp[T](Op[T]):
     """
     The `Op` that wraps any value.
     """
@@ -21,12 +21,12 @@ class ValueOp[T](ExprOp[T]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
-        return PureDomain()
+    def _infer_domain(self) -> Domain:
+        return NotNullDomain()
 
     @typing.override
     def execute(self) -> T:
@@ -38,7 +38,7 @@ class ValueOp[T](ExprOp[T]):
         return ()
 
 
-class TensorOp(ExprOp[torch.Tensor]):
+class TensorOp(Op[torch.Tensor]):
     """
     The `Op` that just holds a `torch.Tensor`.
     """
@@ -50,7 +50,7 @@ class TensorOp(ExprOp[torch.Tensor]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override

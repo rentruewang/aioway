@@ -15,10 +15,10 @@ from aioway.ops import (
     CallOp,
     ClipGradNormOp,
     DagOpExec,
-    EffectOp,
     FuncInputOp,
     GatherOp,
     ModuleThunkOp,
+    Op,
     OpFunc,
     Pair,
     StepOp,
@@ -75,7 +75,7 @@ class Train:
         value = CallOp(loss, (logits, _input("target")), {})
 
         # The backward + step part.
-        backward: EffectOp = BackwardOp(value, model)
+        backward: Op = BackwardOp(value, model)
         if self.max_grad_norm is not None:
             backward = ClipGradNormOp(backward, model, self.max_grad_norm)
         step = StepOp(backward, optimizer)
