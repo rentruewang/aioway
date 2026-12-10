@@ -8,8 +8,11 @@ import enum
 import typing
 from collections import abc as cabc
 
+lazy from .domains import Domain
+
 __all__ = [
     "ABCEnumMeta",
+    "ComposedSearchExtends",
     "Extends",
     "Fields",
     "Refine",
@@ -34,6 +37,9 @@ class Extends(abc.ABC):
         return False
 
 
+# Search ====
+
+
 class SearchExtends(Extends, metaclass=abc.ABCMeta):
     "Under `other` if equal, or one of `_extends_bases()` is (fan-out search)."
 
@@ -44,7 +50,39 @@ class SearchExtends(Extends, metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     def _is_sub(self, other: typing.Any, /) -> bool:
-        return any(base.is_sub(other) for base in self._extends_bases())
+        bases = self._extends_bases()
+        return any(base.is_sub(other) for base in bases) or super()._is_sub(other)
+
+
+class ComposedSearchExtends(SearchExtends):
+    "Different type: `SearchExtends`. Same type: field by field."
+
+    def _is_sub(self, domain: typing.Any, /) -> bool:
+        # If type is not equal, must be a super type.
+        if type(self) is not type(domain):
+            return super()._is_sub(domain)
+
+        # Type is equal. E.g. `list[Image] <= list[Any]`.
+        # Drop the container, compare if `Image <= Any`.
+        # Same keys, every field is an `Extends`, compared with `is_sub`.
+        assert isinstance(self, Domain), "Mix into a `Domain`."
+        ours = self.__domain_fields__
+        theirs = domain.__domain_fields__
+
+        if ours.keys() != theirs.keys():
+            return False
+
+        return all(val.is_sub(theirs[key]) for key, val in ours.items())
+
+    @typing.override
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
+        """
+        The immediate base types that this base `Domain` extends.
+
+        For example, an `Image` is a `Grid`.
+        """
+
+        return []
 
 
 class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
