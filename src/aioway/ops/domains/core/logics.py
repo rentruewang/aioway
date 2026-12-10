@@ -28,7 +28,7 @@ class AndDomain(Domain):
             domain.check_data(obj)
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
-        # Under `domain` if any part is.
+        # Under `domain` if any part is (AND is more narrow).
         return any(d.is_sub(domain) for d in self.domains) or super()._is_sub(domain)
 
 
@@ -49,7 +49,7 @@ class OrDomain(Domain):
         _any([lambda d=d: d.check(obj) for d in self.domains])
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
-        # Under `domain` if every part is.
+        # Under `domain` if every part is (OR is more broad).
         return all(d.is_sub(domain) for d in self.domains) or super()._is_sub(domain)
 
 
