@@ -22,6 +22,11 @@ from aioway.ops import (
 from aioway.t import all_fake, fake_mode, route_faten_mode
 
 
+@pytest.fixture
+def timm():
+    return pytest.importorskip("timm")
+
+
 def _head(
     auto: type,
     model_type: str,
@@ -328,7 +333,7 @@ def test_fake_forward(
         (T.AutoModelForUniversalSegmentation, "detr"),
     ],
 )
-def test_fake_forward_detr(auto: type, model_type: str):
+def test_fake_forward_detr(auto: type, model_type: str, timm):
     with hf_fake_mode():
         model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
         inputs = _inputs(auto, model.config)
