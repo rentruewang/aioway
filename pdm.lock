@@ -5,7 +5,7 @@
 groups = ["default", "api", "build", "checks", "debugging", "docs", "gym", "networkx", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:a4e98fb6e9f67feca56a085ca0947029fbb14cf4a0fee6e4f51916c259d15384"
+content_hash = "sha256:001cd2c7cdd52ba1ef2ac119b8c4054dacd7821c0fcd45ac464eefdaec55c709"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
