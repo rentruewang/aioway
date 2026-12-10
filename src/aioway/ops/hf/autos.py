@@ -18,7 +18,6 @@ from .rules import HEAD_RULES, HeadSignIO
 
 __all__ = [
     "Autos",
-    "from_fake_pretrained",
     "hf_faten_rules",
     "hf_fake_mode",
 ]
@@ -62,7 +61,7 @@ def hf_fake_mode() -> cabc.Generator[None]:
 
 @dcls.dataclass(frozen=True)
 class Autos:
-    "Strategy for a head's HF auto classes, and the fake modes to build and run it in."
+    "Strategy for a head's HF auto classes: the model, its tokenizer, the fake mode to build it in."
 
     model: type
     "E.g. `transformers.AutoModelForSequenceClassification`."
@@ -70,11 +69,8 @@ class Autos:
     tokenizer: type
     "E.g. `transformers.AutoTokenizer`, `transformers.AutoImageProcessor`."
 
-    fake_mode: cabc.Callable[[], typing.ContextManager] = fake_mode
+    init_mode: cabc.Callable[[], typing.ContextManager] = fake_mode
     "Entered while building the model. Default plain fake mode."
-
-    forward_mode: cabc.Callable[[], typing.ContextManager] = hf_fake_mode
-    "Entered while running the model on fake inputs."
 
     @property
     def sign(self) -> cabc.Callable[[typing.Any], HeadSignIO]:
@@ -82,14 +78,17 @@ class Autos:
 
         return HEAD_RULES[self.model]
 
+    def from_pretrained(self, name: str) -> tuple[typing.Any, typing.Any]:
+        """
+        `(model, tokenizer)` of checkpoint `name`: real config and tokenizer, model built in `init_mode` (no weights).
 
-def from_fake_pretrained(name: str, autos: Autos) -> tuple[typing.Any, typing.Any]:
-    "`(model, tokenizer)` of checkpoint `name`: real config and tokenizer, model built in fake mode (no weights)."
+        Default to fake mode s.t. init is cheap to experiment.
+        """
 
-    config = transformers.AutoConfig.from_pretrained(name)
+        config = transformers.AutoConfig.from_pretrained(name)
 
-    with autos.fake_mode():
-        model = autos.model.from_config(config)
+        with self.init_mode():
+            model = self.model.from_config(config)
 
-    tokenizer = autos.tokenizer.from_pretrained(name)
-    return model, tokenizer
+        tokenizer = self.tokenizer.from_pretrained(name)
+        return model, tokenizer
