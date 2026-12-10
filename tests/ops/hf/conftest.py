@@ -11,6 +11,7 @@ from importlib import util
 import pytest
 import torch
 import transformers as T
+from torch import cuda, ops
 from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
 from aioway._utils import TypeRuleList, reg_rule_list, type_rule_list
@@ -218,10 +219,10 @@ def timm():
 
 
 @pytest.fixture
-def cuda() -> cabc.Iterator[torch.device]:
+def only_cuda() -> cabc.Iterator[torch.device]:
     "CUDA if available, else CPU. Also the default device of new tensors while active."
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cuda" if cuda.is_available() else "cpu")
     with device:
         yield device
 
@@ -376,7 +377,7 @@ def _int_item_rules(n: int):
     "`hf_faten_rules`, but an int `.item()` is `n` (e.g. a length that must match a tensor's)."
 
     def is_int_item(thunk) -> bool:
-        if thunk.func is not torch.ops.aten._local_scalar_dense.default:
+        if thunk.func is not ops.aten._local_scalar_dense.default:
             return False
         (x,) = thunk.args
         return not (
