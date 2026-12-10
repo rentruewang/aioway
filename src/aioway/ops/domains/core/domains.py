@@ -17,14 +17,13 @@ from aioway.t import (
     is_tensor_or_none_container,
 )
 
-from .extends import Extends, Refines, SearchExtends
+from .extends import ComposedSearchExtends, Extends, Refines
 lazy from .logics import AndDomain, NotDomain, OrDomain
 
 __all__ = [
     "Domain",
     "InvalidValueForDomain",
     "NotNullDomain",
-    "SearchMixin",
     "ShapeMixin",
     "KindDomain",
     "UnitDomain",
@@ -122,42 +121,6 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
 
 
-class SearchMixin(SearchExtends):
-    """
-    Covariance for the purer domains, whose fields are all `Extends`.
-    Same type: compared field by field. Else: under one of `_extends_bases()`, or `Domain`'s default.
-
-    Put it before `Domain` in the bases.
-    """
-
-    def _is_sub(self, domain: typing.Any, /) -> bool:
-        # If type is not equal, must be a super type.
-        if type(self) is not type(domain):
-            return super()._is_sub(domain)
-
-        # Type is equal. E.g. `list[Image] <= list[Any]`.
-        # Drop the container, compare if `Image <= Any`.
-        # Same keys, every field is an `Extends`, compared with `is_sub`.
-        assert isinstance(self, Domain), "Mix into a `Domain`."
-        ours = self.__domain_fields__
-        theirs = domain.__domain_fields__
-
-        if ours.keys() != theirs.keys():
-            return False
-
-        return all(val.is_sub(theirs[key]) for key, val in ours.items())
-
-    @typing.override
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        """
-        The immediate base types that this `Domain` extends.
-
-        For example, an `Image` is a `Grid`.
-        """
-
-        return []
-
-
 class ShapeMixin:
     "Shape related methods of a `Domain`, for tensor containers. E.g. `UnitDomain` has no shape."
 
@@ -213,7 +176,7 @@ class NotNullDomain(ShapeMixin, Domain):
         _check_tensors(obj)
 
 
-class KindDomain[T = typing.Any](SearchMixin, ShapeMixin, Domain[T]):
+class KindDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T]):
     """
     The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
     Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
