@@ -18,7 +18,9 @@ __all__ = [
 ]
 
 
-class CollectionDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T], abc.ABC):
+class CollectionDomain[T = typing.Any](
+    ComposedSearchExtends, ShapeMixin, Domain[T], abc.ABC
+):
     "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
