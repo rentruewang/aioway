@@ -8,6 +8,7 @@ import typing
 from collections import abc as cabc
 
 import tensordict as td
+import torch
 import transformers as T
 from torch import nn
 
@@ -66,14 +67,18 @@ class HfFwdOp(Op):
         return self.sig.output
 
     @typing.override
-    def execute(self) -> td.TensorDict:
-        level, st = self.sig.inner_most_domain_level()
-
+    def execute(self) -> td.TensorDict | torch.Tensor:
         # Skip using `.bind` because it checks the argument.
         # Basically this allows missing keys. `x` unpacked here.
         params = inspect.signature(self.model.forward).parameters
         out = self.model(**{k: v for k, v in self.x().items() if k in params})
 
+        # A bare tensor `forward` (e.g. Decision): its output domain is a tensor domain.
+        if isinstance(out, torch.Tensor):
+            return out
+
+        # The dict compatible output, prevalent in HF.
+        level, st = self.sig.inner_most_domain_level()
         fields = {k: out[k] for k in st.fields.items}
         first = next(iter(fields.values()))
         return td.TensorDict(fields, batch_size=first.shape[: 1 + level])

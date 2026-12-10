@@ -14,6 +14,8 @@ import transformers
 from aioway._utils import RegRuleList, reg_rule_list
 from aioway.t import FATEN_RULES, TorchDispThunk, fake_mode, route_faten_mode
 
+from .rules import HEAD_RULES, HeadSignIO
+
 __all__ = [
     "Autos",
     "from_fake_pretrained",
@@ -60,7 +62,7 @@ def hf_fake_mode() -> cabc.Generator[None]:
 
 @dcls.dataclass(frozen=True)
 class Autos:
-    "Strategy for a head's HF auto classes, and the fake mode to build it in."
+    "Strategy for a head's HF auto classes, and the fake modes to build and run it in."
 
     model: type
     "E.g. `transformers.AutoModelForSequenceClassification`."
@@ -70,6 +72,15 @@ class Autos:
 
     fake_mode: cabc.Callable[[], typing.ContextManager] = fake_mode
     "Entered while building the model. Default plain fake mode."
+
+    forward_mode: cabc.Callable[[], typing.ContextManager] = hf_fake_mode
+    "Entered while running the model on fake inputs."
+
+    @property
+    def sign(self) -> cabc.Callable[[typing.Any], HeadSignIO]:
+        "The head's signature, `config -> HeadSignIO`, from `HEAD_RULES`."
+
+        return HEAD_RULES[self.model]
 
 
 def from_fake_pretrained(name: str, autos: Autos) -> tuple[typing.Any, typing.Any]:

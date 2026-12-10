@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pathlib
+import typing
 from importlib import util
 
 import pytest
@@ -8,6 +9,7 @@ import torch
 import transformers as T
 from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
+from aioway._utils import TypeRuleList, reg_rule_list, type_rule_list
 from aioway.ops import (
     HEAD_RULES,
     Autos,
@@ -15,18 +17,25 @@ from aioway.ops import (
     ValueOp,
     from_fake_pretrained,
     hf_fake_mode,
+    hf_faten_rules,
 )
-from aioway.t import all_fake, fake_mode
+from aioway.t import all_fake, fake_mode, route_faten_mode
+
+
+@pytest.fixture
+def timm():
+    return pytest.importorskip("timm")
 
 
 def _head(
     auto: type,
     model_type: str,
     mode=fake_mode,
+    forward=hf_fake_mode,
     fail: str | None = None,
     needs: str = "",
 ):
-    "A head, a model type it maps to, the fake mode to build in, why it fails if it does, a package it needs."
+    "A head, a model type it maps to, the fake modes to build / run in, why it fails if it does, a package it needs."
 
     marks = [pytest.mark.xfail(reason=fail, strict=True)] if fail else []
 
@@ -36,7 +45,7 @@ def _head(
     return pytest.param(
         auto,
         model_type,
-        mode,
+        Autos(auto, _NoTokenizer, mode, forward),
         id=auto.__name__.removeprefix("AutoModelFor"),
         marks=marks,
     )
@@ -75,8 +84,15 @@ def _heads():
     yield _head(T.AutoModelForTableQuestionAnswering, "tapas")
     yield _head(T.AutoModelForTextEncoding, "bert")
     yield _head(T.AutoModelForTextRecognition, "pp_ocrv5_mobile_rec")
-    yield _head(T.AutoModelForTextToSpectrogram, "fastspeech2_conformer")
-    yield _head(T.AutoModelForTextToWaveform, "bark")
+    # FastSpeech2 length regulator: `max(sum(durations)).item()` sizes the frames
+    # `repeat_interleave` makes (1 per token, `L`), so `.item()` must be `L`.
+    yield _head(
+        T.AutoModelForTextToSpectrogram,
+        "fastspeech2_conformer",
+        forward=lambda: route_faten_mode(_int_item_rules(L)),
+    )
+    # Not Bark: it has no `forward` (only `generate`). VITS is the plain text -> waveform model.
+    yield _head(T.AutoModelForTextToWaveform, "vits")
     yield _head(T.AutoModelForTimeSeriesPrediction, "timesfm")
     yield _head(T.AutoModelForTokenClassification, "bert")
     yield _head(T.AutoModelForUniversalSegmentation, "mask2former")
@@ -120,12 +136,10 @@ def test_all_heads():
     assert {p.values[0] for p in _heads()} == {getattr(T, n) for n in names}
 
 
-@pytest.mark.parametrize("auto, model_type, mode", _heads())
-def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
+@pytest.mark.parametrize("auto, model_type, autos", _heads())
+def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, autos: Autos):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
-    model, tokenizer = from_fake_pretrained(
-        str(tmp_path), Autos(auto, _NoTokenizer, mode)
-    )
+    model, tokenizer = from_fake_pretrained(str(tmp_path), autos)
 
     assert auto._model_mapping[type(model.config)] is type(model)
     assert all_fake(list(model.parameters()))
@@ -175,37 +189,106 @@ def _ids(config, *shape: int):
     return torch.randint(0, config.get_text_config().vocab_size, shape)
 
 
-def _inputs(auto: type, config) -> dict:
-    "Fake `forward` kwargs, the required keys of `HEAD_RULES[auto]`'s input."
+_INPUTS: TypeRuleList[typing.Any, dict] = type_rule_list()
+"Fake `forward` kwargs per head, if not the common keys of its signature."
 
-    special = {
-        T.AutoModelForMultipleChoice: lambda: {"input_ids": _ids(config, B, 2, L)},
-        T.AutoModelForVideoClassification: lambda: {
-            "pixel_values": _image(config, B, _cfg(config, "num_frames", 16))
-        },
-        T.AutoModelForKeypointMatching: lambda: {"pixel_values": _image(config, B, 2)},
-        T.AutoModelForAudioTokenization: lambda: {
-            "input_values": torch.rand(B, 1, 16_000)
-        },
-        T.AutoModelForSpeechSeq2Seq: lambda: {
-            "input_features": torch.rand(B, config.num_mel_bins, 3000),
-            "decoder_input_ids": _ids(config, B, 4),
-        },
-        T.AutoModelForTableQuestionAnswering: lambda: {
-            "input_ids": _ids(config, B, L),
-            "token_type_ids": torch.zeros(B, L, 7, dtype=torch.long),
-        },
-        T.AutoModelForDocumentQuestionAnswering: lambda: {
-            "input_ids": _ids(config, B, L),
-            "bbox": torch.zeros(B, L, 4, dtype=torch.long),
-        },
+
+@_INPUTS.register_type(T.AutoModelForMultipleChoice)
+def _choice_inputs(config) -> dict:
+    return {"input_ids": _ids(config, B, 2, L)}
+
+
+@_INPUTS.register_type(T.AutoModelForVideoClassification)
+def _video_inputs(config) -> dict:
+    return {"pixel_values": _image(config, B, _cfg(config, "num_frames", 16))}
+
+
+@_INPUTS.register_type(T.AutoModelForKeypointMatching)
+def _pair_inputs(config) -> dict:
+    return {"pixel_values": _image(config, B, 2)}
+
+
+@_INPUTS.register_type(T.AutoModelForAudioTokenization)
+def _codec_inputs(config) -> dict:
+    return {"input_values": torch.rand(B, 1, 16_000)}
+
+
+@_INPUTS.register_type(T.AutoModelForSpeechSeq2Seq)
+def _speech_inputs(config) -> dict:
+    return {
+        "input_features": torch.rand(B, config.num_mel_bins, 3000),
+        "decoder_input_ids": _ids(config, B, 4),
     }
 
-    if auto in special:
-        return special[auto]()
 
-    # Common signature.
-    sig = HEAD_RULES[auto](config)
+@_INPUTS.register_type(T.AutoModelForTableQuestionAnswering)
+def _table_inputs(config) -> dict:
+    return {
+        "input_ids": _ids(config, B, L),
+        "token_type_ids": torch.zeros(B, L, 7, dtype=torch.long),
+    }
+
+
+@_INPUTS.register_type(T.AutoModelForDocumentQuestionAnswering)
+def _doc_inputs(config) -> dict:
+    return {
+        "input_ids": _ids(config, B, L),
+        "bbox": torch.zeros(B, L, 4, dtype=torch.long),
+    }
+
+
+@_INPUTS.register_type(T.AutoModelForAudioClassification)
+def _ast_inputs(config) -> dict:
+    # AST (the test model): a spectrogram `[frames, bins]`, not a wave.
+    return {"input_values": torch.rand(B, config.max_length, config.num_mel_bins)}
+
+
+@_INPUTS.register_type(T.AutoModelForTextRecognition)
+def _ocr_inputs(config) -> dict:
+    # PP-OCR default config pools height / 24 with a 3-row kernel: height >= 72.
+    return {"pixel_values": torch.rand(B, 3, 72, 320)}
+
+
+@_INPUTS.register_type(T.AutoModelForInstanceSegmentation)
+def _rf_detr_inputs(config) -> dict:
+    # RF-DETR windows: patch grid (size / 14) divisible by `num_windows` (4).
+    return {"pixel_values": torch.rand(B, 3, 560, 560)}
+
+
+@_INPUTS.register_type(T.AutoModelForDecision)
+def _jev_inputs(config) -> dict:
+    # Jev: a batch of one prompt; 2 questions at token 3 (2 options) and 6 (3 options).
+    return {
+        "input_ids": _ids(config, 1, L),
+        "marks": torch.tensor([[3, 6]]),
+        "num_options": torch.tensor([[2, 3]]),
+        "question_type_ids": torch.tensor([[0, 2]]),
+    }
+
+
+@_INPUTS.register_type((T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM))
+def _vlm_inputs(config) -> dict:
+    "Cosmos3Edge / Qwen-VL: one image per row, grid `(t, h, w)` patches, merged `merge ** 2` per token."
+
+    vc = config.vision_config
+    t, h, w = 1, 16, 20
+    n = t * h * w // vc.spatial_merge_size**2
+    row = [config.vision_start_token_id] + [config.image_token_id] * n
+    ids = torch.tensor([row + [config.vision_end_token_id]] * B)
+    return {
+        "input_ids": ids,
+        "mm_token_type_ids": (ids == config.image_token_id).long(),
+        "pixel_values": torch.rand(B * t * h * w, 3 * vc.patch_size**2),
+        "image_grid_thw": torch.tensor([[t, h, w]] * B),
+    }
+
+
+def _inputs(autos: Autos, config) -> dict:
+    "Fake `forward` kwargs: `_INPUTS` if registered, else the required keys of `autos.sign`'s input."
+
+    if autos.model in _INPUTS:
+        return _INPUTS[autos.model](config)
+
     common = {
         "input_ids": lambda: _ids(config, B, L),
         "decoder_input_ids": lambda: _ids(config, B, 4),
@@ -214,25 +297,40 @@ def _inputs(auto: type, config) -> dict:
         "input_features": lambda: torch.rand(B, 100, _cfg(config, "num_mel_bins", 80)),
         "past_values": lambda: torch.rand(B, 64),
     }
-    return {k: common[k]() for k in sig.input.fields}
+    return {k: common[k]() for k in autos.sign(config).input.fields}
 
 
-_SIZE = "needs the processor: image size / image tokens are per checkpoint"
+def _int_item_rules(n: int):
+    "`hf_faten_rules`, but an int `.item()` is `n` (e.g. a length that must match a tensor's)."
+
+    def is_int_item(thunk) -> bool:
+        if thunk.func is not torch.ops.aten._local_scalar_dense.default:
+            return False
+        (x,) = thunk.args
+        return not (
+            x.dtype.is_floating_point or x.dtype.is_complex or x.dtype == torch.bool
+        )
+
+    rules: typing.Any = reg_rule_list()
+    rules.register_adhoc(is_int_item)(lambda _: n)
+    for rule in hf_faten_rules():
+        rules.append(rule)
+    return rules
+
+
 _FORWARD_FAILS = {
-    # Input domain is per model, not per head: AST's `input_values` is a spectrogram.
-    T.AutoModelForAudioClassification: "AST: `input_values` is `[frames, bins]`",
-    # Length regulator: `.item()` placeholder (1) disagrees with `repeat_interleave` length.
-    T.AutoModelForTextToSpectrogram: "BUG in fake mode: placeholders disagree",
-    T.AutoModelForImageTextToText: _SIZE,
-    T.AutoModelForMultimodalLM: _SIZE,
-    T.AutoModelForTextRecognition: _SIZE,
-    T.AutoModelForInstanceSegmentation: _SIZE,
+    # VITS: int `.item()` is both the frame count (`max(sum(durations))`) and a channel
+    # count (`num_channels_tensor[0]`), no single placeholder fits. Real tiny VITS passes.
+    T.AutoModelForTextToWaveform: "BUG in fake mode: int `.item()` is frames and channels",
+    # Grid / split sizes come from `image_grid_thw` values, placeholders in fake mode.
+    T.AutoModelForImageTextToText: "BUG in fake mode: M-RoPE sizes from `image_grid_thw` values",
+    T.AutoModelForMultimodalLM: "BUG in fake mode: M-RoPE sizes from `image_grid_thw` values",
 }
 
 
-@pytest.mark.parametrize("auto, model_type, mode", _heads())
+@pytest.mark.parametrize("auto, model_type, autos", _heads())
 def test_fake_forward(
-    request: pytest.FixtureRequest, auto: type, model_type: str, mode
+    request: pytest.FixtureRequest, auto: type, model_type: str, autos: Autos
 ):
     if auto not in HEAD_RULES:
         pytest.skip("no signature")
@@ -240,12 +338,45 @@ def test_fake_forward(
     if reason := _FORWARD_FAILS.get(auto):
         request.applymarker(pytest.mark.xfail(reason=reason, strict=True))
 
-    with mode():
+    with autos.fake_mode():
         model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
 
-    with hf_fake_mode():
-        inputs = _inputs(auto, model.config)
+    with autos.forward_mode():
+        inputs = _inputs(autos, model.config)
         op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
         out = op()
 
     op.__domain__.check(out)
+
+
+@pytest.mark.parametrize(
+    "auto, model_type",
+    [
+        # Same head, a different output layout than the init test's model.
+        (T.AutoModelForUniversalSegmentation, "detr"),
+    ],
+)
+def test_fake_forward_detr(auto: type, model_type: str, timm):
+    with hf_fake_mode():
+        model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
+        inputs = _inputs(Autos(auto, _NoTokenizer), model.config)
+        op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
+        out = op()
+
+    op.__domain__.check(out)
+
+
+@pytest.mark.parametrize(
+    "pixels, ok",
+    [
+        (torch.rand(2, 3, 8, 8), True),  # LLaVA `[B, C, H, W]`.
+        (torch.rand(16, 12), True),  # Qwen-VL flattened patches `[N, C * p * p]`.
+        (torch.randint(0, 9, (16, 12)), False),  # Not float.
+    ],
+)
+def test_vlm_pixels(pixels: torch.Tensor, ok: bool):
+    config = CONFIG_MAPPING["llava"]()
+    pixel_values = HEAD_RULES[T.AutoModelForImageTextToText](config).input.fields[
+        "pixel_values"
+    ]
+    assert (pixels in pixel_values) == ok
