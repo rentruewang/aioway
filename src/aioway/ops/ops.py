@@ -77,7 +77,10 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     @typing.final
     def __order__(self) -> tuple[tuple[Op, Op], ...]:
-        "Extra run order between `__deps__`, as `(before, after)` edges. `NotImplemented` if pure (no order)."
+        """
+        Extra run order between `__deps__`, as `(before, after)` edges.
+        `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
+        """
 
         # No order, pure.
         if (order := self._effect_order()) is NotImplemented:
