@@ -8,7 +8,7 @@ import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.ops import Domain, OpFunc, OpFuncEnv, PureDomain, set_executor
+from aioway.ops import Domain, NotNullDomain, OpFunc, OpFuncEnv, set_executor
 from aioway.t import t_map_leaves
 
 from .dsets import IdxDset
@@ -93,7 +93,7 @@ class OpDset(IdxDset):
     @property
     def __domain__(self) -> Domain:
         domain = self.func.output.__domain__
-        assert domain.is_sub(PureDomain())
+        assert domain.is_sub(NotNullDomain())
         return domain
 
     def materialize(self, batch_size: int) -> IdxDset:

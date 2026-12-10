@@ -15,7 +15,7 @@ import torch
 
 from aioway.t import DTypeFamily, parse_attr, tcol_to_tdict
 
-from .domains import Domain, InvalidValueForDomain, KindDomain, PureDomain
+from .domains import Domain, InvalidValueForDomain, KindDomain, NotNullDomain
 from .extends import Fields, Refine, TypeReq
 
 __all__ = [
@@ -68,7 +68,7 @@ class ItemDomain(KindDomain[torch.Tensor]):
     "A tensor, one element per example. Any shape: it's all batch."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [PureDomain()]
+        return [NotNullDomain()]
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         if not isinstance(obj, torch.Tensor):

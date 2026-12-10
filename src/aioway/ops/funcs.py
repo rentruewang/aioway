@@ -10,7 +10,7 @@ from torch import nn
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, PureDomain
+from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
 from .ops import Op, PureOp
 from .thunks import ModuleOp
@@ -203,7 +203,7 @@ class FuncInputOp[T](PureOp[T]):
     param: Param
     "The parameter that is associated with the input."
 
-    domain: Domain = dcls.field(default_factory=PureDomain)
+    domain: Domain = dcls.field(default_factory=NotNullDomain)
     "The domain field."
 
     @property

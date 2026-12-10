@@ -9,7 +9,7 @@ import torch
 from aioway.ops import (
     EffectOp,
     GatherOp,
-    PureDomain,
+    NotNullDomain,
     TensorOp,
     TupleDomain,
     dict_domain,
@@ -64,7 +64,7 @@ def test_dict_bad(obj):
 
 def test_sub():
     assert tuple_domain(int_range_domain(0, 9)).is_sub(tuple_domain(I))
-    assert tuple_domain(I).is_sub(PureDomain())
+    assert tuple_domain(I).is_sub(NotNullDomain())
     assert not tuple_domain(I).is_sub(tuple_domain(I, I))
     assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
 

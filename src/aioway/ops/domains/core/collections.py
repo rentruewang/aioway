@@ -6,7 +6,7 @@ import abc
 import typing
 from collections import abc as cabc
 
-from .domains import Domain, InvalidValueForDomain, PureDomain
+from .domains import Domain, InvalidValueForDomain, NotNullDomain
 
 __all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
 
@@ -15,8 +15,8 @@ class CollectionDomain[T = typing.Any](Domain[T], abc.ABC):
     "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
-        pure = all(d.is_sub(PureDomain()) for d in self.__domain_fields__.values())
-        return [PureDomain()] if pure else []
+        pure = all(d.is_sub(NotNullDomain()) for d in self.__domain_fields__.values())
+        return [NotNullDomain()] if pure else []
 
     @property
     @abc.abstractmethod

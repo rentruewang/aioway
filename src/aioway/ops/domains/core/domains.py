@@ -22,7 +22,7 @@ from .extends import Refines, SearchExtends
 __all__ = [
     "Domain",
     "InvalidValueForDomain",
-    "PureDomain",
+    "NotNullDomain",
     "KindDomain",
     "UnitDomain",
     "AnyDomain",
@@ -171,11 +171,11 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
         """
 
 
-class PureDomain(Domain):
+class NotNullDomain(Domain):
     "Any tensor container (no `None`s)."
 
     def __str__(self) -> str:
-        return "PURE"
+        return "NOT_NULL"
 
     def check_type(self, obj, /) -> None:
         _check_tensors(obj)
@@ -205,7 +205,7 @@ class KindDomain[T = typing.Any](Domain[T]):
         return None
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
-        if isinstance(domain, AnyDomain) or type(domain) is PureDomain:
+        if isinstance(domain, AnyDomain) or type(domain) is NotNullDomain:
             return True
 
         if not isinstance(domain, KindDomain):
