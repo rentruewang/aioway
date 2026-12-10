@@ -35,7 +35,7 @@ class Extends(abc.ABC):
 
 
 class SearchExtends(Extends, metaclass=abc.ABCMeta):
-    "Under `other` if equal, or one of `_extends_bases()` is (fan-out search)."
+    "Under `other` if equal, or one of `_extends_bases()` is (fan-out search), else `super()`'s."
 
     @abc.abstractmethod
     def _extends_bases(self) -> cabc.Sequence[Extends]:
@@ -44,7 +44,8 @@ class SearchExtends(Extends, metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     def _is_sub(self, other: typing.Any, /) -> bool:
-        return any(base.is_sub(other) for base in self._extends_bases())
+        bases = self._extends_bases()
+        return any(base.is_sub(other) for base in bases) or super()._is_sub(other)
 
 
 class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
