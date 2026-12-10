@@ -3,8 +3,13 @@
 import pytest
 import torch
 
-from aioway.ops.domains import int_range_domain, int_tensor_domain
-from aioway.ops.domains.core import AndDomain, AnyDomain, OrDomain
+from aioway.ops import (
+    AndDomain,
+    AnyDomain,
+    OrDomain,
+    int_range_domain,
+    int_tensor_domain,
+)
 
 LOW = int_range_domain(0, 1)
 HIGH = int_range_domain(5, 6)
