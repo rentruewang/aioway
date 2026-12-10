@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Pre Commit Checks
 on: [push]
 jobs:
@@ -18,7 +20,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: 🪄 Formatting
-        run: make setup install isort black CHECK=1
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          SKIP=pyrefly-check bash ci/format.sh
 
   type:
     name: 👨‍⚕️ Type Checking
@@ -37,4 +42,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: ⌨️ Type checking
-        run: make setup install pyrefly
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/pyrefly.sh

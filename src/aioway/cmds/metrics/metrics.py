@@ -4,7 +4,7 @@ import abc
 
 from torch import nn
 
-from aioway.t import Domain
+from aioway.ops import Domain
 
 __all__ = ["Metric"]
 

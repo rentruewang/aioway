@@ -8,9 +8,9 @@ from collections import abc as cabc
 
 from aioway._signs import Sign
 from aioway._utils import AnySet, any_set
-from aioway.cmds.cmds import cmd
-from aioway.ops import OpFunc
-from aioway.t import Domain
+from aioway.cmds.cmds import func_cmd
+from aioway.ops import Domain, OpFunc
+from aioway.t import InexactShape
 
 __all__ = [
     "EmitterLike",
@@ -26,7 +26,7 @@ _EMITTERS: AnySet[Emitter] = any_set()
 "The emitters that are considered."
 
 
-@cmd()
+@func_cmd()
 def emit_one(observ: Domain, action: Domain) -> OpFunc:
     """
     A convenient wrapper to only emit the first target found.
@@ -83,7 +83,11 @@ class Emitter[O: Domain, A: Domain](_EmitterDclsMixin, EmitterLike, abc.ABC):
         if not isinstance(action, self.action_type):
             return NotImplemented
 
-        return self.emit(observ, action)
+        # Emitters need exact shapes, a glob means unsupported.
+        try:
+            return self.emit(observ, action)
+        except InexactShape:
+            return NotImplemented
 
     @property
     def observ_type(self) -> type[O]:

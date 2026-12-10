@@ -2,16 +2,17 @@
 
 import abc
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
-from aioway.t import Domain
 
+from .domains import Domain
 lazy from .execs import executor
 
-__all__ = ["Op", "OpDomainMismatch", "OpReplacer"]
+__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
 
 
 class OpDomainMismatch(ValueError):
@@ -54,43 +55,9 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     @property
     @abc.abstractmethod
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         """
         The domains required of `__deps__`, the same length and order.
-        """
-
-        raise NotImplementedError
-
-    def _static_check_domain(self) -> None:
-        """
-        Check the domains of `__deps__` against `__domain_deps__`.
-
-        A sub domain is a match.
-        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
-
-        Raises:
-            OpDomainMismatch: if neither a sub domain nor a super domain.
-        """
-
-        deps, required = self.__deps__, self.__domain_deps__
-
-        if len(deps) != len(required):
-            raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
-
-        for dep, req in zip(deps, required):
-            actual = dep.__domain__
-
-            # For `<=` case, it's legal.
-            # For `>` case, need a run time check, so, not now.
-            if actual <= req or actual > req:
-                continue
-
-            raise OpDomainMismatch(f"expected {req}, got {actual}")
-
-    @abc.abstractmethod
-    def _infer_domain(self) -> Domain:
-        """
-        The output domain, given that `_static_check_domain` passed.
         """
 
         raise NotImplementedError
@@ -107,6 +74,69 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
                 yield from fo.ops
 
         return tuple(gen())
+
+    @typing.final
+    def __order__(self) -> tuple[tuple[Op, Op], ...]:
+        """
+        Extra run order between `__deps__`, as `(before, after)` edges.
+        `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
+        """
+
+        # No order, pure.
+        if (order := self._effect_order()) is NotImplemented:
+            return NotImplemented
+
+        ids = {id(dep) for dep in self.__deps__}
+        for edge in order:
+            if not all(id(op) in ids for op in edge):
+                raise OpDomainMismatch(f"order edge not in deps: {edge}")
+        return order
+
+    @functools.cached_property
+    @typing.final
+    def __pure__(self) -> bool:
+        "No order (effect) here, and all deps are pure."
+
+        return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
+
+    def _static_check_domain(self) -> None:
+        """
+        Check the domains of `__deps__` against `__required_domains__`.
+
+        A sub domain is a match.
+        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
+
+        Raises:
+            OpDomainMismatch: if neither a sub domain nor a super domain.
+        """
+
+        deps, required = self.__deps__, self.__required_domains__
+
+        if len(deps) != len(required):
+            raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
+
+        for dep, req in zip(deps, required):
+            actual = dep.__domain__
+
+            # For `<=` case, it's legal.
+            # For `>` case, need a run time check, so, not now.
+            if actual.is_sub(req) or req.is_sub(actual):
+                continue
+
+            raise OpDomainMismatch(f"expected {req}, got {actual}")
+
+    @abc.abstractmethod
+    def _infer_domain(self) -> Domain:
+        """
+        The output domain, given that `_static_check_domain` passed.
+        """
+
+        raise NotImplementedError
+
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
+
+        return NotImplemented
 
     @abc.abstractmethod
     def execute(self) -> T:
@@ -128,6 +158,12 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             yield from dep.post_order()
 
         yield self
+
+
+def is_effect(op: Op) -> bool:
+    "`op` itself is an effect (defines an `__order__`), not just downstream of one."
+
+    return op.__order__() is not NotImplemented
 
 
 @dcls.dataclass(frozen=True)

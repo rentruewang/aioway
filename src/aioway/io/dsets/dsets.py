@@ -8,7 +8,7 @@ import numpy as np
 from torch.utils import data as du
 
 from aioway._utils import IntArray
-from aioway.t import Domain
+from aioway.ops import Domain
 
 __all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
 
@@ -58,11 +58,11 @@ class IdxDset[T](Dset[T], abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitem__(self, index: int, /):
+    def __getitem__(self, index: int, /) -> typing.Any:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitems__(self, index: IntArray, /):
+    def __getitems__(self, index: IntArray, /) -> typing.Any:
         raise NotImplementedError
 
     @typing.override

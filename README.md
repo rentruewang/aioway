@@ -10,40 +10,16 @@
 
 # 🛣️ AioWay
 
-> Developer support: [![](https://dcbadge.limes.pink/api/server/CEsuw3TRN)](https://discord.gg/CEsuw3TRN)
+> Development: [![](https://dcbadge.limes.pink/api/server/CEsuw3TRN)](https://discord.gg/CEsuw3TRN)
 
-> Aioway is an optimizing compiler for deep learning algorithms.
-> It treats the machine learning models / algorithms as instructions and build the pipeline that way.
+> AI on the way,
+> build transparent deep learning pipelines with an optimizing compiler approach.
 
-### 🏢 Architecture diagram
+## 🥅 Our goal
 
-![](./assets/architecture.svg)
-
-### 🍰 Features
-
-> Most of these features are done but not polished yet! But will be in couple of weeks.
-
-- ⚡ Fast. Compared to neural architecture search, the optimization can be rule based (fast).
-- 🕵️ Detects the tasks at hand, resource available, and select the best algorithms and models.
-- 🎁 The models built from aioway would be white box (explainable), due to our architecture.
-- ⚙️ Allows upgrading parts of the models. You scale up to different model size, and to different machines.
-- 🐍 Both relational algebra (SQL like) and python library interface.
-- 🔥 Extensible with custom pytorch.
-
-### ⛰️ Compared with current landscape
-
-1. Neural architecture search: Too slow (because most need backtracking).
-2. Current autoML framework: non flexible enough, usually stuck with UI or fixed set of models (black box still).
-3. Pretrained models / LLM: Usually expensive, non explainable, less flexible.
-4. Traditional methods: They can't handle new data (multimodal).
-
-### 🤔 Why aioway yada yada
-
-In the recent years, machine learning's entry barrier higher, rather than lower. People with expert training are expensive, as they need years of experience to be good.
-
-However, current AutoML solutions are subpar. Each one of them have clear limitations: slow, inflexible, unreliable, or unable to handle modern data.
-
-Drawing inspriation from opitmizing compilers (especially SQLs), `aioway` aims to solve that.
+- 🎁 Make deep learning transparent and controllable (white box).
+- 🕵️ Cheap & fast & scalable analysis to augment agents amongst other tools.
+- 🌉 Works across all architectures in deep learning.
 
 ## [🌟 Give us a star][star]!
 
@@ -57,8 +33,7 @@ Or if you have too much cash at hand: [![BuyMeACoffee](https://raw.githubusercon
 
 ### 🗺️ Roadmap
 
-We are most likely launching `v0.1.0` before July 2026, but before that,
-see the pre-release tracking [project](https://github.com/users/rentruewang/projects/7) for more details.
+I'm working on building features on the [alpha version](https://github.com/users/rentruewang/projects/16).
 
 ## 🤝 Contributing
 

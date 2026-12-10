@@ -27,7 +27,7 @@ def _generate_batch() -> cabc.Generator[torch.Tensor]:
 def test_distil(identity: nn.Module, linear: nn.Module):
     optimizer = optim.AdamW(linear.parameters(), lr=1e-2)
 
-    for _ in distill(_generate_batch(), linear, identity, nn.L1Loss(), optimizer):
+    for _ in distill(_generate_batch(), identity, linear, nn.L1Loss(), optimizer):
         pass
 
     weights = linear.weight

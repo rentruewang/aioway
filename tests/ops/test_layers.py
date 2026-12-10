@@ -9,7 +9,16 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import AccuracyOp, Op, OpDomainMismatch, ScoreOp, TensorOp, ValueOp
+from aioway.ops import (
+    ItemDomain,
+    Op,
+    OpDomainMismatch,
+    ScoreOp,
+    TensorOp,
+    ValueOp,
+    float_tensor_domain,
+    int_tensor_domain,
+)
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -20,7 +29,6 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.t import FloatTensorDomain, IntTensorDomain, TensorDomain
 
 # Layers ====
 
@@ -71,15 +79,15 @@ class _TypedTensorOp(Op[torch.Tensor]):
     "A tensor with a given domain, standing in for an `Op` whose domain is specific."
 
     tensor: torch.Tensor
-    domain: TensorDomain
+    domain: ItemDomain
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list:
+    def __required_domains__(self) -> list:
         return []
 
     @typing.override
-    def _infer_domain(self) -> TensorDomain:
+    def _infer_domain(self) -> ItemDomain:
         return self.domain
 
     @typing.override
@@ -93,11 +101,11 @@ class _TypedTensorOp(Op[torch.Tensor]):
 
 
 def _floats(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, FloatTensorDomain())
+    return _TypedTensorOp(x, float_tensor_domain())
 
 
 def _ints(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, IntTensorDomain())
+    return _TypedTensorOp(x, int_tensor_domain())
 
 
 def _randn(*shape: int) -> _TypedTensorOp:
@@ -116,7 +124,6 @@ def _scores():
     yield SameShapeLossOp(nn.MSELoss(), _randn(8, 4), _randn(8, 4))
     yield SameShapeLossOp(nn.BCEWithLogitsLoss(), _randn(8, 4), _bits(8, 4))
     yield ClassLossOp(nn.CrossEntropyLoss(), _randn(8, 3), _classes(8, 3))
-    yield AccuracyOp(_randn(8, 3), _classes(8, 3))
 
 
 @pytest.fixture(params=_scores(), ids=lambda score: type(score).__name__)
@@ -141,7 +148,7 @@ def _replace_first_input(score: ScoreOp, op: Op) -> ScoreOp:
 
 
 class TestLoss:
-    "Losses (and `AccuracyOp`), scores of an input and a target."
+    "Losses, scores of an input and a target."
 
     def test_score_is_a_number(self, score: ScoreOp):
         assert score().shape == ()
@@ -151,7 +158,7 @@ class TestLoss:
         _replace_first_input(score, ValueOp(torch.randn(8, 4)))
 
     def test_generic_tensor_input(self, score: ScoreOp):
-        # `TensorDomain` is the fallback: accepted until the domain is inferred.
+        # `tensor()` is the fallback: accepted until the domain is inferred.
         _replace_first_input(score, TensorOp(torch.randn(8, 4)))
 
     def test_int_input_for_float(self, score: ScoreOp):
@@ -167,8 +174,3 @@ class TestLoss:
         logits = _floats(torch.zeros(8, 3))
         op = ClassLossOp(nn.CrossEntropyLoss(), logits, _classes(8, 3))
         tt.assert_close(op(), torch.tensor(math.log(3)))
-
-    def test_accuracy_half(self):
-        logits = _floats(torch.tensor([[1.0, 0.0], [1.0, 0.0]]))
-        target = _ints(torch.tensor([0, 1]))
-        tt.assert_close(AccuracyOp(logits, target)(), torch.tensor(0.5))

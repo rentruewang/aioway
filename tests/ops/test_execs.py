@@ -3,6 +3,7 @@
 import dataclasses as dcls
 import inspect
 import typing
+from collections import abc as cabc
 
 import pytest
 import torch
@@ -11,7 +12,9 @@ from torch import testing as tt
 
 from aioway._signs import Param, Sign
 from aioway.ops import (
+    AnyDomain,
     DagOpExec,
+    Domain,
     DomainCheckOpExec,
     FuncInputOp,
     LazyCacheOpExec,
@@ -21,10 +24,11 @@ from aioway.ops import (
     ValueOp,
     direct_op_exec,
     executor,
+    float_tensor_domain,
+    int_tensor_domain,
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
-from aioway.t import AnyDomain, Domain, FloatTensorDomain, IntTensorDomain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
@@ -39,7 +43,7 @@ class SumCountOp(Op):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [AnyDomain() for _ in self.__deps__]
 
     @typing.override
@@ -158,7 +162,18 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=IntTensorDomain())
+    return FuncInputOp(param=Param.build(name), domain=int_tensor_domain())
+
+
+def test_func_name():
+    assert OpFunc(inp("a")).__name__ == "<lambda>"
+
+    f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]), "f")
+    assert f.__name__ == "f"
+    assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
+
+    with pytest.raises(TypeError):
+        OpFunc(inp("a"), typing.cast(str, 1))
 
 
 def test_func_signature():
@@ -188,14 +203,15 @@ def test_func_input_mismatch():
 
     # Same name, different param.
     diff_param = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x", default=0), domain=IntTensorDomain())]
+        0,
+        [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
     diff_typ = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x")), FloatTensorDomain()]
+        0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
@@ -227,7 +243,7 @@ def test_func_module():
     f = OpFunc(
         ModuleThunkOp(
             func=layer,
-            args=(FuncInputOp(Param.build("x"), domain=FloatTensorDomain()),),
+            args=(FuncInputOp(Param.build("x"), domain=float_tensor_domain()),),
             kwargs={},
         )
     )

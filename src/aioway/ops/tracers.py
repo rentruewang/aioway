@@ -32,7 +32,8 @@ from aioway._pytrees import (
 from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
-    TensorDomain,
+    DecomposeAtenMode,
+    RouteFatenMode,
     TorchDispMode,
     TorchFuncMode,
     fake_mode,
@@ -41,9 +42,9 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
-    route_aten_mode,
 )
 
+from .domains import tensor_domain
 from .funcs import FuncInputOp, OpFunc
 from .ops import Op
 from .thunks import CallOp, ModuleThunkOp
@@ -151,7 +152,7 @@ class OpHist:
         mapping: AnyDict[Op, Op] = any_dict()
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param.build(f"t{idx}"), domain=TensorDomain()
+                param=Param.build(f"t{idx}"), domain=tensor_domain()
             )
 
         return OpFunc(self.output.replace(mapping))
@@ -232,7 +233,12 @@ def fake_aten_op_dag() -> cabc.Generator[OpHist]:
 
     dag = _AtenOpDag()
 
-    with fake_mode(), route_aten_mode.activate(), dag.activate():
+    with (
+        fake_mode(),
+        RouteFatenMode().activate(),
+        dag.activate(),
+        DecomposeAtenMode().activate(),
+    ):
         yield dag
 
 

@@ -26,12 +26,12 @@ from aioway.cmds import (
     VarMetric,
 )
 from aioway.cmds.metrics._utils import as_buffer
-from aioway.t import (
+from aioway.ops import (
     Domain,
     InvalidValueForDomain,
     Pair,
-    ScoreTensorDomain,
-    TensorDomain,
+    float_tensor_domain,
+    tensor_domain,
 )
 
 
@@ -67,12 +67,12 @@ class _CountMetric(Metric[torch.Tensor, torch.Tensor]):
         self.count = as_buffer(torch.tensor(0))
 
     @typing.override
-    def _input_domain(self) -> Domain[torch.Tensor]:
-        return TensorDomain()
+    def _input_domain(self) -> Domain:
+        return tensor_domain()
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
-        return TensorDomain()
+    def _output_domain(self) -> Domain:
+        return tensor_domain()
 
     @typing.override
     def _update(self, batch: torch.Tensor, /) -> None:
@@ -87,8 +87,8 @@ class _WrongOutputMetric(_CountMetric):
     "Ad hoc: claims a float score, but computes an int count."
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
-        return ScoreTensorDomain()
+    def _output_domain(self) -> Domain:
+        return float_tensor_domain()
 
 
 class TestMetric:
@@ -107,7 +107,8 @@ class TestMetric:
 
     def test_update_checks_input(self, metric: _CountMetric):
         with pytest.raises(InvalidValueForDomain):
-            metric.update("not a tensor")  # type: ignore
+            t: typing.Any = "not a tensor"
+            metric.update(t)
 
     def test_compute_checks_output(self):
         metric = _WrongOutputMetric()

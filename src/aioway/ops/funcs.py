@@ -3,13 +3,14 @@
 import dataclasses as dcls
 import inspect
 import typing
+from collections import abc as cabc
 
 from torch import nn
 
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
-from aioway.t import AnyDomain, Domain
 
+from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
 from .ops import Op
 from .thunks import ModuleOp
@@ -35,8 +36,12 @@ class OpFunc:
     Use `module` for the `nn.Module` view (parameters, `state_dict`, etc.).
     """
 
-    def __init__(self, output: Op) -> None:
+    def __init__(self, output: Op, name: str = "<lambda>") -> None:
+        if not isinstance(name, str):
+            raise TypeError(f"`name` must be a string. Got {type(name)=}.")
+
         self._output = output
+        self._name = name
 
         # Compute signature, may also raise errors.
         _ = self.signature
@@ -47,6 +52,24 @@ class OpFunc:
 
         with set_executor(env):
             return self.output()
+
+    def __str__(self) -> str:
+        return str(self._codes)
+
+    def __rich__(self):
+        return self._codes
+
+    @property
+    def __signature__(self) -> inspect.Signature:
+        return self.signature.to_inspect()
+
+    @property
+    def __name__(self) -> str:
+        return self._name
+
+    @__name__.setter
+    def __name__(self, name: str) -> None:
+        self._name = name
 
     def apply(self, *args, **kwargs) -> typing.Self:
         """
@@ -64,17 +87,7 @@ class OpFunc:
             memo[node] = ValueOp(bound[node.name])
 
         new = self.output.replace(memo)
-        return type(self)(new)
-
-    def __str__(self) -> str:
-        return str(self._codes)
-
-    def __rich__(self):
-        return self._codes
-
-    @property
-    def __signature__(self) -> inspect.Signature:
-        return self.signature.to_inspect()
+        return type(self)(new, self.__name__)
 
     @property
     def _codes(self):
@@ -117,7 +130,7 @@ class OpFunc:
         return self._output
 
     @property
-    def module(self) -> "OpFuncModule":
+    def module(self) -> OpFuncModule:
         "The `nn.Module` view, built from the current graph."
         return OpFuncModule(self)
 
@@ -190,12 +203,12 @@ class FuncInputOp[T](Op[T]):
     param: Param
     "The parameter that is associated with the input."
 
-    domain: Domain = dcls.field(default_factory=AnyDomain)
+    domain: Domain = dcls.field(default_factory=NotNullDomain)
     "The domain field."
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override

@@ -1,11 +1,11 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import typing
+from collections import abc as cabc
 
 import torch
 
-from aioway.t import AnyDomain, Domain, TensorDomain
-
+from .domains import Domain, ItemDomain, NotNullDomain, tensor_domain
 from .ops import Op
 
 __all__ = ["ValueOp", "TensorOp"]
@@ -21,12 +21,12 @@ class ValueOp[T](Op[T]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> AnyDomain:
-        return AnyDomain()
+    def _infer_domain(self) -> Domain:
+        return NotNullDomain()
 
     @typing.override
     def execute(self) -> T:
@@ -50,12 +50,12 @@ class TensorOp(Op[torch.Tensor]):
 
     @property
     @typing.override
-    def __domain_deps__(self) -> list[Domain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> TensorDomain:
-        return TensorDomain()
+    def _infer_domain(self) -> ItemDomain:
+        return tensor_domain()
 
     @typing.override
     def execute(self) -> torch.Tensor:

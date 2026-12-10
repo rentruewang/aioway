@@ -5,7 +5,7 @@ import torch
 from torch import nn
 from torch.utils import data as du
 
-from aioway.cmds import BuildTCAV, CaptumConceptTask
+from aioway.cmds import BuildTCAV, CaptumConceptTask, explain_concept, list_cmds
 
 
 class _Dataset(du.Dataset):
@@ -51,13 +51,13 @@ def build(request):
     return request.param
 
 
-def test_concept_on_module(
+def test_explain_concept_cmd(
     mlp: nn.Module,
     concepts: dict[str, du.Dataset],
     random_set: du.Dataset,
     dset: du.Dataset,
     build: CaptumConceptTask.Strategy,
 ):
-    task = CaptumConceptTask(build, concepts, random_set, batch_size=8)
-    scores = task(dset, mlp)
+    assert explain_concept in list_cmds()
+    scores = explain_concept(dset, mlp, build, concepts, random_set, batch_size=8)
     assert scores.shape == (2, 2)
