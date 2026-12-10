@@ -222,9 +222,11 @@ def timm():
 def only_cuda() -> cabc.Iterator[torch.device]:
     "CUDA if available, else CPU. Also the default device of new tensors while active."
 
-    device = torch.device("cuda" if cuda.is_available() else "cpu")
-    with device:
-        yield device
+    if cuda.is_available():
+        with torch.device("cuda") as d:
+            yield d
+    else:
+        pytest.skip("No cuda for long running tests.")
 
 
 # inputs ====
