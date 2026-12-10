@@ -1,5 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+import contextlib
 import pathlib
 import typing
 from importlib import util
@@ -14,6 +15,7 @@ from aioway.ops import (
     HEAD_RULES,
     Autos,
     HfFwdOp,
+    HfGenOp,
     ValueOp,
     from_fake_pretrained,
     hf_fake_mode,
@@ -45,7 +47,8 @@ def _head(
     return pytest.param(
         auto,
         model_type,
-        Autos(auto, _NoTokenizer, mode, forward),
+        mode,
+        forward,
         id=auto.__name__.removeprefix("AutoModelFor"),
         marks=marks,
     )
@@ -136,10 +139,12 @@ def test_all_heads():
     assert {p.values[0] for p in _heads()} == {getattr(T, n) for n in names}
 
 
-@pytest.mark.parametrize("auto, model_type, autos", _heads())
-def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, autos: Autos):
+@pytest.mark.parametrize("auto, model_type, mode, forward", _heads())
+def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, mode, forward):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
-    model, tokenizer = from_fake_pretrained(str(tmp_path), autos)
+    model, tokenizer = from_fake_pretrained(
+        str(tmp_path), Autos(auto, _NoTokenizer), mode
+    )
 
     assert auto._model_mapping[type(model.config)] is type(model)
     assert all_fake(list(model.parameters()))
@@ -328,9 +333,9 @@ _FORWARD_FAILS = {
 }
 
 
-@pytest.mark.parametrize("auto, model_type, autos", _heads())
+@pytest.mark.parametrize("auto, model_type, mode, forward", _heads())
 def test_fake_forward(
-    request: pytest.FixtureRequest, auto: type, model_type: str, autos: Autos
+    request: pytest.FixtureRequest, auto: type, model_type: str, mode, forward
 ):
     if auto not in HEAD_RULES:
         pytest.skip("no signature")
@@ -338,11 +343,11 @@ def test_fake_forward(
     if reason := _FORWARD_FAILS.get(auto):
         request.applymarker(pytest.mark.xfail(reason=reason, strict=True))
 
-    with autos.fake_mode():
+    with mode():
         model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
 
-    with autos.forward_mode():
-        inputs = _inputs(autos, model.config)
+    with forward():
+        inputs = _inputs(Autos(auto, _NoTokenizer), model.config)
         op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
         out = op()
 
@@ -380,3 +385,56 @@ def test_vlm_pixels(pixels: torch.Tensor, ok: bool):
         "pixel_values"
     ]
     assert (pixels in pixel_values) == ok
+
+
+# generate (mock: fake model, fake inputs) ====
+
+# Whisper: fake mode breaks its `generate` (float `[B, 1]` out, real is int `[B, 2]`), so real small config.
+_WHISPER = dict(
+    d_model=16,
+    encoder_layers=1,
+    decoder_layers=1,
+    encoder_attention_heads=2,
+    decoder_attention_heads=2,
+    encoder_ffn_dim=32,
+    decoder_ffn_dim=32,
+)
+
+
+def _gen(auto: type, model_type: str, **small):
+    "A `generate` head, its model type, a small real config (no fake mode) if given."
+
+    mode = contextlib.nullcontext if small else hf_fake_mode
+    return pytest.param(
+        Autos(auto, _NoTokenizer), model_type, small, mode, id=model_type
+    )
+
+
+def _gens():
+    yield _gen(T.AutoModelForCausalLM, "gpt2")
+    yield _gen(T.AutoModelForCausalLM, "llama")
+    yield _gen(T.AutoModelForSeq2SeqLM, "t5")
+    yield _gen(T.AutoModelForSeq2SeqLM, "bart")
+    yield _gen(T.AutoModelForSpeechSeq2Seq, "whisper", **_WHISPER)
+    # VLMs: not in fake mode, M-RoPE sizes from `image_grid_thw` values (#889).
+
+
+@pytest.mark.parametrize("autos, model_type, small, mode", _gens())
+def test_fake_generate(autos: Autos, model_type: str, small: dict, mode):
+    with mode():
+        model = autos.model.from_config(CONFIG_MAPPING[model_type](**small)).eval()
+
+    with mode():
+        # `generate` makes the decoder inputs.
+        ins = _inputs(autos, model.config)
+        ins = {k: v for k, v in ins.items() if not k.startswith("decoder_")}
+        settings = {"max_new_tokens": 2, "pad_token_id": 0, "decoder_start_token_id": 0}
+        op = HfGenOp(
+            ValueOp(T.BatchFeature(ins)),
+            model=model,
+            head=autos.model,
+            settings=settings,
+        )
+        out = op()
+
+    op.__domain__.check(out)

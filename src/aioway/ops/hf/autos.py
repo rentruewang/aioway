@@ -62,19 +62,13 @@ def hf_fake_mode() -> cabc.Generator[None]:
 
 @dcls.dataclass(frozen=True)
 class Autos:
-    "Strategy for a head's HF auto classes, and the fake modes to build and run it in."
+    "Strategy for a head's HF auto classes: the model and its tokenizer."
 
     model: type
     "E.g. `transformers.AutoModelForSequenceClassification`."
 
     tokenizer: type
     "E.g. `transformers.AutoTokenizer`, `transformers.AutoImageProcessor`."
-
-    fake_mode: cabc.Callable[[], typing.ContextManager] = fake_mode
-    "Entered while building the model. Default plain fake mode."
-
-    forward_mode: cabc.Callable[[], typing.ContextManager] = hf_fake_mode
-    "Entered while running the model on fake inputs."
 
     @property
     def sign(self) -> cabc.Callable[[typing.Any], HeadSignIO]:
@@ -83,12 +77,14 @@ class Autos:
         return HEAD_RULES[self.model]
 
 
-def from_fake_pretrained(name: str, autos: Autos) -> tuple[typing.Any, typing.Any]:
-    "`(model, tokenizer)` of checkpoint `name`: real config and tokenizer, model built in fake mode (no weights)."
+def from_fake_pretrained(
+    name: str, autos: Autos, mode: cabc.Callable[[], typing.ContextManager] = fake_mode
+) -> tuple[typing.Any, typing.Any]:
+    "`(model, tokenizer)` of checkpoint `name`: real config and tokenizer, model built in fake `mode` (no weights)."
 
     config = transformers.AutoConfig.from_pretrained(name)
 
-    with autos.fake_mode():
+    with mode():
         model = autos.model.from_config(config)
 
     tokenizer = autos.tokenizer.from_pretrained(name)
