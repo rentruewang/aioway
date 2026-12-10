@@ -481,8 +481,8 @@ def _panoptic(config) -> HeadSignIO:
     (T.AutoModelForUniversalSegmentation, T.AutoModelForInstanceSegmentation)
 )
 def _mask_queries(config) -> HeadSignIO:
+    # RF-DETR (sigmoid): DETR-style boxes + masks, no no-object class.
     if config.model_type == "rf_detr":
-        # RF-DETR (sigmoid): DETR-style boxes + masks, no no-object class.
         slot = _st(
             logits=_labels(config), pred_boxes=boxes_domain(), pred_masks=_grid()
         )
