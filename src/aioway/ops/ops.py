@@ -113,9 +113,9 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     def __order__(self) -> tuple[tuple[Op, Op], ...]:
         "Extra run order between `__deps__`, as `(before, after)` edges. `NotImplemented` if pure (no order)."
 
-        order = self._effect_order()
-        if order is NotImplemented:
-            return order
+        # No order, pure.
+        if (order := self._effect_order()) is NotImplemented:
+            return NotImplemented
 
         ids = {id(dep) for dep in self.__deps__}
         for edge in order:
@@ -128,9 +128,11 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     def __pure__(self) -> bool:
         "No order (effect) here, and all deps are pure."
 
-        return self.__order__() is NotImplemented and all(
-            dep.__pure__ for dep in self.__deps__
-        )
+        return self._self_pure and all(dep.__pure__ for dep in self.__deps__)
+
+    @property
+    def _self_pure(self) -> bool:
+        return self.__order__() is NotImplemented
 
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
