@@ -31,10 +31,11 @@ def _head(
     auto: type,
     model_type: str,
     mode=fake_mode,
+    forward=hf_fake_mode,
     fail: str | None = None,
     needs: str = "",
 ):
-    "A head, a model type it maps to, the fake mode to build in, why it fails if it does, a package it needs."
+    "A head, a model type it maps to, the fake modes to build / run in, why it fails if it does, a package it needs."
 
     marks = [pytest.mark.xfail(reason=fail, strict=True)] if fail else []
 
@@ -44,7 +45,7 @@ def _head(
     return pytest.param(
         auto,
         model_type,
-        mode,
+        Autos(auto, _NoTokenizer, mode, forward),
         id=auto.__name__.removeprefix("AutoModelFor"),
         marks=marks,
     )
@@ -83,8 +84,15 @@ def _heads():
     yield _head(T.AutoModelForTableQuestionAnswering, "tapas")
     yield _head(T.AutoModelForTextEncoding, "bert")
     yield _head(T.AutoModelForTextRecognition, "pp_ocrv5_mobile_rec")
-    yield _head(T.AutoModelForTextToSpectrogram, "fastspeech2_conformer")
-    yield _head(T.AutoModelForTextToWaveform, "bark")
+    # FastSpeech2 length regulator: `max(sum(durations)).item()` sizes the frames
+    # `repeat_interleave` makes (1 per token, `L`), so `.item()` must be `L`.
+    yield _head(
+        T.AutoModelForTextToSpectrogram,
+        "fastspeech2_conformer",
+        forward=lambda: route_faten_mode(_int_item_rules(L)),
+    )
+    # Not Bark: it has no `forward` (only `generate`). VITS is the plain text -> waveform model.
+    yield _head(T.AutoModelForTextToWaveform, "vits")
     yield _head(T.AutoModelForTimeSeriesPrediction, "timesfm")
     yield _head(T.AutoModelForTokenClassification, "bert")
     yield _head(T.AutoModelForUniversalSegmentation, "mask2former")
@@ -128,12 +136,10 @@ def test_all_heads():
     assert {p.values[0] for p in _heads()} == {getattr(T, n) for n in names}
 
 
-@pytest.mark.parametrize("auto, model_type, mode", _heads())
-def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, mode):
+@pytest.mark.parametrize("auto, model_type, autos", _heads())
+def test_fake_init(tmp_path: pathlib.Path, auto: type, model_type: str, autos: Autos):
     CONFIG_MAPPING[model_type]().save_pretrained(tmp_path)
-    model, tokenizer = from_fake_pretrained(
-        str(tmp_path), Autos(auto, _NoTokenizer, mode)
-    )
+    model, tokenizer = from_fake_pretrained(str(tmp_path), autos)
 
     assert auto._model_mapping[type(model.config)] is type(model)
     assert all_fake(list(model.parameters()))
@@ -281,19 +287,6 @@ def _int_item_rules(n: int):
     return rules
 
 
-_FORWARD_MODES: dict[type, typing.Callable[[], typing.ContextManager]] = {
-    # FastSpeech2 length regulator: `max(sum(durations)).item()` sizes the frames
-    # `repeat_interleave` makes (1 per token, `L`), so `.item()` must be `L`.
-    T.AutoModelForTextToSpectrogram: lambda: route_faten_mode(_int_item_rules(L)),
-}
-"Per head fake mode for the forward, default `hf_fake_mode`."
-
-_FORWARD_MODELS = {
-    # Bark has no `forward` (only `generate`); VITS is the plain text -> waveform model.
-    T.AutoModelForTextToWaveform: "vits",
-}
-"Per head model for the forward, default the init test's."
-
 _FORWARD_FAILS = {
     # VITS: int `.item()` is both the frame count (`max(sum(durations))`) and a channel
     # count (`num_channels_tensor[0]`), no single placeholder fits. Real tiny VITS passes.
@@ -304,9 +297,9 @@ _FORWARD_FAILS = {
 }
 
 
-@pytest.mark.parametrize("auto, model_type, mode", _heads())
+@pytest.mark.parametrize("auto, model_type, autos", _heads())
 def test_fake_forward(
-    request: pytest.FixtureRequest, auto: type, model_type: str, mode
+    request: pytest.FixtureRequest, auto: type, model_type: str, autos: Autos
 ):
     if auto not in HEAD_RULES:
         pytest.skip("no signature")
@@ -314,11 +307,10 @@ def test_fake_forward(
     if reason := _FORWARD_FAILS.get(auto):
         request.applymarker(pytest.mark.xfail(reason=reason, strict=True))
 
-    model_type = _FORWARD_MODELS.get(auto, model_type)
-    with mode():
+    with autos.fake_mode():
         model = auto.from_config(CONFIG_MAPPING[model_type]()).eval()
 
-    with _FORWARD_MODES.get(auto, hf_fake_mode)():
+    with autos.forward_mode():
         inputs = _inputs(auto, model.config)
         op = HfFwdOp(ValueOp(T.BatchFeature(inputs)), model=model, head=auto)
         out = op()
