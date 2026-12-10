@@ -2,13 +2,14 @@
 
 import abc
 import dataclasses as dcls
+import functools as ft
 import typing
 from collections import abc as cabc
 
 from aioway._pytrees import tree_leaves, tree_map_only
 from aioway._utils import AnyDict, any_dict
 
-from .domains import Domain, EffectDomain, PureDomain, UnitDomain
+from .domains import Domain, UnitDomain
 lazy from .execs import executor
 
 __all__ = ["Op", "PureOp", "EffectOp", "OpDomainMismatch", "OpReplacer"]
@@ -108,10 +109,31 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         return tuple(gen())
 
-    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
-        "Extra run order between `__deps__`, as `(before, after)` edges, on top of data dependencies. Default none."
+    @typing.final
+    def __order__(self) -> tuple[tuple[Op, Op], ...]:
+        "Extra run order between `__deps__`, as `(before, after)` edges. `NotImplemented` if pure (no order)."
 
-        return ()
+        order = self._effect_order()
+        if order is NotImplemented:
+            return order
+
+        ids = {id(dep) for dep in self.__deps__}
+        for edge in order:
+            if not all(id(op) in ids for op in edge):
+                raise OpDomainMismatch(f"order edge not in deps: {edge}")
+        return order
+
+    @ft.cached_property
+    @typing.final
+    def __pure__(self) -> bool:
+        "No order (effect) here, and all deps are pure."
+
+        return self.__order__() is NotImplemented and all(dep.__pure__ for dep in self.__deps__)
+
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+        "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
+
+        return NotImplemented
 
     @abc.abstractmethod
     def execute(self) -> T:
@@ -143,27 +165,27 @@ class PureOp[T = typing.Any](Op[T], abc.ABC):
     @typing.override
     def _static_check_domain(self) -> None:
         for dep in self.__deps__:
-            if not isinstance(dep.__domain__, PureDomain):
-                raise OpDomainMismatch(f"pure op got an effect: {dep.__domain__}")
+            if not dep.__pure__:
+                raise OpDomainMismatch(f"pure op got an effect: {dep}")
 
         super()._static_check_domain()
 
 
 class EffectOp[T = None](Op[T], abc.ABC):
     """
-    An `Op` with effects, e.g. a backward or an optimizer step. Accepts any input, outputs an `EffectDomain`.
+    An `Op` with effects, e.g. a backward or an optimizer step. Accepts any input, outputs a `UnitDomain`.
 
     The effects must only touch the `Op`'s own deps. Deps run in order.
     Default output is `None` (`UnitDomain`), depend on it to run after it.
     """
 
     @typing.override
-    def __order__(self) -> cabc.Sequence[tuple[Op, Op]]:
+    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         deps = self.__deps__
         return tuple(zip(deps, deps[1:]))
 
     @typing.override
-    def _infer_domain(self) -> EffectDomain:
+    def _infer_domain(self) -> Domain:
         return UnitDomain()
 
     @abc.abstractmethod

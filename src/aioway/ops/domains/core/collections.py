@@ -1,25 +1,26 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Loose collections: a plain tuple / dict of pure values, NOT homogeneous (no shared batch). Plus `EffectTupleDomain`, the effect tuple."
+"Loose collections: a plain tuple / dict, NOT homogeneous (no shared batch). Pure if all items are."
 
 import abc
 import typing
 from collections import abc as cabc
 
-from .domains import Domain, EffectDomain, InvalidValueForDomain, PureDomain
+from .domains import Domain, InvalidValueForDomain, PureDomain
 
-__all__ = ["CollectionDomain", "TupleDomain", "DictDomain", "EffectTupleDomain"]
+__all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
 
 
-class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
-    "Base of loose collections: str keys, each item in its own `PureDomain`, compared per key."
+class CollectionDomain[T = typing.Any](Domain[T], abc.ABC):
+    "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [PureDomain()]
+        pure = all(d.is_sub(PureDomain()) for d in self.__domain_fields__.values())
+        return [PureDomain()] if pure else []
 
     @property
     @abc.abstractmethod
-    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+    def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -49,18 +50,14 @@ class CollectionDomain[T = typing.Any](PureDomain[T], abc.ABC):
 class TupleDomain(CollectionDomain[tuple]):
     "A plain tuple, keys `'0'`, `'1'`, ... E.g. `torch.max` -> `(values, indices)`."
 
-    domains: tuple[PureDomain, ...]
+    domains: tuple[Domain, ...]
     "The domain of each item."
-
-    def __post_init__(self) -> None:
-        if not all(isinstance(d, PureDomain) for d in self.domains):
-            raise ValueError(f"Items must be `PureDomain`s. Got {self.domains=}.")
 
     def __str__(self) -> str:
         return "(" + ", ".join(str(d) for d in self.domains) + ")"
 
     @property
-    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+    def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
         return {str(i): d for i, d in enumerate(self.domains)}
 
     def _items(self, obj: tuple, /) -> cabc.Mapping[str, typing.Any]:
@@ -76,17 +73,13 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
     `optional` keys are checked if present, other keys are allowed.
     """
 
-    fields: frozendict[str, PureDomain]
+    fields: frozendict[str, Domain]
     "The domain of each required key."
 
-    optional: frozendict[str, PureDomain] = frozendict()
+    optional: frozendict[str, Domain] = frozendict()
     "The domain of each optional key, checked if present."
 
     def __post_init__(self) -> None:
-        domains = [*self.fields.values(), *self.optional.values()]
-        if not all(isinstance(d, PureDomain) for d in domains):
-            raise ValueError(f"Values must be `PureDomain`s. Got {self.fields=}.")
-
         if both := self.fields.keys() & self.optional.keys():
             raise ValueError(f"Keys both required and optional: {sorted(both)}.")
 
@@ -94,11 +87,11 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
         return "{" + ", ".join(f"{k}: {v}" for k, v in self.fields.items()) + "}"
 
     @property
-    def __domain_fields__(self) -> cabc.Mapping[str, PureDomain]:
+    def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
         return self.fields
 
     def check_type(self, obj: cabc.Mapping, /) -> None:
-        PureDomain.check_type(self, obj)
+        Domain.check_type(self, obj)
         items = self._items(obj)
 
         # Missing required.
@@ -114,7 +107,7 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
         for key, domain in self._present(items):
             domain.check_data(items[key])
 
-    def _present(self, items: cabc.Mapping) -> list[tuple[str, PureDomain]]:
+    def _present(self, items: cabc.Mapping) -> list[tuple[str, Domain]]:
         "Required keys, and the optional keys present in `items`."
 
         opt = [(k, d) for k, d in self.optional.items() if k in items]
@@ -125,33 +118,3 @@ class DictDomain(CollectionDomain[cabc.Mapping]):
             raise InvalidValueForDomain(f"Expected a mapping, got {type(obj)=}.")
 
         return obj
-
-
-class EffectTupleDomain(EffectDomain[tuple]):
-    "An effect tuple, items in any domain (may be `UnitDomain`), keys `'0'`, `'1'`, ... E.g. `GatherOp`."
-
-    domains: tuple[Domain, ...]
-    "The domain of each item."
-
-    def __str__(self) -> str:
-        return "EffectTuple(" + ", ".join(str(d) for d in self.domains) + ")"
-
-    @property
-    def __domain_fields__(self) -> cabc.Mapping[str, Domain]:
-        return {str(i): d for i, d in enumerate(self.domains)}
-
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
-        return [EffectDomain()]
-
-    def check_type(self, obj: tuple, /) -> None:
-        if not isinstance(obj, tuple) or len(obj) != len(self.domains):
-            raise InvalidValueForDomain(
-                f"Expected a tuple of {len(self.domains)}, got {type(obj)=}."
-            )
-
-        for domain, item in zip(self.domains, obj):
-            domain.check_type(item)
-
-    def check_data(self, obj: tuple, /) -> None:
-        for domain, item in zip(self.domains, obj):
-            domain.check_data(item)

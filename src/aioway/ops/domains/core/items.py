@@ -15,11 +15,7 @@ import torch
 
 from aioway.t import DTypeFamily, parse_attr, tcol_to_tdict
 
-from .domains import (
-    InvalidValueForDomain,
-    KindDomain,
-    PureDomain,
-)
+from .domains import InvalidValueForDomain, KindDomain, Domain, PureDomain
 from .extends import Fields, Refine, TypeReq
 
 __all__ = [
@@ -71,7 +67,7 @@ class RangeRefine(Refine):
 class ItemDomain(KindDomain[torch.Tensor]):
     "A tensor, one element per example. Any shape: it's all batch."
 
-    def _extends_bases(self) -> cabc.Sequence[PureDomain]:
+    def _extends_bases(self) -> cabc.Sequence[Domain]:
         return [PureDomain()]
 
     def check_type(self, obj: torch.Tensor, /) -> None:
@@ -123,7 +119,7 @@ class TDictDomain(FieldsDomain[td.TensorDictBase]):
     "A tensordict, other fields allowed (`void*`). Only compares to dicts."
 
     @classmethod
-    def from_mapping(cls, fields: cabc.Mapping[str, PureDomain], /) -> typing.Self:
+    def from_mapping(cls, fields: cabc.Mapping[str, Domain], /) -> typing.Self:
         return cls(Fields(frozendict(fields)))
 
     def _field(self, obj: td.TensorDictBase, key: str, /):

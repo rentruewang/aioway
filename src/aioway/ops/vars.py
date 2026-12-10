@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from .domains import ItemDomain, PureDomain, tensor_domain
+from .domains import ItemDomain, Domain, tensor_domain, PureDomain
 from .ops import PureOp
 
 __all__ = ["ValueOp", "TensorOp"]
@@ -21,11 +21,11 @@ class ValueOp[T](PureOp[T]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
+    def _infer_domain(self) -> Domain:
         return PureDomain()
 
     @typing.override
@@ -50,7 +50,7 @@ class TensorOp(PureOp[torch.Tensor]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override

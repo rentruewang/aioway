@@ -10,7 +10,7 @@ from torch import nn
 from aioway._signs import BoundArgs, Param, Sign
 from aioway._utils import AnyDict, any_dict
 
-from .domains import PureDomain
+from .domains import Domain, PureDomain
 from .execs import OpExec, executor, set_executor
 from .ops import Op, PureOp
 from .thunks import ModuleOp
@@ -203,16 +203,16 @@ class FuncInputOp[T](PureOp[T]):
     param: Param
     "The parameter that is associated with the input."
 
-    domain: PureDomain = dcls.field(default_factory=PureDomain)
+    domain: Domain = dcls.field(default_factory=PureDomain)
     "The domain field."
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
+    def _infer_domain(self) -> Domain:
         return self.domain
 
     @property

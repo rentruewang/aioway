@@ -10,7 +10,7 @@ from aioway._signs import SIGN_RULES, Sign
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
-from .domains import PureDomain
+from .domains import Domain, PureDomain
 from .ops import PureOp
 
 __all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "NnModuleRule"]
@@ -38,11 +38,11 @@ class CallOp[F: cabc.Callable](PureOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[PureDomain]:
+    def __required_domains__(self) -> cabc.Sequence[Domain]:
         return [PureDomain() for _ in self.__deps__]
 
     @typing.override
-    def _infer_domain(self) -> PureDomain:
+    def _infer_domain(self) -> Domain:
         return PureDomain()
 
     @typing.override
