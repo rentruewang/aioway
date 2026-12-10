@@ -23,6 +23,7 @@ __all__ = [
     "Domain",
     "InvalidValueForDomain",
     "NotNullDomain",
+    "ShapeMixin",
     "KindDomain",
     "UnitDomain",
     "AnyDomain",
@@ -101,6 +102,38 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         return []
 
+    @typing.final
+    def check(self, obj: T, /) -> None:
+        """
+        Check if `obj` is valid: `check_type`, then `check_data` if `obj` has real values.
+
+        Raises `InvalidValueForDomain` if not. Override `check_type` / `check_data`, not this.
+        """
+
+        self.check_type(obj)
+
+        if has_real(obj):
+            self.check_data(obj)
+
+    def check_type(self, obj: T, /) -> None:
+        """
+        Checks that can be run on fake values. Default: a tensor or none container.
+        """
+
+        if obj is not None and not is_tensor_or_none_container(obj):
+            raise InvalidValueForDomain(
+                f"Not a tensor or none container: {type(obj)=}."
+            )
+
+    def check_data(self, obj: T, /) -> None:
+        """
+        Checks that should be run on real values.
+        """
+
+
+class ShapeMixin:
+    "Shape related methods of a `Domain`, for tensor containers. E.g. `UnitDomain` has no shape."
+
     @property
     def shape_glob(self) -> ShapeGlob:
         "The shape per example. Batch is any leading dims in front of it. Default `...`, any shape."
@@ -142,36 +175,8 @@ class Domain[T = typing.Any](SearchExtends, _DomainDclsMixin, abc.ABC):
 
         raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
 
-    @typing.final
-    def check(self, obj: T, /) -> None:
-        """
-        Check if `obj` is valid: `check_type`, then `check_data` if `obj` has real values.
 
-        Raises `InvalidValueForDomain` if not. Override `check_type` / `check_data`, not this.
-        """
-
-        self.check_type(obj)
-
-        if has_real(obj):
-            self.check_data(obj)
-
-    def check_type(self, obj: T, /) -> None:
-        """
-        Checks that can be run on fake values. Default: a tensor or none container.
-        """
-
-        if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(
-                f"Not a tensor or none container: {type(obj)=}."
-            )
-
-    def check_data(self, obj: T, /) -> None:
-        """
-        Checks that should be run on real values.
-        """
-
-
-class NotNullDomain(Domain):
+class NotNullDomain(ShapeMixin, Domain):
     "Any tensor container (no `None`s)."
 
     def __str__(self) -> str:
@@ -181,7 +186,7 @@ class NotNullDomain(Domain):
         _check_tensors(obj)
 
 
-class KindDomain[T = typing.Any](Domain[T]):
+class KindDomain[T = typing.Any](ShapeMixin, Domain[T]):
     """
     The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
     Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.

@@ -6,12 +6,12 @@ import abc
 import typing
 from collections import abc as cabc
 
-from .domains import Domain, InvalidValueForDomain, NotNullDomain
+from .domains import Domain, InvalidValueForDomain, NotNullDomain, ShapeMixin
 
 __all__ = ["CollectionDomain", "TupleDomain", "DictDomain"]
 
 
-class CollectionDomain[T = typing.Any](Domain[T], abc.ABC):
+class CollectionDomain[T = typing.Any](ShapeMixin, Domain[T], abc.ABC):
     "Base of loose collections: str keys, each item in its own `Domain`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[Domain]:
