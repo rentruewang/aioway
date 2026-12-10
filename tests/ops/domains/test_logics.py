@@ -53,6 +53,18 @@ def test_flat():
     assert (LOW & HIGH & LOW) == AndDomain((LOW, HIGH, LOW))
 
 
+def test_flat_nested():
+    deep = OrDomain((LOW, OrDomain((HIGH, OrDomain((LOW,))))))
+    assert (deep | HIGH) == OrDomain((LOW, HIGH, LOW, HIGH))
+    assert (HIGH | deep) == OrDomain((HIGH, LOW, HIGH, LOW))
+
+
+def test_flat_mixed():
+    # Only same op flattens.
+    assert ((LOW & HIGH) | LOW) == OrDomain((AndDomain((LOW, HIGH)), LOW))
+    assert ((LOW | HIGH) & LOW) == AndDomain((OrDomain((LOW, HIGH)), LOW))
+
+
 def test_sub_not():
     assert (~int_tensor_domain()).is_sub(~LOW)
     assert not (~LOW).is_sub(~int_tensor_domain())
