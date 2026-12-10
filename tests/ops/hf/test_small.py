@@ -7,15 +7,21 @@ import transformers as T
 
 from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdOp, HfGenOp, ValueOp
 
-pytestmark = pytest.mark.hub
+_NO_TINY = {T.AutoModelForDecision}
+"Heads without a tiny checkpoint on the Hub (Jev)."
 
-_SMALL_FAILS: dict[type, str] = {}
+_SMALL_FAILS = {
+    T.AutoModelForPointmapEstimation: "tiny config: 4 pointmap channels, docs (and the rule) say 3",
+}
 "Heads whose tiny checkpoint fails, and why."
 
 
 def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
     if head.auto not in HEAD_RULES:
         pytest.skip("no signature")
+
+    if head.auto in _NO_TINY:
+        pytest.skip("no tiny checkpoint")
 
     if reason := _SMALL_FAILS.get(head.auto):
         request.applymarker(pytest.mark.xfail(reason=reason, strict=True))

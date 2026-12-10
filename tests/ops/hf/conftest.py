@@ -27,10 +27,6 @@ _TINY = "hf-tiny-v2/tiny-random-"
 Mode = cabc.Callable[[], typing.ContextManager]
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "hub: downloads from the HF Hub")
-
-
 # heads ====
 
 
@@ -282,7 +278,10 @@ def _codec_inputs(config) -> dict:
 @_INPUTS.register_type(T.AutoModelForSpeechSeq2Seq)
 def _speech_inputs(config) -> dict:
     return {
-        "input_features": torch.rand(B, config.num_mel_bins, 3000),
+        # Whisper: `2 * max_source_positions` frames (convs stride 2), 3000 for the default config.
+        "input_features": torch.rand(
+            B, config.num_mel_bins, 2 * config.max_source_positions
+        ),
         "decoder_input_ids": _ids(config, B, 4),
     }
 

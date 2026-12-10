@@ -27,6 +27,10 @@ class AndDomain(Domain):
         for domain in self.domains:
             domain.check_data(obj)
 
+    def _is_sub(self, domain: typing.Any, /) -> bool:
+        # Under `domain` if any part is.
+        return any(d.is_sub(domain) for d in self.domains) or super()._is_sub(domain)
+
 
 class OrDomain(Domain):
     "Valid if valid for any of `domains`."
@@ -43,6 +47,10 @@ class OrDomain(Domain):
     def check_data(self, obj: typing.Any, /) -> None:
         # Type and data must pass on the same part.
         _any([lambda d=d: d.check(obj) for d in self.domains])
+
+    def _is_sub(self, domain: typing.Any, /) -> bool:
+        # Under `domain` if every part is.
+        return all(d.is_sub(domain) for d in self.domains) or super()._is_sub(domain)
 
 
 class NotDomain(Domain):

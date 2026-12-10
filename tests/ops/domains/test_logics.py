@@ -7,6 +7,7 @@ from aioway.ops import (
     AndDomain,
     AnyDomain,
     OrDomain,
+    float_tensor_domain,
     int_range_domain,
     int_tensor_domain,
 )
@@ -74,3 +75,9 @@ def test_sub_not():
     assert (~int_tensor_domain()).is_sub(~LOW)
     assert not (~LOW).is_sub(~int_tensor_domain())
     assert (~LOW).is_sub(AnyDomain())
+
+
+def test_sub():
+    assert (LOW | HIGH).is_sub(int_tensor_domain())
+    assert not (LOW | float_tensor_domain()).is_sub(int_tensor_domain())
+    assert (LOW & float_tensor_domain()).is_sub(LOW)
