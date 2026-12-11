@@ -34,7 +34,7 @@ def hf_faten_rules() -> SeqRuleList[TorchDispThunk, object]:
     # Overwrite the rules.
     # Since the overrides are already handled by the base,
     # register custom rules first so it gets routed there first.
-    return seq_rule_list((_is_bool_item, lambda _: next(alt)), *FATEN_RULES.items())
+    return seq_rule_list((_is_bool_item, lambda _: next(alt)), *FATEN_RULES.rules())
 
 
 def _is_bool_item(thunk: TorchDispThunk) -> bool:

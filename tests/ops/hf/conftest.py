@@ -385,4 +385,4 @@ def _int_item_rules(n: int):
             x.dtype.is_floating_point or x.dtype.is_complex or x.dtype == torch.bool
         )
 
-    return seq_rule_list((is_int_item, lambda _: n), *hf_faten_rules().items())
+    return seq_rule_list((is_int_item, lambda _: n), *hf_faten_rules().rules())

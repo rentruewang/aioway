@@ -51,7 +51,7 @@ class RuleList[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
 
     def __repr__(self) -> str: ...
 
-    def items(self) -> cabc.Iterable[RuleItem[I, O, K]]: ...
+    def rules(self) -> cabc.Iterable[RuleItem[I, O, K]]: ...
 
 
 class _Item[I, O, K](typing.NamedTuple):
@@ -81,7 +81,7 @@ class _SeqRuleList[I = typing.Any, O = typing.Any]:
     def __repr__(self) -> str:
         return _render("SeqRuleList", self._items, _name)
 
-    def items(self) -> list[_Item[I, O, Cond[I]]]:
+    def rules(self) -> list[_Item[I, O, Cond[I]]]:
         return list(self._items)
 
     def append(self, cond: Cond[I], handler: Handler[I, O], /) -> None:
@@ -138,12 +138,12 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
         return len(self._map)
 
     def __repr__(self) -> str:
-        return _render(type(self).__name__.lstrip("_"), self.items(), self._key_str)
+        return _render(type(self).__name__.lstrip("_"), self.rules(), self._key_str)
 
     @abc.abstractmethod
     def _key_str(self, key: K, /) -> str: ...
 
-    def items(self) -> list[_Item[I, O, K]]:  # pyrefly: ignore[bad-override]
+    def rules(self) -> list[_Item[I, O, K]]:
         return [_Item(key, self[key]) for key in self]
 
     def register(self, *keys: K):

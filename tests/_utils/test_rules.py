@@ -41,10 +41,10 @@ class TestSeq:
         rules = seq_rule_list((lambda _: True, _num), (lambda _: True, _str))
         assert rules(0) == "num"
 
-    def test_items(self):
+    def test_rules(self):
         cond = lambda x: x == 1
         rules = seq_rule_list((cond, _num))
-        assert [(i.cond, i.handler) for i in rules.items()] == [(cond, _num)]
+        assert [(i.cond, i.handler) for i in rules.rules()] == [(cond, _num)]
 
     def test_copy(self):
         rules = seq_rule_list((lambda x: x == 1, _num))
@@ -80,8 +80,8 @@ class TestType:
         rules[bytes] = _str
         assert rules[bytes] is _str
 
-    def test_items(self):
-        assert [(i.cond, i.handler) for i in _types().items()] == [
+    def test_rules(self):
+        assert [(i.cond, i.handler) for i in _types().rules()] == [
             (bool, _num),
             (int, _num),
             (float, _num),
