@@ -17,7 +17,7 @@ from aioway._pytrees import (
     tree_unflatten,
 )
 from aioway._signs import BoundArgs, Param, ParamKind, Sign
-from aioway.ops import NnModuleRule
+from aioway.ops import nn_forward_sign
 
 
 def _add_i(a: int, b: int) -> int:
@@ -139,7 +139,7 @@ class TestSign:
         "module", [AddModule, AddModule()], ids=["type", "instance"]
     )
     def test_from_nn_forward(self, module):
-        sign = NnModuleRule.from_nn_forward(module)
+        sign = nn_forward_sign(module)
 
         assert list(sign.params) == ["x", "y"]
         assert sign.return_annotation is int
@@ -147,7 +147,7 @@ class TestSign:
     @typing.no_type_check
     def test_nn_forward_only_nn(self):
         with pytest.raises(TypeError):
-            NnModuleRule.from_nn_forward(int)
+            nn_forward_sign(int)
 
     def test_predicates(self, greet: Sign):
         name, greeting, args, loud, kwargs = greet.param_list

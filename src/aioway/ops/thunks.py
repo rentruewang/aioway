@@ -13,7 +13,7 @@ from ._utils import exec_nested_ops
 from .domains import Domain, NotNullDomain
 from .ops import Op
 
-__all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "NnModuleRule"]
+__all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "nn_forward_sign"]
 
 
 class CallOp[F: cabc.Callable](Op):
@@ -81,44 +81,29 @@ class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
 
     @property
     def sign(self) -> Sign:
-        return NnModuleRule.from_nn_forward(self.func)
+        return nn_forward_sign(self.func)
 
     @property
     def net(self) -> nn.Module:
         return self.func
 
 
-class NnModuleRule:
-    "The signature of an `nn.Module` instance is that of its `.forward`, excluding `self`."
+def nn_forward_sign(module: nn.Module | type[nn.Module]) -> Sign:
+    """
+    Get the signature of `.forward` function, excluding `self`,
+    from type or instance of `nn.Module`.
+    """
 
-    def handles(self, item: cabc.Callable, /) -> bool:
-        return isinstance(item, nn.Module)
+    if isinstance(module, nn.Module):
+        module = type(module)
 
-    def process(self, item: cabc.Callable, /) -> Sign:
-        assert isinstance(item, nn.Module), item
-        return self.from_nn_forward(item)
+    if not is_nn_type(module):
+        raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
 
-    @classmethod
-    def from_nn_forward(cls, module: nn.Module | type[nn.Module]) -> Sign:
-        """
-        Get the signature of `.forward` function, excluding `self`,
-        from type or instance of `nn.Module`.
-        """
-
-        if isinstance(module, nn.Module):
-            module = type(module)
-
-        if not is_nn_type(module):
-            raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
-
-        return Sign.from_callable(module.forward).drop_first()
-
-    @classmethod
-    def from_nn_forward_untyped(cls, module: type[nn.Module]) -> Sign:
-        "Parse the `nn.Module.forward` without `self` or type."
-
-        return cls.from_nn_forward(module).strip_type()
+    return Sign.from_callable(module.forward).drop_first()
 
 
-_R = NnModuleRule()
-SIGN_RULES.append(_R.handles, _R.process)
+@SIGN_RULES.register(lambda f: isinstance(f, nn.Module))
+def _nn_module_sign(module: cabc.Callable) -> Sign:
+    assert isinstance(module, nn.Module), module
+    return nn_forward_sign(module)
