@@ -103,9 +103,7 @@ class _SeqRuleList[I = typing.Any, O = typing.Any]:
 type SeqRuleList[I = typing.Any, O = typing.Any] = _SeqRuleList[I, O]
 
 
-def seq_rule_list[I, O](
-    *pairs: tuple[Cond[I], Handler[I, O]],
-) -> SeqRuleList[I, O]:
+def seq_rule_list[I, O](*pairs: tuple[Cond[I], Handler[I, O]]) -> SeqRuleList[I, O]:
     return _SeqRuleList(pairs)
 
 
