@@ -4,6 +4,7 @@
 
 import contextlib
 import dataclasses as dcls
+import math
 import typing
 from collections import abc as cabc
 from importlib import util
@@ -267,7 +268,9 @@ def _video_inputs(config) -> dict:
 
 @_INPUTS.register_type(T.AutoModelForKeypointMatching)
 def _pair_inputs(config) -> dict:
-    return {"pixel_values": _image(config, B, 2)}
+    # EfficientLoFTR: coarse attention over every grid cell, keep the grid 16 x 16.
+    s = 16 * math.prod(config.stage_stride)
+    return {"pixel_values": torch.rand(B, 2, 3, s, s)}
 
 
 @_INPUTS.register_type(T.AutoModelForAudioTokenization)
