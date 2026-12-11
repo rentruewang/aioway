@@ -220,8 +220,8 @@ def only_cuda() -> cabc.Iterator[torch.device]:
     "CUDA if available, else CPU. Also the default device of new tensors while active."
 
     if cuda.is_available():
-        with torch.device("cuda") as d:
-            yield d
+        with torch.device("cuda") as device:
+            yield device
     else:
         pytest.skip("No cuda for long running tests.")
 
