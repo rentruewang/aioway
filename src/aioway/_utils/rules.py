@@ -37,7 +37,7 @@ class RuleItem[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
     def cond(self) -> K: ...
 
     @property
-    def handler(self) -> cabc.Callable[[I], O]: ...
+    def handler(self) -> Handler[I, O]: ...
 
 
 class RuleList[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
@@ -56,7 +56,7 @@ class RuleList[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
 
 class _Item[I, O, K](typing.NamedTuple):
     cond: K
-    handler: cabc.Callable[[I], O]
+    handler: Handler[I, O]
 
 
 # Seq backend ====
@@ -81,16 +81,16 @@ class _SeqRuleList[I = typing.Any, O = typing.Any]:
     def __repr__(self) -> str:
         return _render("SeqRuleList", self._items, _name)
 
-    def items(self) -> list[_Item[I, O, cabc.Callable[[I], bool]]]:
+    def items(self) -> list[_Item[I, O, Cond[I]]]:
         return list(self._items)
 
     def append(self, cond: Cond[I], handler: Handler[I, O], /) -> None:
         self._items.append(_Item(cond, handler))
 
-    def register(self, cond: cabc.Callable[[I], bool], /):
+    def register(self, cond: Cond[I], /):
         "Decorator to append a rule for items where `cond(item)`."
 
-        def decorator(handler: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+        def decorator(handler: Handler[I, O], /) -> Handler[I, O]:
             self.append(cond, handler)
             return handler
 
@@ -104,7 +104,7 @@ type SeqRuleList[I = typing.Any, O = typing.Any] = _SeqRuleList[I, O]
 
 
 def seq_rule_list[I, O](
-    *pairs: tuple[cabc.Callable[[I], bool], cabc.Callable[[I], O]],
+    *pairs: tuple[Cond[I], Handler[I, O]],
 ) -> SeqRuleList[I, O]:
     return _SeqRuleList(pairs)
 
@@ -113,11 +113,11 @@ def seq_rule_list[I, O](
 
 
 class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
-    cabc.MutableMapping[K, cabc.Callable[[I], O]]
+    cabc.MutableMapping[K, Handler[I, O]]
 ):
     "Keys looked up, re-registering a key overwrites it."
 
-    def __init__(self, pairs: cabc.Iterable[tuple[K, cabc.Callable[[I], O]]]) -> None:
+    def __init__(self, pairs: cabc.Iterable[tuple[K, Handler[I, O]]]) -> None:
         self._map: dict[typing.Any, typing.Any] = {}
         for key, handler in pairs:
             self[key] = handler
@@ -139,10 +139,10 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
 
         return None
 
-    def __getitem__(self, key: K, /) -> cabc.Callable[[I], O]:
+    def __getitem__(self, key: K, /) -> Handler[I, O]:
         return self._map[key]
 
-    def __setitem__(self, key: K, handler: cabc.Callable[[I], O], /) -> None:
+    def __setitem__(self, key: K, handler: Handler[I, O], /) -> None:
         self._map[key] = handler
 
     def __delitem__(self, key: K, /) -> None:
@@ -163,7 +163,7 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
     def register(self, *keys: K):
         "Decorator to set the handler of each of `keys`."
 
-        def decorator(handler: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
+        def decorator(handler: Handler[I, O], /) -> Handler[I, O]:
             for key in keys:
                 self[key] = handler
             return handler
@@ -189,7 +189,7 @@ class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
     "Looks up `item` by identity. Keys may be unhashable."
 
     # `id(key) -> (key, handler)`, holding `key` keeps its `id` valid.
-    _map: dict[int, tuple[I, cabc.Callable[[I], O]]]
+    _map: dict[int, tuple[I, Handler[I, O]]]
 
     def _keys_of(self, item: I, /) -> cabc.Iterable[I]:
         return (item,)
@@ -197,10 +197,10 @@ class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
     def _key_str(self, key: I, /) -> str:
         return f"is {key!r}"
 
-    def __getitem__(self, key: I, /) -> cabc.Callable[[I], O]:
+    def __getitem__(self, key: I, /) -> Handler[I, O]:
         return self._map[id(key)][1]
 
-    def __setitem__(self, key: I, handler: cabc.Callable[[I], O], /) -> None:
+    def __setitem__(self, key: I, handler: Handler[I, O], /) -> None:
         self._map[id(key)] = key, handler
 
     def __delitem__(self, key: I, /) -> None:
@@ -219,7 +219,7 @@ class _TypeRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, type]):
     def _key_str(self, key: type, /) -> str:
         return _name(key)
 
-    def __setitem__(self, key: type, handler: cabc.Callable[[I], O], /) -> None:
+    def __setitem__(self, key: type, handler: Handler[I, O], /) -> None:
         assert isinstance(handler, types.FunctionType), handler
         super().__setitem__(key, handler)
 
@@ -230,19 +230,19 @@ type DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any] = _DictRuleLis
 
 
 def eq_rule_list[I, O](
-    *pairs: tuple[I, cabc.Callable[[I], O]],
+    *pairs: tuple[I, Handler[I, O]],
 ) -> DictRuleList[I, O, I]:
     return _EqRuleList(pairs)
 
 
 def is_rule_list[I, O](
-    *pairs: tuple[I, cabc.Callable[[I], O]],
+    *pairs: tuple[I, Handler[I, O]],
 ) -> DictRuleList[I, O, I]:
     return _IsRuleList(pairs)
 
 
 def type_rule_list[I, O](
-    *pairs: tuple[type, cabc.Callable[[I], O]],
+    *pairs: tuple[type, Handler[I, O]],
 ) -> DictRuleList[I, O, type]:
     return _TypeRuleList(pairs)
 
