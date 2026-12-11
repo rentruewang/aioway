@@ -44,7 +44,7 @@ def _is_torch_builtin(func: cabc.Callable) -> bool:
 # Torch builtins are not inspectable, so use the testing overrides' dummies.
 @SIGN_RULES.register(_is_torch_builtin)
 def _torch_builtin_sign(func: cabc.Callable) -> Sign:
-    return Sign(inspect.signature(overrides.get_testing_overrides()[func]))
+    return Sign.from_inspect(inspect.signature(overrides.get_testing_overrides()[func]))
 
 
 # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
@@ -53,7 +53,7 @@ def _op_overload_sign(op: cabc.Callable) -> Sign:
     assert is_op_overload(op), op
     signs = operator_schemas.get_signature_for_torch_op(op)
     assert isinstance(signs, list), signs
-    sign = Sign(signs[0])
+    sign = Sign.from_inspect(signs[0])
 
     # `torch.fx` renames `self` to `input`, undo it.
     if any(arg.name == "self" for arg in op._schema.arguments):

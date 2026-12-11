@@ -14,7 +14,7 @@ __all__ = ["observ_op", "linear_tree", "Activation"]
 def observ_op() -> FuncInputOp[torch.Tensor]:
     "The placeholder for the observation, the input of the emitted `OpFunc`."
 
-    return FuncInputOp(param=Param.build("observ"), domain=float_tensor_domain())
+    return FuncInputOp(param=Param("observ"), domain=float_tensor_domain())
 
 
 def linear_tree(

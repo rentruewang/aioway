@@ -3,7 +3,6 @@
 "The utilities for signatures."
 
 import collections
-import copy
 import dataclasses as dcls
 import enum
 import functools
@@ -62,41 +61,36 @@ class ParamKind(enum.Enum):
 
 @dcls.dataclass(frozen=True)
 class Param:
-    "The convenient wrapper for `inspect.Parameter`."
+    "Our version of `inspect.Parameter`."
 
-    parameter: inspect.Parameter
-    "The underlying parameter."
+    name: str
+    kind: ParamKind = ParamKind.POSITIONAL_OR_KEYWORD
+    _: dcls.KW_ONLY
+    default: typing.Any = inspect.Parameter.empty
+    annotation: typing.Any = inspect.Parameter.empty
+
+    def __post_init__(self) -> None:
+        # `inspect` validates the name and kind.
+        self.to_inspect()
 
     def __str__(self) -> str:
-        return str(self.parameter)
+        return str(self.to_inspect())
 
     def __repr__(self) -> str:
-        return repr(self.parameter)
+        return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
+        # Same semantics as `inspect.Parameter`.
         if isinstance(other, Param):
-            return self.parameter == other.parameter
+            other = other.to_inspect()
 
-        if isinstance(other, inspect.Parameter):
-            return self.parameter == other
+        if not isinstance(other, inspect.Parameter):
+            return NotImplemented
 
-        return NotImplemented
+        return self.to_inspect() == other
 
-    @property
-    def name(self) -> str:
-        return self.parameter.name
-
-    @property
-    def kind(self) -> ParamKind:
-        return ParamKind.from_inspect(self.parameter.kind)
-
-    @property
-    def default(self):
-        return self.parameter.default
-
-    @property
-    def annotation(self) -> type:
-        return self.parameter.annotation
+    def __hash__(self) -> int:
+        return hash(self.to_inspect())
 
     @property
     def default_is_empty(self) -> bool:
@@ -131,35 +125,33 @@ class Param:
         return is_any_type_hint(self.annotation)
 
     def strip_type(self) -> typing.Self:
-        "Strip the type from `inspect.Parameter`."
+        "Strip the type."
 
-        return type(self)(
-            inspect.Parameter(
-                name=self.name,
-                kind=self.kind.to_inspect(),
-                default=self.default,
-                annotation=inspect.Parameter.empty,
-            )
+        return dcls.replace(self, annotation=inspect.Parameter.empty)
+
+    def to_inspect(self) -> inspect.Parameter:
+        "The matching `inspect.Parameter`."
+
+        return self._inspect
+
+    @functools.cached_property
+    def _inspect(self) -> inspect.Parameter:
+        return inspect.Parameter(
+            name=self.name,
+            kind=self.kind.to_inspect(),
+            default=self.default,
+            annotation=self.annotation,
         )
 
     @classmethod
-    def build(
-        cls,
-        name: str,
-        kind: ParamKind = ParamKind.POSITIONAL_OR_KEYWORD,
-        *,
-        default: typing.Any = inspect.Parameter.empty,
-        annotation: typing.Any = inspect.Parameter.empty,
-    ) -> typing.Self:
-        "Construct a `Param` directly, mirroring `inspect.Parameter`'s constructor."
+    def from_inspect(cls, param: inspect.Parameter) -> typing.Self:
+        "Convert an `inspect.Parameter`."
 
         return cls(
-            inspect.Parameter(
-                name=name,
-                kind=kind.to_inspect(),
-                default=default,
-                annotation=annotation,
-            )
+            param.name,
+            ParamKind.from_inspect(param.kind),
+            default=param.default,
+            annotation=param.annotation,
         )
 
 
@@ -188,29 +180,36 @@ class ArgsAnnot(collections.UserDict[str, type]):
         return True
 
 
+@dcls.dataclass(frozen=True)
 class Sign:
-    "The convenient wrapper for `inspect.Signature`."
+    "Our version of `inspect.Signature`."
 
-    def __init__(self, signature: inspect.Signature) -> None:
-        self._sign = signature
+    param_list: tuple[Param, ...] = ()
+    _: dcls.KW_ONLY
+    return_annotation: typing.Any = inspect.Signature.empty
+
+    def __post_init__(self) -> None:
+        # `inspect` validates the order, duplicate names and defaults.
+        self.to_inspect()
 
     def __str__(self) -> str:
-        return str(self._sign)
+        return str(self.to_inspect())
 
     def __repr__(self) -> str:
-        return repr(self._sign)
-
-    def __hash__(self) -> int:
-        return hash(self._sign)
+        return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        match other:
-            case Sign():
-                return self._sign == other._sign
-            case inspect.Signature():
-                return self._sign == other
-            case _:
-                return NotImplemented
+        # Same semantics as `inspect.Signature` (keyword-only order is irrelevant).
+        if isinstance(other, Sign):
+            other = other.to_inspect()
+
+        if not isinstance(other, inspect.Signature):
+            return NotImplemented
+
+        return self.to_inspect() == other
+
+    def __hash__(self) -> int:
+        return hash(self.to_inspect())
 
     def args_annot(self) -> ArgsAnnot:
         "Get the arguments' annotations."
@@ -221,16 +220,7 @@ class Sign:
 
     @property
     def params(self) -> dict[str, Param]:
-        return {key: Param(param) for key, param in self._sign.parameters.items()}
-
-    @functools.cached_property
-    def param_list(self) -> tuple[Param, ...]:
-        "Convert parameters into a list."
-        return tuple(self.params.values())
-
-    @property
-    def return_annotation(self) -> type:
-        return self._sign.return_annotation
+        return {p.name: p for p in self.param_list}
 
     @property
     def returns_any_type(self) -> bool:
@@ -242,11 +232,7 @@ class Sign:
         The outline of the signature discards all typing information.
         """
 
-        params: list[inspect.Parameter] = [
-            param.strip_type().parameter for param in self.params.values()
-        ]
-
-        return type(self)(inspect.Signature(parameters=params))
+        return type(self)(tuple(p.strip_type() for p in self.param_list))
 
     def rename(self, /, **names: str) -> typing.Self:
         """
@@ -256,10 +242,10 @@ class Sign:
         if unknown := names.keys() - self.params.keys():
             raise KeyError(f"Unknown parameters: {unknown}.")
 
-        params = [
-            p.parameter.replace(name=names.get(p.name, p.name)) for p in self.param_list
-        ]
-        return type(self)(self._sign.replace(parameters=params))
+        params = tuple(
+            dcls.replace(p, name=names.get(p.name, p.name)) for p in self.param_list
+        )
+        return dcls.replace(self, param_list=params)
 
     def bind(self, *args, **kwargs) -> BoundArgs:
         """
@@ -278,78 +264,85 @@ class Sign:
 
     def drop_first(self) -> typing.Self:
         "Drop the `self` parameter."
-        params = [param.parameter for param in self.param_list[1:]]
-        return type(self)(self._sign.replace(parameters=params))
+        return dcls.replace(self, param_list=self.param_list[1:])
 
     @property
     def argc(self) -> int:
-        return len(self._sign.parameters)
+        return len(self.param_list)
 
     def to_inspect(self) -> inspect.Signature:
         "Get the `inspect.Signature` representation."
-        return self._sign
+        return self._inspect
+
+    @functools.cached_property
+    def _inspect(self) -> inspect.Signature:
+        return inspect.Signature(
+            [p.to_inspect() for p in self.param_list],
+            return_annotation=self.return_annotation,
+        )
+
+    @classmethod
+    def from_inspect(cls, sign: inspect.Signature) -> typing.Self:
+        "Convert an `inspect.Signature`."
+
+        return cls(
+            tuple(Param.from_inspect(p) for p in sign.parameters.values()),
+            return_annotation=sign.return_annotation,
+        )
 
     @classmethod
     def from_callable(cls, func: cabc.Callable) -> typing.Self:
         "Create the signature with `SIGN_RULES`, else `inspect`."
 
         if (sign := SIGN_RULES(func)) is None:
-            return cls(inspect.signature(func))
+            return cls.from_inspect(inspect.signature(func))
 
-        return cls(sign.to_inspect())
-
-    @classmethod
-    def from_params(cls, params: cabc.Iterable[Param]) -> typing.Self:
-        "Create the signature from input parameters."
-
-        return cls(inspect.Signature(parameters=[param.parameter for param in params]))
+        return cls(sign.param_list, return_annotation=sign.return_annotation)
 
     @classmethod
     def from_input_names(cls, names: cabc.Iterable[str]) -> typing.Self:
         "Create the signature from input parameter names."
-        return cls(
-            inspect.Signature(
-                parameters=[
-                    inspect.Parameter(
-                        name, kind=inspect.Parameter.POSITIONAL_OR_KEYWORD
-                    )
-                    for name in names
-                ]
-            )
-        )
+        return cls(tuple(Param(name) for name in names))
 
 
 def _prefix_t(idx: int) -> str:
     return f"t{idx}"
 
 
+@dcls.dataclass(frozen=True)
 class BoundArgs(PyTreeDictMixin):
     """
     Our version of `inspect.BoundArguments`.
 
     The `pyt` children are the bound arguments, keyed by parameter name.
+    Order is the signature's, not `arguments`'.
     """
+
+    sign: Sign
+    arguments: dict[str, typing.Any]
+    "The bound arguments, keys are a subset of `sign.params`."
 
     __iter__ = None
     "Explicitly disallow iteration."
 
     _PY_TREE_KEY = MappingKey
 
-    def __init__(self, *, bounded: inspect.BoundArguments) -> None:
-        self._bounded = bounded
+    def __post_init__(self) -> None:
+        if unknown := self.arguments.keys() - self.sign.params.keys():
+            raise TypeError(f"Unknown parameters: {sorted(unknown)}.")
 
     def __repr__(self) -> str:
-        return repr(self._bounded)
+        return repr(self.to_inspect())
 
     def __str__(self) -> str:
-        return str(self._bounded)
+        return str(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        if isinstance(other, BoundArgs):
-            return self._bounded == other._bounded
-
         if isinstance(other, inspect.BoundArguments):
-            return self._bounded == other
+            other = type(self)(Sign.from_inspect(other.signature), other.arguments)
+
+        if isinstance(other, BoundArgs):
+            return self.sign == other.sign and self.arguments == other.arguments
 
         if isinstance(other, dict):
             return self.arguments == other
@@ -357,10 +350,7 @@ class BoundArgs(PyTreeDictMixin):
         return NotImplemented
 
     def __hash__(self) -> int:
-        return hash(self._bounded)
-
-    def __copy__(self) -> typing.Self:
-        return type(self)(bounded=self._bounded)
+        return hash((self.sign, tuple(self.items())))
 
     def __len__(self) -> int:
         return len(self.arguments)
@@ -375,35 +365,17 @@ class BoundArgs(PyTreeDictMixin):
 
         raise TypeError(f"Only handles ints and strs. Got {type(key)=}.")
 
-    def keys(self) -> cabc.KeysView[str]:
-        return self.arguments.keys()
-
-    @property
-    def sign(self) -> Sign:
-        return Sign(signature=self._bounded.signature)
-
     @property
     def param_list(self) -> tuple[Param, ...]:
         return self.sign.param_list
 
-    @functools.cached_property
-    def arguments(self) -> dict[str, typing.Any]:
-        """
-        An ordered copy of the `BoundArguments.arguments` dictionary.
-        """
-
-        # Only bind the provided arguments, and in order.
-        provided = self._bounded.arguments.keys()
-        names_in_order = [p.name for p in self.param_list]
-        return {n: self._bounded.arguments[n] for n in names_in_order if n in provided}
-
     @property
     def args(self) -> tuple:
-        return self._bounded.args
+        return self.to_inspect().args
 
     @property
     def kwargs(self) -> dict[str, typing.Any]:
-        return self._bounded.kwargs
+        return self.to_inspect().kwargs
 
     @property
     def tensors(self) -> TSet:
@@ -413,27 +385,27 @@ class BoundArgs(PyTreeDictMixin):
     def _tensor_list(self) -> TSet:
         tensors = [
             tensor
-            for tensor in tree_leaves(self.arguments)
+            for tensor in tree_leaves(self._tree_dict())
             if isinstance(tensor, torch.Tensor)
         ]
         return TSet(tensors)
 
     def apply_defaults(self) -> typing.Self:
-        copied = copy.copy(self)
-        copied._bounded.apply_defaults()
-        return copied
+        bounded = self.to_inspect()
+        bounded.apply_defaults()
+        return type(self)(self.sign, dict(bounded.arguments))
 
     def keys(self) -> cabc.KeysView[str]:
-        return self.arguments.keys()
+        return self._tree_dict().keys()
 
     def values(self) -> cabc.ValuesView[typing.Any]:
-        return self.arguments.values()
+        return self._tree_dict().values()
 
     def items(self) -> cabc.ItemsView[str, typing.Any]:
-        return self.arguments.items()
+        return self._tree_dict().items()
 
     def to_inspect(self) -> inspect.BoundArguments:
-        return self._bounded
+        return inspect.BoundArguments(self.sign.to_inspect(), self._tree_dict())
 
     @property
     @typing.override
@@ -442,34 +414,21 @@ class BoundArgs(PyTreeDictMixin):
 
     @typing.override
     def _tree_dict(self) -> dict[str, typing.Any]:
-        return self.arguments
+        "In signature order."
+
+        args = self.arguments
+        return {p.name: args[p.name] for p in self.param_list if p.name in args}
 
     @classmethod
     def _tree_from_dict(cls, mapping: dict, context):
         assert isinstance(context, Sign)
         assert isinstance(mapping, dict)
-        return cls(bounded=inspect.BoundArguments(context.to_inspect(), mapping))
+        return cls(context, mapping)
 
     @classmethod
     def from_sign(cls, sign: Sign, *args, **kwargs) -> typing.Self:
         bounded = sign.to_inspect().bind(*args, **kwargs)
-        return cls(bounded=bounded)
-
-    @classmethod
-    def from_no_bind(
-        cls, sign: Sign, arguments: cabc.Mapping[str, typing.Any]
-    ) -> typing.Self:
-        """
-        Construct from a signature and the args by parameter name, without binding.
-        This avoids issues with positional only arguments with `.bind` method.
-        """
-
-        if unknown := arguments.keys() - sign.params.keys():
-            raise TypeError(f"Unknown parameters: {sorted(unknown)}.")
-
-        # Signature order, so `args` / `kwargs` / iteration follow the signature.
-        ordered = {name: arguments[name] for name in sign.params if name in arguments}
-        return cls(bounded=inspect.BoundArguments(sign.to_inspect(), ordered))
+        return cls(sign, dict(bounded.arguments))
 
     @classmethod
     def from_iters(

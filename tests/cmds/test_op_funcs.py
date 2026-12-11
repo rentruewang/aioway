@@ -41,7 +41,7 @@ class _Tensors(IdxDset):
 
 
 def _inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=NotNullDomain())
+    return FuncInputOp(param=Param(name), domain=NotNullDomain())
 
 
 @pytest.fixture
