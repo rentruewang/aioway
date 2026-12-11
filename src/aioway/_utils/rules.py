@@ -122,13 +122,6 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
         for key, handler in pairs:
             self[key] = handler
 
-    @abc.abstractmethod
-    def _keys_of(self, item: I, /) -> cabc.Iterable[K]:
-        "Candidate keys of `item`, in priority order."
-
-    @abc.abstractmethod
-    def _key_str(self, key: K, /) -> str: ...
-
     def __call__(self, item: I, /) -> O | None:
         for key in self._keys_of(item):
             try:
@@ -156,6 +149,13 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
 
     def __repr__(self) -> str:
         return _render(type(self).__name__.lstrip("_"), self.items(), self._key_str)
+
+    @abc.abstractmethod
+    def _keys_of(self, item: I, /) -> cabc.Iterable[K]:
+        "Candidate keys of `item`, in priority order."
+
+    @abc.abstractmethod
+    def _key_str(self, key: K, /) -> str: ...
 
     def items(self) -> list[_Item[I, O, K]]:  # pyrefly: ignore[bad-override]
         return [_Item(key, self[key]) for key in self]
@@ -191,12 +191,6 @@ class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
     # `id(key) -> (key, handler)`, holding `key` keeps its `id` valid.
     _map: dict[int, tuple[I, Handler[I, O]]]
 
-    def _keys_of(self, item: I, /) -> cabc.Iterable[I]:
-        return (item,)
-
-    def _key_str(self, key: I, /) -> str:
-        return f"is {key!r}"
-
     def __getitem__(self, key: I, /) -> Handler[I, O]:
         return self._map[id(key)][1]
 
@@ -209,19 +203,25 @@ class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
     def __iter__(self) -> cabc.Iterator[I]:
         return (key for key, _ in self._map.values())
 
+    def _keys_of(self, item: I, /) -> cabc.Iterable[I]:
+        return (item,)
+
+    def _key_str(self, key: I, /) -> str:
+        return f"is {key!r}"
+
 
 class _TypeRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, type]):
     "Looks up `type(item)`, then its bases by MRO. `self[cls]` is exact."
+
+    def __setitem__(self, key: type, handler: Handler[I, O], /) -> None:
+        assert isinstance(handler, types.FunctionType), handler
+        super().__setitem__(key, handler)
 
     def _keys_of(self, item: I, /) -> cabc.Iterable[type]:
         return type(item).__mro__
 
     def _key_str(self, key: type, /) -> str:
         return _name(key)
-
-    def __setitem__(self, key: type, handler: Handler[I, O], /) -> None:
-        assert isinstance(handler, types.FunctionType), handler
-        super().__setitem__(key, handler)
 
 
 type DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any] = _DictRuleList[
