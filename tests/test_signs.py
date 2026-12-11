@@ -222,7 +222,7 @@ class TestBoundArgs:
         assert bound == greet.bind("bob", "hey", 1, 2, loud=True, extra=3)
         assert bound == bound.to_inspect()
         assert bound.to_inspect() == bound
-        assert bound == bound.arguments
+        assert bound == dict(bound.arguments)
         assert bound != greet.bind("bob")
         assert bound != "whatev"
 
