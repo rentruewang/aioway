@@ -36,7 +36,7 @@ __all__ = ["HEAD_RULES", "HeadSignIO"]
 
 
 HEAD_RULES: DictRuleList[typing.Any, HeadSignIO, type] = type_rule_list()
-"`AutoModelFor*` -> `config -> HeadSig`. Heads sharing a contract share a rule (`HEAD_RULES.groups()`)."
+"`AutoModelFor*` -> `config -> HeadSig`. Heads sharing a contract share a rule."
 
 
 @dcls.dataclass(frozen=True)

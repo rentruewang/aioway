@@ -84,11 +84,14 @@ class _SeqRuleList[I = typing.Any, O = typing.Any]:
     def items(self) -> list[_Item[I, O, cabc.Callable[[I], bool]]]:
         return list(self._items)
 
+    def append(self, cond: Cond[I], handler: Handler[I, O], /) -> None:
+        self._items.append(_Item(cond, handler))
+
     def register(self, cond: cabc.Callable[[I], bool], /):
         "Decorator to append a rule for items where `cond(item)`."
 
         def decorator(handler: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self._items.append(_Item(cond, handler))
+            self.append(cond, handler)
             return handler
 
         return decorator

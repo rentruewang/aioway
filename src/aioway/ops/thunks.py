@@ -120,4 +120,5 @@ class NnModuleRule:
         return cls.from_nn_forward(module).strip_type()
 
 
-SIGN_RULES.append(NnModuleRule())
+_R = NnModuleRule()
+SIGN_RULES.append(_R.handles, _R.process)
