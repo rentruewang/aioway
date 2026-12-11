@@ -26,6 +26,9 @@ __all__ = [
     "type_rule_list",
 ]
 
+type Cond[I] = cabc.Callable[[I], bool]
+type Handler[I, O] = cabc.Callable[[I], O]
+
 
 class RuleItem[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
     "A `(cond, handler)` pair of a `RuleList`."
@@ -62,10 +65,7 @@ class _Item[I, O, K](typing.NamedTuple):
 class _SeqRuleList[I = typing.Any, O = typing.Any]:
     "Predicates tried in order, the first that holds handles the item."
 
-    def __init__(
-        self,
-        pairs: cabc.Iterable[tuple[cabc.Callable[[I], bool], cabc.Callable[[I], O]]],
-    ) -> None:
+    def __init__(self, pairs: cabc.Iterable[tuple[Cond[I], Handler[I, O]]]) -> None:
         self._items = [_Item(cond, handler) for cond, handler in pairs]
 
     def __call__(self, item: I, /) -> O | None:
