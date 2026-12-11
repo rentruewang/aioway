@@ -1,12 +1,12 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 """
-Rule lists: `(cond, handler)` pairs, the first matching `cond` handles an item.
+Rule lists: `(cond, handler)` pairs.
 
 2 backends, built only by the factory functions:
 
-- `seq_rule_list`: `cond` is a predicate, tried in order. O(n).
-- `eq_rule_list`, `is_rule_list`, `type_rule_list`: `cond` is a key, looked up. O(1) per key.
+- `seq_rule_list`: `cond` is a predicate, calling the list runs the first match. O(n).
+- `eq_rule_list`, `is_rule_list`, `type_rule_list`: `cond` is a key of a mapping.
 """
 
 import abc
@@ -122,18 +122,8 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
         for key, handler in pairs:
             self[key] = handler
 
-    def __call__(self, item: I, /) -> O | None:
-        for key in self._keys_of(item):
-            try:
-                handler = self[key]
-            except KeyError:
-                continue
-            return handler(item)
-
-        return None
-
-    def __getitem__(self, key: K, /) -> Handler[I, O]:
-        return self._map[key]
+    @abc.abstractmethod
+    def __getitem__(self, key: K, /) -> Handler[I, O]: ...
 
     def __setitem__(self, key: K, handler: Handler[I, O], /) -> None:
         self._map[key] = handler
@@ -149,10 +139,6 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
 
     def __repr__(self) -> str:
         return _render(type(self).__name__.lstrip("_"), self.items(), self._key_str)
-
-    @abc.abstractmethod
-    def _keys_of(self, item: I, /) -> cabc.Iterable[K]:
-        "Candidate keys of `item`, in priority order."
 
     @abc.abstractmethod
     def _key_str(self, key: K, /) -> str: ...
@@ -172,21 +158,17 @@ class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
 
 
 class _EqRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
-    "Looks up `item` by `==`. Unhashable items match nothing."
+    "Keys compared by `==`."
 
-    def _keys_of(self, item: I, /) -> cabc.Iterable[I]:
-        try:
-            hash(item)
-        except TypeError:
-            return ()
-        return (item,)
+    def __getitem__(self, key: I, /) -> Handler[I, O]:
+        return self._map[key]
 
     def _key_str(self, key: I, /) -> str:
         return f"== {key!r}"
 
 
 class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
-    "Looks up `item` by identity. Keys may be unhashable."
+    "Keys compared by identity, they may be unhashable."
 
     # `id(key) -> (key, handler)`, holding `key` keeps its `id` valid.
     _map: dict[int, tuple[I, Handler[I, O]]]
@@ -203,22 +185,23 @@ class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
     def __iter__(self) -> cabc.Iterator[I]:
         return (key for key, _ in self._map.values())
 
-    def _keys_of(self, item: I, /) -> cabc.Iterable[I]:
-        return (item,)
-
     def _key_str(self, key: I, /) -> str:
         return f"is {key!r}"
 
 
 class _TypeRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, type]):
-    "Looks up `type(item)`, then its bases by MRO. `self[cls]` is exact."
+    "`self[cls]` is the handler of `cls`, or of its closest base by MRO."
+
+    def __getitem__(self, key: type, /) -> Handler[I, O]:
+        for cls in key.__mro__:
+            if cls in self._map:
+                return self._map[cls]
+
+        raise KeyError(key)
 
     def __setitem__(self, key: type, handler: Handler[I, O], /) -> None:
         assert isinstance(handler, types.FunctionType), handler
         super().__setitem__(key, handler)
-
-    def _keys_of(self, item: I, /) -> cabc.Iterable[type]:
-        return type(item).__mro__
 
     def _key_str(self, key: type, /) -> str:
         return _name(key)

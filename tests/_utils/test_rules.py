@@ -58,19 +58,19 @@ class TestSeq:
 
 
 class TestType:
-    def test_call(self):
+    def test_get(self):
         rules = _types()
-        assert rules(1) == "num"
-        assert rules("a") == "str"
-        assert rules(None) is None
+        assert rules[int] is _num
+        assert rules[str] is _str
+        with pytest.raises(KeyError):
+            rules[type(None)]
 
     def test_mro(self):
         class Sub(str): ...
 
         rules = _types()
-        assert rules(Sub()) == "str"
-        with pytest.raises(KeyError):
-            rules[Sub]
+        assert Sub in rules
+        assert rules[Sub] is _str
 
     def test_mapping(self):
         rules = _types()
@@ -78,7 +78,7 @@ class TestType:
         assert rules[bool] is _num
         assert bytes not in rules
         rules[bytes] = _str
-        assert rules(b"") == "str"
+        assert rules[bytes] is _str
 
     def test_items(self):
         assert [(i.cond, i.handler) for i in _types().items()] == [
@@ -95,11 +95,10 @@ class TestType:
 
 
 class TestEq:
-    def test_call(self):
+    def test_get(self):
         rules: DictRuleList[typing.Any, str] = eq_rule_list((1, _num), (2, _num))
-        assert rules(1) == "num"
-        assert rules(3) is None
-        assert rules([]) is None
+        assert rules[1] is _num
+        assert 3 not in rules
 
     def test_repr(self):
         rules = eq_rule_list((1, _num), (2, _num))
@@ -107,11 +106,11 @@ class TestEq:
 
 
 class TestIs:
-    def test_call(self):
+    def test_get(self):
         a, b = [], []
         rules = is_rule_list((a, _num))
-        assert rules(a) == "num"
-        assert rules(b) is None
+        assert rules[a] is _num
+        assert b not in rules
 
     def test_mapping(self):
         a = []
