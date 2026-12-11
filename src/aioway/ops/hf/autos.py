@@ -11,7 +11,7 @@ from collections import abc as cabc
 import torch
 import transformers
 
-from aioway._utils import RegRuleList, reg_rule_list
+from aioway._utils import SeqRuleList, seq_rule_list
 from aioway.t import FATEN_RULES, TorchDispThunk, fake_mode, route_faten_mode
 
 from .rules import HEAD_RULES, HeadSignIO
@@ -23,7 +23,7 @@ __all__ = [
 ]
 
 
-def hf_faten_rules() -> RegRuleList[TorchDispThunk, object]:
+def hf_faten_rules() -> SeqRuleList[TorchDispThunk, object]:
     """
     `FATEN_RULES`, but a bool `.item()` alternates `True` / `False`,
     s.t. data dependent loops (e.g. `while mask.any(): resample`) exit.
@@ -31,16 +31,10 @@ def hf_faten_rules() -> RegRuleList[TorchDispThunk, object]:
 
     alt = itertools.cycle([True, False])
 
-    rules: RegRuleList[TorchDispThunk, object] = reg_rule_list()
-
     # Overwrite the rules.
     # Since the overrides are already handled by the base,
     # register custom rules first so it gets routed there first.
-    rules.register_adhoc(_is_bool_item)(lambda _: next(alt))
-    for rule in FATEN_RULES:
-        rules.append(rule)
-
-    return rules
+    return seq_rule_list((_is_bool_item, lambda _: next(alt)), *FATEN_RULES.items())
 
 
 def _is_bool_item(thunk: TorchDispThunk) -> bool:

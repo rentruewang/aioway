@@ -8,16 +8,14 @@ from collections import abc as cabc
 from torch import overrides
 from torch.fx import operator_schemas
 
-from aioway._utils import RegRuleList, Rule, reg_rule_list
+from aioway._utils import SeqRuleList, seq_rule_list
 from aioway.t import is_op_overload, is_torch_function
 
 from .signs import Sign
 
-__all__ = ["SIGN_RULES", "SignRule", "register_adhoc_signatures"]
+__all__ = ["SIGN_RULES", "register_adhoc_signatures"]
 
-type SignRule = Rule[cabc.Callable, Sign]
-
-SIGN_RULES: RegRuleList[cabc.Callable, Sign] = reg_rule_list()
+SIGN_RULES: SeqRuleList[cabc.Callable, Sign] = seq_rule_list()
 "The rules `Sign.from_callable` tries in order, before `inspect.signature`."
 
 
@@ -33,7 +31,7 @@ def register_adhoc_signatures[F: cabc.Callable](
 
     def decorator(stub: F) -> F:
         sign = Sign.from_callable(stub)
-        SIGN_RULES.register_adhoc(handles)(lambda _: sign)
+        SIGN_RULES.register(handles)(lambda _: sign)
         return stub
 
     return decorator
@@ -44,13 +42,13 @@ def _is_torch_builtin(func: cabc.Callable) -> bool:
 
 
 # Torch builtins are not inspectable, so use the testing overrides' dummies.
-@SIGN_RULES.register_adhoc(_is_torch_builtin)
+@SIGN_RULES.register(_is_torch_builtin)
 def _torch_builtin_sign(func: cabc.Callable) -> Sign:
     return Sign(inspect.signature(overrides.get_testing_overrides()[func]))
 
 
 # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
-@SIGN_RULES.register_adhoc(is_op_overload)
+@SIGN_RULES.register(is_op_overload)
 def _op_overload_sign(op: cabc.Callable) -> Sign:
     assert is_op_overload(op), op
     signs = operator_schemas.get_signature_for_torch_op(op)

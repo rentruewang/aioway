@@ -7,7 +7,7 @@ import typing
 
 import transformers as T
 
-from aioway._utils import TypeRuleList, type_rule_list
+from aioway._utils import DictRuleList, type_rule_list
 from aioway.ops.domains import (
     AxisOrdering,
     DictDomain,
@@ -35,7 +35,7 @@ from aioway.ops.domains.utils import seq
 __all__ = ["HEAD_RULES", "HeadSignIO"]
 
 
-HEAD_RULES: TypeRuleList[typing.Any, HeadSignIO] = type_rule_list()
+HEAD_RULES: DictRuleList[typing.Any, HeadSignIO, type] = type_rule_list()
 "`AutoModelFor*` -> `config -> HeadSig`. Heads sharing a contract share a rule (`HEAD_RULES.groups()`)."
 
 
@@ -132,13 +132,13 @@ def _labels(config) -> Domain:
 # PoolOp: list -> item ====
 
 
-@HEAD_RULES.register_type(T.AutoModelForSequenceClassification)
+@HEAD_RULES.register(T.AutoModelForSequenceClassification)
 def _pool_tokens(config) -> HeadSignIO:
     out = _st(logits=dist_domain(config.num_labels))
     return HeadSignIO(_text(_tokens(config)), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForNextSentencePrediction)
+@HEAD_RULES.register(T.AutoModelForNextSentencePrediction)
 def _next_sentence(config) -> HeadSignIO:
     out = _st(logits=dist_domain(2))
     types = seq(int_range_domain(0, 1), AxisOrdering.SPATIAL)
@@ -146,19 +146,19 @@ def _next_sentence(config) -> HeadSignIO:
     return HeadSignIO(ins, out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForImageClassification)
+@HEAD_RULES.register(T.AutoModelForImageClassification)
 def _pool_image(config) -> HeadSignIO:
     out = _st(logits=dist_domain(config.num_labels))
     return HeadSignIO(_pixels(), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForVideoClassification)
+@HEAD_RULES.register(T.AutoModelForVideoClassification)
 def _pool_video(config) -> HeadSignIO:
     out = _st(logits=dist_domain(config.num_labels))
     return HeadSignIO(dict_domain({"pixel_values": video_domain()}), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForAudioClassification)
+@HEAD_RULES.register(T.AutoModelForAudioClassification)
 def _pool_wave(config) -> HeadSignIO:
     out = _st(logits=dist_domain(config.num_labels))
     return HeadSignIO(_wave(), out)
@@ -167,32 +167,32 @@ def _pool_wave(config) -> HeadSignIO:
 # SeqOp: list -> list ====
 
 
-@HEAD_RULES.register_type(T.AutoModelForCausalLM)
+@HEAD_RULES.register(T.AutoModelForCausalLM)
 def _causal_lm(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
     return HeadSignIO(_text(_tokens(config)), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForMaskedLM)
+@HEAD_RULES.register(T.AutoModelForMaskedLM)
 def _masked_lm(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.SPATIAL)
     return HeadSignIO(_text(_bitokens(config)), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForTokenClassification)
+@HEAD_RULES.register(T.AutoModelForTokenClassification)
 def _token_cls(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(config.num_labels)), AxisOrdering.SPATIAL)
     return HeadSignIO(_text(_bitokens(config)), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForQuestionAnswering)
+@HEAD_RULES.register(T.AutoModelForQuestionAnswering)
 def _qa(config) -> HeadSignIO:
     f = float_tensor_domain()
     out = seq(_st(start_logits=f, end_logits=f), AxisOrdering.SPATIAL)
     return HeadSignIO(_text(_bitokens(config)), out)
 
 
-@HEAD_RULES.register_type((T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM))
+@HEAD_RULES.register(T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM)
 def _vlm(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
     # Layout per model: LLaVA `[C, H, W]`; Qwen-VL / Cosmos flattened patches `[N, C * p * p]` (+ grid).
@@ -207,7 +207,7 @@ def _vlm(config) -> HeadSignIO:
     return HeadSignIO(ins, out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForSeq2SeqLM)
+@HEAD_RULES.register(T.AutoModelForSeq2SeqLM)
 def _seq2seq(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
     ins = _text(
@@ -218,7 +218,7 @@ def _seq2seq(config) -> HeadSignIO:
     return HeadSignIO(ins, out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForSpeechSeq2Seq)
+@HEAD_RULES.register(T.AutoModelForSpeechSeq2Seq)
 def _speech2text(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
     # Whisper `num_mel_bins`, Speech2Text `input_feat_per_channel`.
@@ -234,13 +234,13 @@ def _speech2text(config) -> HeadSignIO:
     return HeadSignIO(ins, out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForCTC)
+@HEAD_RULES.register(T.AutoModelForCTC)
 def _ctc(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(_vocab(config))), AxisOrdering.TEMPORAL)
     return HeadSignIO(_wave(), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForAudioFrameClassification)
+@HEAD_RULES.register(T.AutoModelForAudioFrameClassification)
 def _frame_cls(config) -> HeadSignIO:
     out = seq(_st(logits=dist_domain(config.num_labels)), AxisOrdering.TEMPORAL)
     return HeadSignIO(_wave(), out)
@@ -255,7 +255,7 @@ def _det_classes(config) -> int:
     return config.num_labels + no_object
 
 
-@HEAD_RULES.register_type(T.AutoModelForObjectDetection)
+@HEAD_RULES.register(T.AutoModelForObjectDetection)
 def _detection(config) -> HeadSignIO:
     slot = _st(logits=dist_domain(_det_classes(config)), pred_boxes=boxes_domain())
     # Config names vary per model (DETR `num_queries`, YOLOS `num_detection_tokens`).
@@ -269,7 +269,7 @@ def _detection(config) -> HeadSignIO:
 # PoolOp: more ====
 
 
-@HEAD_RULES.register_type(T.AutoModelForAudioXVector)
+@HEAD_RULES.register(T.AutoModelForAudioXVector)
 def _xvector(config) -> HeadSignIO:
     # HF quirk: `logits` are `[xvector_output_dim]`, not `[num_labels]`.
     d = config.xvector_output_dim
@@ -277,7 +277,7 @@ def _xvector(config) -> HeadSignIO:
     return HeadSignIO(_wave(), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForMultipleChoice)
+@HEAD_RULES.register(T.AutoModelForMultipleChoice)
 def _choice(config) -> HeadSignIO:
     # n candidates per example, `[n, T]`.
     ins = dict_domain(
@@ -287,20 +287,20 @@ def _choice(config) -> HeadSignIO:
     return HeadSignIO(ins, _st(logits=_vec()))
 
 
-@HEAD_RULES.register_type(T.AutoModelForVisualQuestionAnswering)
+@HEAD_RULES.register(T.AutoModelForVisualQuestionAnswering)
 def _vqa(config) -> HeadSignIO:
     ins = _text(_tokens(config), pixel_values=image_domain())
     return HeadSignIO(ins, _st(logits=_labels(config)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForZeroShotImageClassification)
+@HEAD_RULES.register(T.AutoModelForZeroShotImageClassification)
 def _zero_shot_image(config) -> HeadSignIO:
     # `input_ids` are the n label texts, own batch `[n, T]`, shared by images.
     ins = _text(_tokens(config), pixel_values=image_domain())
     return HeadSignIO(ins, _st(logits_per_image=_vec()))
 
 
-@HEAD_RULES.register_type(T.AutoModelForPreTraining)
+@HEAD_RULES.register(T.AutoModelForPreTraining)
 def _pretraining(config) -> HeadSignIO:
     # Mixed list dims (per token, per text): pool, with a nested seq.
     out = _st(
@@ -317,42 +317,42 @@ def _grid() -> Domain:
     return grid_domain(float_tensor_domain())
 
 
-@HEAD_RULES.register_type(T.AutoModelForDepthEstimation)
+@HEAD_RULES.register(T.AutoModelForDepthEstimation)
 def _depth(config) -> HeadSignIO:
     return HeadSignIO(_pixels(), _st(predicted_depth=_grid()))
 
 
-@HEAD_RULES.register_type(T.AutoModelForNormalEstimation)
+@HEAD_RULES.register(T.AutoModelForNormalEstimation)
 def _normals(config) -> HeadSignIO:
     # `[3, H, W]` unit vectors.
     return HeadSignIO(_pixels(), _st(normals=seq(_grid(), length=3)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForPointmapEstimation)
+@HEAD_RULES.register(T.AutoModelForPointmapEstimation)
 def _pointmap(config) -> HeadSignIO:
     # `[3, H, W]` XYZ.
     return HeadSignIO(_pixels(), _st(pointmaps=seq(_grid(), length=3)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForImageMatting)
+@HEAD_RULES.register(T.AutoModelForImageMatting)
 def _matting(config) -> HeadSignIO:
     # `pixel_values` = RGB + trimap `[4, H, W]`; `alphas` `[1, H, W]`.
     ins = dict_domain({"pixel_values": seq(_grid(), length=4)})
     return HeadSignIO(ins, _st(alphas=seq(_grid(), length=1)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForSemanticSegmentation)
+@HEAD_RULES.register(T.AutoModelForSemanticSegmentation)
 def _semantic_seg(config) -> HeadSignIO:
     logits = seq(_grid(), AxisOrdering.DISTRIBUTION, config.num_labels)
     return HeadSignIO(_pixels(), _st(logits=logits))
 
 
-@HEAD_RULES.register_type(T.AutoModelForImageToImage)
+@HEAD_RULES.register(T.AutoModelForImageToImage)
 def _image_to_image(config) -> HeadSignIO:
     return HeadSignIO(_pixels(), _st(reconstruction=image_domain()))
 
 
-@HEAD_RULES.register_type(T.AutoModelForMaskedImageModeling)
+@HEAD_RULES.register(T.AutoModelForMaskedImageModeling)
 def _masked_image(config) -> HeadSignIO:
     ins = dict_domain(
         {"pixel_values": image_domain()},
@@ -361,7 +361,7 @@ def _masked_image(config) -> HeadSignIO:
     return HeadSignIO(ins, _st(reconstruction=image_domain()))
 
 
-@HEAD_RULES.register_type(T.AutoModelForPoseEstimation)
+@HEAD_RULES.register(T.AutoModelForPoseEstimation)
 def _pose(config) -> HeadSignIO:
     # `pixel_values` are person crops (the processor crops boxes); `[K, h, w]` per crop.
     ins = dict_domain(
@@ -371,7 +371,7 @@ def _pose(config) -> HeadSignIO:
     return HeadSignIO(ins, _st(heatmaps=seq(_grid(), length=config.num_labels)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForKeypointMatching)
+@HEAD_RULES.register(T.AutoModelForKeypointMatching)
 def _kp_matching(config) -> HeadSignIO:
     # An image pair `[2, C, H, W]` -> per image `[2, K]`, -1 = unmatched.
     out = _st(
@@ -384,14 +384,14 @@ def _kp_matching(config) -> HeadSignIO:
 # SeqOp: more ====
 
 
-@HEAD_RULES.register_type(T.AutoModelForTextEncoding)
+@HEAD_RULES.register(T.AutoModelForTextEncoding)
 def _text_encoding(config) -> HeadSignIO:
     hidden = _vec(config.get_text_config().hidden_size)
     out = seq(_st(last_hidden_state=hidden), AxisOrdering.SPATIAL)
     return HeadSignIO(_text(_bitokens(config)), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForDocumentQuestionAnswering)
+@HEAD_RULES.register(T.AutoModelForDocumentQuestionAnswering)
 def _doc_qa(config) -> HeadSignIO:
     f = float_tensor_domain()
     out = seq(_st(start_logits=f, end_logits=f), AxisOrdering.SPATIAL)
@@ -400,7 +400,7 @@ def _doc_qa(config) -> HeadSignIO:
     return HeadSignIO(ins, out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForTableQuestionAnswering)
+@HEAD_RULES.register(T.AutoModelForTableQuestionAnswering)
 def _table_qa(config) -> HeadSignIO:
     # TAPAS: 7 token types per token (row, column, rank...). `logits_aggregation` dropped (per text).
     types = seq(seq(_ints(), length=7), AxisOrdering.SPATIAL)
@@ -408,16 +408,14 @@ def _table_qa(config) -> HeadSignIO:
     return HeadSignIO(ins, seq(_st(logits=float_tensor_domain()), AxisOrdering.SPATIAL))
 
 
-@HEAD_RULES.register_type(
-    (T.AutoModelForTextRecognition, T.AutoModelForTableRecognition)
-)
+@HEAD_RULES.register(T.AutoModelForTextRecognition, T.AutoModelForTableRecognition)
 def _recognition(config) -> HeadSignIO:
     # ? OCR: an image -> a vector (char logits) per step.
     out = seq(_st(last_hidden_state=_vec()), AxisOrdering.TEMPORAL)
     return HeadSignIO(_pixels(), out)
 
 
-@HEAD_RULES.register_type(T.AutoModelForAudioTokenization)
+@HEAD_RULES.register(T.AutoModelForAudioTokenization)
 def _codec(config) -> HeadSignIO:
     # DAC: `[1, S]` in, `[n_cb, frames]` codes out.
     wave = seq(wave_domain(config.sampling_rate), length=1)
@@ -426,7 +424,7 @@ def _codec(config) -> HeadSignIO:
     return HeadSignIO(dict_domain({"input_values": wave}), _st(audio_codes=codes))
 
 
-@HEAD_RULES.register_type((T.AutoModelForRNNT, T.AutoModelForTDT))
+@HEAD_RULES.register(T.AutoModelForRNNT, T.AutoModelForTDT)
 def _transducer(config) -> HeadSignIO:
     # NeMo layout `[frames, bins]`; blank is inside `vocab_size`.
     ins = dict_domain(
@@ -442,14 +440,14 @@ def _transducer(config) -> HeadSignIO:
     return HeadSignIO(ins, _st(logits=joint))
 
 
-@HEAD_RULES.register_type(T.AutoModelForTextToSpectrogram)
+@HEAD_RULES.register(T.AutoModelForTextToSpectrogram)
 def _text_to_spec(config) -> HeadSignIO:
     # FastSpeech2: `[frames, bins]`.
     spec = seq(_vec(config.num_mel_bins), AxisOrdering.TEMPORAL)
     return HeadSignIO(_text(_tokens(config)), _st(spectrogram=spec))
 
 
-@HEAD_RULES.register_type(T.AutoModelForTimeSeriesPrediction)
+@HEAD_RULES.register(T.AutoModelForTimeSeriesPrediction)
 def _forecast(config) -> HeadSignIO:
     f = float_tensor_domain()
     ins = dict_domain(
@@ -467,7 +465,7 @@ def _queries(config) -> int:
     return getattr(config, "num_queries", -1)
 
 
-@HEAD_RULES.register_type(T.AutoModelForImageSegmentation)
+@HEAD_RULES.register(T.AutoModelForImageSegmentation)
 def _panoptic(config) -> HeadSignIO:
     slot = _st(
         logits=dist_domain(config.num_labels + 1),
@@ -477,8 +475,8 @@ def _panoptic(config) -> HeadSignIO:
     return HeadSignIO(_pixels(), padded_set_domain(slot, _queries(config)))
 
 
-@HEAD_RULES.register_type(
-    (T.AutoModelForUniversalSegmentation, T.AutoModelForInstanceSegmentation)
+@HEAD_RULES.register(
+    T.AutoModelForUniversalSegmentation, T.AutoModelForInstanceSegmentation
 )
 def _mask_queries(config) -> HeadSignIO:
     # DETR looks different: boxes + masks per query.
@@ -498,7 +496,7 @@ def _mask_queries(config) -> HeadSignIO:
     return HeadSignIO(_pixels(), padded_set_domain(slot, _queries(config)))
 
 
-@HEAD_RULES.register_type(T.AutoModelForKeypointDetection)
+@HEAD_RULES.register(T.AutoModelForKeypointDetection)
 def _keypoints(config) -> HeadSignIO:
     slot = _st(
         keypoints=seq(float_tensor_domain(), length=2),
@@ -509,7 +507,7 @@ def _keypoints(config) -> HeadSignIO:
     return HeadSignIO(_pixels(), padded_set_domain(slot, config.max_keypoints))
 
 
-@HEAD_RULES.register_type(T.AutoModelForMaskGeneration)
+@HEAD_RULES.register(T.AutoModelForMaskGeneration)
 def _sam(config) -> HeadSignIO:
     # SAM: a slot per prompt, each 3 candidate masks `[3, h, w]` ranked by `iou_scores`.
     f = float_tensor_domain()
@@ -525,7 +523,7 @@ def _sam(config) -> HeadSignIO:
     return HeadSignIO(ins, padded_set_domain(slot))
 
 
-@HEAD_RULES.register_type(T.AutoModelForZeroShotObjectDetection)
+@HEAD_RULES.register(T.AutoModelForZeroShotObjectDetection)
 def _zero_shot_det(config) -> HeadSignIO:
     # `input_ids` are n queries per image, `[B * n, T]`; logits `[Q, n]`.
     ins = _text(_tokens(config), pixel_values=image_domain())
@@ -533,7 +531,7 @@ def _zero_shot_det(config) -> HeadSignIO:
     return HeadSignIO(ins, padded_set_domain(slot))
 
 
-@HEAD_RULES.register_type(T.AutoModelForDecision)
+@HEAD_RULES.register(T.AutoModelForDecision)
 def _decision(config) -> HeadSignIO:
     # Jev: a batch of ONE prompt; per mark (1-indexed token position) a question
     # with `num_options` options scored from the row `offsets[question type]` on.
@@ -549,7 +547,7 @@ def _decision(config) -> HeadSignIO:
     return HeadSignIO(ins, float_tensor_domain())
 
 
-@HEAD_RULES.register_type(T.AutoModelForTextToWaveform)
+@HEAD_RULES.register(T.AutoModelForTextToWaveform)
 def _text_to_wave(config) -> HeadSignIO:
     # VITS-style: tokens -> padded waveform `[S]` (true lengths in `sequence_lengths`).
     # Not bark (no `forward`, only `generate`); omni / musicgen take more inputs.

@@ -14,7 +14,7 @@ import transformers as T
 from torch import cuda, ops
 from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
-from aioway._utils import TypeRuleList, reg_rule_list, type_rule_list
+from aioway._utils import DictRuleList, seq_rule_list, type_rule_list
 from aioway.ops import Autos, hf_fake_mode, hf_faten_rules
 from aioway.t import fake_mode, route_faten_mode
 
@@ -251,31 +251,31 @@ def _ids(config, *shape: int):
     return torch.randint(0, config.get_text_config().vocab_size, shape)
 
 
-_INPUTS: TypeRuleList[typing.Any, dict] = type_rule_list()
+_INPUTS: DictRuleList[typing.Any, dict, type] = type_rule_list()
 "`forward` kwargs per head, if not the common keys of its signature."
 
 
-@_INPUTS.register_type(T.AutoModelForMultipleChoice)
+@_INPUTS.register(T.AutoModelForMultipleChoice)
 def _choice_inputs(config) -> dict:
     return {"input_ids": _ids(config, B, 2, L)}
 
 
-@_INPUTS.register_type(T.AutoModelForVideoClassification)
+@_INPUTS.register(T.AutoModelForVideoClassification)
 def _video_inputs(config) -> dict:
     return {"pixel_values": _image(config, B, _cfg(config, "num_frames", 16))}
 
 
-@_INPUTS.register_type(T.AutoModelForKeypointMatching)
+@_INPUTS.register(T.AutoModelForKeypointMatching)
 def _pair_inputs(config) -> dict:
     return {"pixel_values": _image(config, B, 2)}
 
 
-@_INPUTS.register_type(T.AutoModelForAudioTokenization)
+@_INPUTS.register(T.AutoModelForAudioTokenization)
 def _codec_inputs(config) -> dict:
     return {"input_values": torch.rand(B, 1, 16_000)}
 
 
-@_INPUTS.register_type(T.AutoModelForSpeechSeq2Seq)
+@_INPUTS.register(T.AutoModelForSpeechSeq2Seq)
 def _speech_inputs(config) -> dict:
     return {
         # Whisper: `2 * max_source_positions` frames (convs stride 2), 3000 for the default config.
@@ -286,7 +286,7 @@ def _speech_inputs(config) -> dict:
     }
 
 
-@_INPUTS.register_type(T.AutoModelForTableQuestionAnswering)
+@_INPUTS.register(T.AutoModelForTableQuestionAnswering)
 def _table_inputs(config) -> dict:
     return {
         "input_ids": _ids(config, B, L),
@@ -294,7 +294,7 @@ def _table_inputs(config) -> dict:
     }
 
 
-@_INPUTS.register_type(T.AutoModelForDocumentQuestionAnswering)
+@_INPUTS.register(T.AutoModelForDocumentQuestionAnswering)
 def _doc_inputs(config) -> dict:
     return {
         "input_ids": _ids(config, B, L),
@@ -302,19 +302,19 @@ def _doc_inputs(config) -> dict:
     }
 
 
-@_INPUTS.register_type(T.AutoModelForAudioClassification)
+@_INPUTS.register(T.AutoModelForAudioClassification)
 def _ast_inputs(config) -> dict:
     # AST (the test model): a spectrogram `[frames, bins]`, not a wave.
     return {"input_values": torch.rand(B, config.max_length, config.num_mel_bins)}
 
 
-@_INPUTS.register_type(T.AutoModelForTextRecognition)
+@_INPUTS.register(T.AutoModelForTextRecognition)
 def _ocr_inputs(config) -> dict:
     # PP-OCR default config pools height / 24 with a 3-row kernel: height >= 72.
     return {"pixel_values": torch.rand(B, 3, 72, 320)}
 
 
-@_INPUTS.register_type(T.AutoModelForInstanceSegmentation)
+@_INPUTS.register(T.AutoModelForInstanceSegmentation)
 def _rf_detr_inputs(config) -> dict:
     # RF-DETR windows: patch grid (size / patch) divisible by `num_windows`.
     bc = config.backbone_config
@@ -322,7 +322,7 @@ def _rf_detr_inputs(config) -> dict:
     return {"pixel_values": torch.rand(B, 3, s, s)}
 
 
-@_INPUTS.register_type(T.AutoModelForDecision)
+@_INPUTS.register(T.AutoModelForDecision)
 def _jev_inputs(config) -> dict:
     # Jev: a batch of one prompt; 2 questions at token 3 (2 options) and 6 (3 options).
     return {
@@ -333,7 +333,7 @@ def _jev_inputs(config) -> dict:
     }
 
 
-@_INPUTS.register_type((T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM))
+@_INPUTS.register(T.AutoModelForImageTextToText, T.AutoModelForMultimodalLM)
 def _vlm_inputs(config) -> dict:
     "Cosmos3Edge / Qwen-VL: one image per row, grid `(t, h, w)` patches, merged `merge ** 2` per token."
 
@@ -385,8 +385,4 @@ def _int_item_rules(n: int):
             x.dtype.is_floating_point or x.dtype.is_complex or x.dtype == torch.bool
         )
 
-    rules: typing.Any = reg_rule_list()
-    rules.register_adhoc(is_int_item)(lambda _: n)
-    for rule in hf_faten_rules():
-        rules.append(rule)
-    return rules
+    return seq_rule_list((is_int_item, lambda _: n), *hf_faten_rules().items())

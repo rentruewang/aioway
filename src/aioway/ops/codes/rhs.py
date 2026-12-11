@@ -10,7 +10,7 @@ so these only render the RHS, no special case per op kind.
 import typing
 
 from aioway._pytrees import tree_map_only
-from aioway._utils import RegRuleList, render_fcall
+from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import FuncInputOp
 from aioway.ops.gathers import GatherOp
@@ -22,7 +22,7 @@ lazy from .codes import VarName
 
 __all__ = ["RHS_RULES", "RhsItem"]
 
-RHS_RULES: RegRuleList[RhsItem, str] = RegRuleList()
+RHS_RULES: SeqRuleList[RhsItem, str] = seq_rule_list()
 "The RHS rules, tried in order. Register with `append` / `insert`."
 
 
@@ -52,14 +52,14 @@ def _is_module_op(it: RhsItem) -> bool:
 
 
 # Modules first, `ModuleThunkOp` is a `CallOp`.
-@RHS_RULES.register_adhoc(_is_module_op)
+@RHS_RULES.register(_is_module_op)
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
     assert isinstance(it.op, ModuleThunkOp) and it.members is not None
     return _fcall("self." + it.members.get_or_name(it.op.net), it)
 
 
-@RHS_RULES.register_adhoc(lambda it: isinstance(it.op, CallOp))
+@RHS_RULES.register(lambda it: isinstance(it.op, CallOp))
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
     assert isinstance(it.op, CallOp)
@@ -71,7 +71,7 @@ def _ref(op: Op, it: RhsItem) -> str:
     return "None" if is_effect(op) else it.vars[op]
 
 
-@RHS_RULES.register_adhoc(lambda it: isinstance(it.op, GatherOp))
+@RHS_RULES.register(lambda it: isinstance(it.op, GatherOp))
 def _gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
     assert isinstance(it.op, GatherOp)
@@ -84,7 +84,7 @@ def _is_input(it: RhsItem) -> bool:
 
 
 # E.g. the output is an input.
-@RHS_RULES.register_adhoc(_is_input)
+@RHS_RULES.register(_is_input)
 def _input_rhs(it: RhsItem) -> str:
     return it.vars[it.op]
 
@@ -104,7 +104,7 @@ def _has_members(it: RhsItem, typ: type) -> bool:
 
 
 # Effects, the specific ones (need `self`) first, then the generic fallback.
-@RHS_RULES.register_adhoc(lambda it: _has_members(it, BackwardOp))
+@RHS_RULES.register(lambda it: _has_members(it, BackwardOp))
 def _backward_rhs(it: RhsItem) -> str:
     "`self.<module>.zero_grad(); loss.backward()`."
     assert isinstance(it.op, BackwardOp) and it.members is not None
@@ -112,7 +112,7 @@ def _backward_rhs(it: RhsItem) -> str:
     return f"self.{module}.zero_grad(); {it.vars[it.op.loss]}.backward()"
 
 
-@RHS_RULES.register_adhoc(lambda it: _has_members(it, ClipGradNormOp))
+@RHS_RULES.register(lambda it: _has_members(it, ClipGradNormOp))
 def _clip_rhs(it: RhsItem) -> str:
     "`nn.utils.clip_grad_norm_(self.<module>.parameters(), max_norm)`."
     assert isinstance(it.op, ClipGradNormOp) and it.members is not None
@@ -120,14 +120,14 @@ def _clip_rhs(it: RhsItem) -> str:
     return f"nn.utils.clip_grad_norm_(self.{module}.parameters(), {it.op.max_norm})"
 
 
-@RHS_RULES.register_adhoc(lambda it: _has_members(it, StepOp))
+@RHS_RULES.register(lambda it: _has_members(it, StepOp))
 def _step_rhs(it: RhsItem) -> str:
     "`self.<optimizer>.step()`."
     assert isinstance(it.op, StepOp) and it.members is not None
     return f"self.{it.members.get_or_name(it.op.optimizer)}.step()"
 
 
-@RHS_RULES.register_adhoc(lambda it: is_effect(it.op))
+@RHS_RULES.register(lambda it: is_effect(it.op))
 def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
     deps = [_ref(d, it) for d in it.op.__deps__]
