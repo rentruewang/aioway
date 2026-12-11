@@ -168,7 +168,9 @@ class SeqRuleList[I = typing.Any, O = typing.Any](
     def __repr__(self) -> str:
         return _render(type(self).__name__, _groups(self._rules, _rule_to_key_strings))
 
-    def items(self) -> cabc.Iterator[tuple[cabc.Callable[[I], bool], cabc.Callable[[I], O]]]:
+    def items(
+        self,
+    ) -> cabc.Iterator[tuple[cabc.Callable[[I], bool], cabc.Callable[[I], O]]]:
         return ((rule.handles, rule.process) for rule in self._rules)
 
 
