@@ -210,20 +210,16 @@ type DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any] = _DictRuleLis
 ]
 
 
-def eq_rule_list[I, O](
-    *pairs: tuple[I, Handler[I, O]],
-) -> DictRuleList[I, O, I]:
+def eq_rule_list[I, O](*pairs: tuple[I, Handler[I, O]]) -> DictRuleList[I, O, I]:
     return _EqRuleList(pairs)
 
 
-def is_rule_list[I, O](
-    *pairs: tuple[I, Handler[I, O]],
-) -> DictRuleList[I, O, I]:
+def is_rule_list[I, O](*pairs: tuple[I, Handler[I, O]]) -> DictRuleList[I, O, I]:
     return _IsRuleList(pairs)
 
 
 def type_rule_list[I, O](
-    *pairs: tuple[type, Handler[I, O]],
+    *pairs: tuple[type, Handler[I, O]]
 ) -> DictRuleList[I, O, type]:
     return _TypeRuleList(pairs)
 
