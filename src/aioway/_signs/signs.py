@@ -257,7 +257,7 @@ class Sign:
 
         return BoundArgs.from_sign(self, *args, **kwargs)
 
-    def apply(self, *args, **kwargs) -> dict[str, typing.Any]:
+    def apply(self, *args, **kwargs) -> frozendict[str, typing.Any]:
         "Apply the signature on the *args, **kwargs and get the argument dict."
 
         return self.bind(*args, **kwargs).apply_defaults().arguments
@@ -319,7 +319,7 @@ class BoundArgs(PyTreeDictMixin):
     """
 
     sign: Sign
-    arguments: dict[str, typing.Any]
+    arguments: frozendict[str, typing.Any]
     "The bound arguments, keys are a subset of `sign.params`."
 
     __iter__ = None
@@ -339,7 +339,9 @@ class BoundArgs(PyTreeDictMixin):
 
     def __eq__(self, other) -> bool:
         if isinstance(other, inspect.BoundArguments):
-            other = type(self)(Sign.from_inspect(other.signature), other.arguments)
+            other = type(self)(
+                Sign.from_inspect(other.signature), frozendict(other.arguments)
+            )
 
         if isinstance(other, BoundArgs):
             return self.sign == other.sign and self.arguments == other.arguments
@@ -393,7 +395,7 @@ class BoundArgs(PyTreeDictMixin):
     def apply_defaults(self) -> typing.Self:
         bounded = self.to_inspect()
         bounded.apply_defaults()
-        return type(self)(self.sign, dict(bounded.arguments))
+        return type(self)(self.sign, frozendict(bounded.arguments))
 
     def keys(self) -> cabc.KeysView[str]:
         return self._tree_dict().keys()
@@ -423,12 +425,12 @@ class BoundArgs(PyTreeDictMixin):
     def _tree_from_dict(cls, mapping: dict, context):
         assert isinstance(context, Sign)
         assert isinstance(mapping, dict)
-        return cls(context, mapping)
+        return cls(context, frozendict(mapping))
 
     @classmethod
     def from_sign(cls, sign: Sign, *args, **kwargs) -> typing.Self:
         bounded = sign.to_inspect().bind(*args, **kwargs)
-        return cls(sign, dict(bounded.arguments))
+        return cls(sign, frozendict(bounded.arguments))
 
     @classmethod
     def from_iters(

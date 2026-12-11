@@ -310,13 +310,13 @@ class TestBoundArgs:
         with pytest.raises(TypeError):
             greet.bind(name="bob", greeting="yo")
 
-        bound = BoundArgs(greet, {"greeting": "yo", "name": "bob"})
+        bound = BoundArgs(greet, frozendict({"greeting": "yo", "name": "bob"}))
 
         assert list(bound.keys()) == ["name", "greeting"]  # signature order
         assert _greet(*bound.args, **bound.kwargs) == "yo bob"
 
         with pytest.raises(TypeError):
-            BoundArgs(greet, {"nope": 1})
+            BoundArgs(greet, frozendict({"nope": 1}))
 
     def test_from_iters(self):
         a, b = torch.ones(1), torch.zeros(1)
