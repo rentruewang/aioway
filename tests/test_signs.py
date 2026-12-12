@@ -91,6 +91,16 @@ class TestSign:
     def test_eq_inspect_signature(self, greet: Sign):
         assert greet == inspect.signature(_greet)
 
+    def test_eq_kwonly_order(self):
+        a = Sign.from_inspect(inspect.signature(lambda *, x, y: 0))
+        b = Sign.from_inspect(inspect.signature(lambda *, y, x: 0))
+
+        assert a == b
+        assert hash(a) == hash(b)
+
+    def test_hash_inspect(self, greet: Sign):
+        assert hash(greet) == hash(inspect.signature(_greet))
+
     def test_params(self, greet: Sign):
         assert list(greet.params) == ["name", "greeting", "args", "loud", "kwargs"]
         assert greet.param_list == tuple(greet.params.values())
@@ -212,7 +222,7 @@ class TestBoundArgs:
         assert bound == greet.bind("bob", "hey", 1, 2, loud=True, extra=3)
         assert bound == bound.to_inspect()
         assert bound.to_inspect() == bound
-        assert bound == bound.arguments
+        assert bound == dict(bound.arguments)
         assert bound != greet.bind("bob")
         assert bound != "whatev"
 
@@ -300,13 +310,13 @@ class TestBoundArgs:
         with pytest.raises(TypeError):
             greet.bind(name="bob", greeting="yo")
 
-        bound = BoundArgs.from_no_bind(greet, {"greeting": "yo", "name": "bob"})
+        bound = BoundArgs(greet, frozendict({"greeting": "yo", "name": "bob"}))
 
         assert list(bound.keys()) == ["name", "greeting"]  # signature order
         assert _greet(*bound.args, **bound.kwargs) == "yo bob"
 
         with pytest.raises(TypeError):
-            BoundArgs.from_no_bind(greet, {"nope": 1})
+            BoundArgs(greet, frozendict({"nope": 1}))
 
     def test_from_iters(self):
         a, b = torch.ones(1), torch.zeros(1)
@@ -356,7 +366,7 @@ class TestParamKind:
 class TestParam:
 
     def test_build_defaults(self):
-        param = Param.build("x")
+        param = Param("x")
 
         assert param == inspect.Parameter("x", inspect.Parameter.POSITIONAL_OR_KEYWORD)
         assert param.kind is ParamKind.POSITIONAL_OR_KEYWORD
@@ -364,9 +374,7 @@ class TestParam:
         assert param.is_any_type
 
     def test_build_all_fields(self):
-        param = Param.build(
-            "flag", ParamKind.KEYWORD_ONLY, default=False, annotation=bool
-        )
+        param = Param("flag", ParamKind.KEYWORD_ONLY, default=False, annotation=bool)
 
         assert param.name == "flag"
         assert param.is_keyword_only
@@ -376,20 +384,20 @@ class TestParam:
 
     def test_build_invalid_name(self):
         with pytest.raises(ValueError):
-            Param.build("not valid")
+            Param("not valid")
 
     def test_eq(self):
         parameter = inspect.Parameter("x", inspect.Parameter.KEYWORD_ONLY)
 
-        assert Param(parameter) == Param(parameter)
-        assert Param(parameter) == parameter
-        assert parameter == Param(parameter)
-        assert Param(parameter) != "x"
+        assert Param.from_inspect(parameter) == Param.from_inspect(parameter)
+        assert Param.from_inspect(parameter) == parameter
+        assert parameter == Param.from_inspect(parameter)
+        assert Param.from_inspect(parameter) != "x"
 
     def test_hashable(self):
-        assert len({Param.build("x"), Param.build("x"), Param.build("y")}) == 2
+        assert len({Param("x"), Param("x"), Param("y")}) == 2
 
     def test_strip_type(self):
-        param = Param.build("x", default=1, annotation=int)
+        param = Param("x", default=1, annotation=int)
 
-        assert param.strip_type() == Param.build("x", default=1)
+        assert param.strip_type() == Param("x", default=1)

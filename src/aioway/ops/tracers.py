@@ -152,7 +152,7 @@ class OpHist:
         mapping: AnyDict[Op, Op] = any_dict()
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param.build(f"t{idx}"), domain=tensor_domain()
+                param=Param(f"t{idx}"), domain=tensor_domain()
             )
 
         return OpFunc(self.output.replace(mapping))

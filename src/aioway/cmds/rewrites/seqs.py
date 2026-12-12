@@ -17,7 +17,7 @@ def unroll_sequential(seq: nn.Sequential, /) -> OpFunc:
     Nested `nn.Sequential`s are unrolled too. Modules are shared with `seq`, not copied.
     """
 
-    input = FuncInputOp(param=Param.build("input"), domain=tensor_domain())
+    input = FuncInputOp(param=Param("input"), domain=tensor_domain())
     return OpFunc(_unroll(seq, input))
 
 

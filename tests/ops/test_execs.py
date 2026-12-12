@@ -162,7 +162,7 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=int_tensor_domain())
+    return FuncInputOp(param=Param(name), domain=int_tensor_domain())
 
 
 def test_func_name():
@@ -204,15 +204,13 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = SumCountOp(
         0,
-        [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())],
+        [x, FuncInputOp(param=Param("x", default=0), domain=int_tensor_domain())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()]
-    )
+    diff_typ = SumCountOp(0, [x, FuncInputOp(param=Param("x")), float_tensor_domain()])
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
 
@@ -243,7 +241,7 @@ def test_func_module():
     f = OpFunc(
         ModuleThunkOp(
             func=layer,
-            args=(FuncInputOp(Param.build("x"), domain=float_tensor_domain()),),
+            args=(FuncInputOp(Param("x"), domain=float_tensor_domain()),),
             kwargs={},
         )
     )

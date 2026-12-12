@@ -123,7 +123,7 @@ class OpFunc:
     def signature(self) -> Sign:
         # One parameter per name, ordered by first appearance.
         params = {op.name: op.param for op in self._input_ops()}
-        return Sign.from_params(params.values())
+        return Sign(tuple(params.values()))
 
     @property
     def output(self) -> Op[typing.Any]:

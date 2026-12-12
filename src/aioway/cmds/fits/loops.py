@@ -145,4 +145,4 @@ def _set_training_mode(model: nn.Module, to: bool):
 
 def _input(name: str) -> FuncInputOp:
     "A placeholder for the step function's `name` argument."
-    return FuncInputOp(param=Param.build(name))
+    return FuncInputOp(param=Param(name))
