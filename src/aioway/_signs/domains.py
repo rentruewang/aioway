@@ -63,12 +63,6 @@ class DomainBoundArgs(BoundArgs["Domain"]):
 
     SIGN_TYPE = DomainSign
 
-    def __post_init__(self) -> None:
-        super().__post_init__()
-
-        if not isinstance(self.sign, DomainSign):
-            raise TypeError(f"Expected `DomainSign`, got {type(self.sign)=}.")
-
 
 def domain_param(
     name: str,

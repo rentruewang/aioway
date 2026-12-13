@@ -342,6 +342,9 @@ class BoundArgs[A](PyTreeDictMixin):
         if unknown := self.arguments.keys() - self.sign.params.keys():
             raise TypeError(f"Unknown parameters: {sorted(unknown)}.")
 
+        if not isinstance(self.sign, self.SIGN_TYPE):
+            raise TypeError(f"Expected `{self.SIGN_TYPE}`, got {type(self.sign)=}.")
+
     def __repr__(self) -> str:
         return repr(self.to_inspect())
 

@@ -55,12 +55,6 @@ class CallBoundArgs(BoundArgs[type]):
 
     SIGN_TYPE = CallSign
 
-    def __post_init__(self) -> None:
-        super().__post_init__()
-
-        if not isinstance(self.sign, CallSign):
-            raise TypeError(f"Expected `CallSign`, got {type(self.sign)=}.")
-
 
 def call_param(
     name: str,
