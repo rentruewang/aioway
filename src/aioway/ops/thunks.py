@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import SIGN_RULES, Sign
+from aioway._signs import SIGN_RULES, CallSign
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
@@ -53,8 +53,8 @@ class CallOp[F: cabc.Callable](Op):
         return self.func(*args, **kwargs)
 
     @property
-    def sign(self) -> Sign:
-        return Sign.from_callable(self.func)
+    def sign(self) -> CallSign:
+        return CallSign.from_callable(self.func)
 
 
 class ModuleOp(Op[typing.Any], abc.ABC):
@@ -80,7 +80,7 @@ class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
     "The `nn.Module` held by the expression."
 
     @property
-    def sign(self) -> Sign:
+    def sign(self) -> CallSign:
         return nn_forward_sign(self.func)
 
     @property
@@ -88,7 +88,7 @@ class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
         return self.func
 
 
-def nn_forward_sign(module: nn.Module | type[nn.Module]) -> Sign:
+def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:
     """
     Get the signature of `.forward` function, excluding `self`,
     from type or instance of `nn.Module`.
@@ -100,10 +100,10 @@ def nn_forward_sign(module: nn.Module | type[nn.Module]) -> Sign:
     if not is_nn_type(module):
         raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
 
-    return Sign.from_callable(module.forward).drop_first()
+    return CallSign.from_callable(module.forward).drop_first()
 
 
 @SIGN_RULES.register(lambda f: isinstance(f, nn.Module))
-def _nn_module_sign(module: cabc.Callable) -> Sign:
+def _nn_module_sign(module: cabc.Callable) -> CallSign:
     assert isinstance(module, nn.Module), module
     return nn_forward_sign(module)

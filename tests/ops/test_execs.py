@@ -10,7 +10,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import Param, Sign
+from aioway._signs import CallSign, call_param
 from aioway.ops import (
     AnyDomain,
     DagOpExec,
@@ -162,7 +162,7 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param(name), domain=int_tensor_domain())
+    return FuncInputOp(param=call_param(name), domain=int_tensor_domain())
 
 
 def test_func_name():
@@ -195,7 +195,7 @@ def test_func_dedup_input():
     op = SumCountOp(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert OpFunc(op).signature == Sign.from_input_names(["x"])
+    assert OpFunc(op).signature == CallSign.from_input_names(["x"])
 
 
 def test_func_input_mismatch():
@@ -204,13 +204,15 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = SumCountOp(
         0,
-        [x, FuncInputOp(param=Param("x", default=0), domain=int_tensor_domain())],
+        [x, FuncInputOp(param=call_param("x", default=0), domain=int_tensor_domain())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountOp(0, [x, FuncInputOp(param=Param("x")), float_tensor_domain()])
+    diff_typ = SumCountOp(
+        0, [x, FuncInputOp(param=call_param("x")), float_tensor_domain()]
+    )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
 
@@ -241,7 +243,7 @@ def test_func_module():
     f = OpFunc(
         ModuleThunkOp(
             func=layer,
-            args=(FuncInputOp(Param("x"), domain=float_tensor_domain()),),
+            args=(FuncInputOp(call_param("x"), domain=float_tensor_domain()),),
             kwargs={},
         )
     )
@@ -258,4 +260,4 @@ def test_func_apply_equal_inputs():
     g = f.apply(ValueOp(1))
 
     # Every `x` is bound, so nothing is left in the signature.
-    assert g.signature == Sign.from_input_names([])
+    assert g.signature == CallSign.from_input_names([])

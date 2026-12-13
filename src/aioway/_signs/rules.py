@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"The extensible rules computing `Sign.from_callable`."
+"The extensible rules computing `CallSign.from_callable`."
 
 import inspect
 from collections import abc as cabc
@@ -11,12 +11,12 @@ from torch.fx import operator_schemas
 from aioway._utils import SeqRuleList, seq_rule_list
 from aioway.t import is_op_overload, is_torch_function
 
-from .signs import Sign
+from .calls import CallSign
 
 __all__ = ["SIGN_RULES", "register_adhoc_signatures"]
 
-SIGN_RULES: SeqRuleList[cabc.Callable, Sign] = seq_rule_list()
-"The rules `Sign.from_callable` tries in order, before `inspect.signature`."
+SIGN_RULES: SeqRuleList[cabc.Callable, CallSign] = seq_rule_list()
+"The rules `CallSign.from_callable` tries in order, before `inspect.signature`."
 
 
 def register_adhoc_signatures[F: cabc.Callable](
@@ -30,7 +30,7 @@ def register_adhoc_signatures[F: cabc.Callable](
     """
 
     def decorator(stub: F) -> F:
-        sign = Sign.from_callable(stub)
+        sign = CallSign.from_callable(stub)
         SIGN_RULES.register(handles)(lambda _: sign)
         return stub
 
@@ -43,17 +43,19 @@ def _is_torch_builtin(func: cabc.Callable) -> bool:
 
 # Torch builtins are not inspectable, so use the testing overrides' dummies.
 @SIGN_RULES.register(_is_torch_builtin)
-def _torch_builtin_sign(func: cabc.Callable) -> Sign:
-    return Sign.from_inspect(inspect.signature(overrides.get_testing_overrides()[func]))
+def _torch_builtin_sign(func: cabc.Callable) -> CallSign:
+    return CallSign.from_inspect(
+        inspect.signature(overrides.get_testing_overrides()[func])
+    )
 
 
 # `ops.aten.*` take `*args, **kwargs` in python, the real signature is in the schema.
 @SIGN_RULES.register(is_op_overload)
-def _op_overload_sign(op: cabc.Callable) -> Sign:
+def _op_overload_sign(op: cabc.Callable) -> CallSign:
     assert is_op_overload(op), op
     signs = operator_schemas.get_signature_for_torch_op(op)
     assert isinstance(signs, list), signs
-    sign = Sign.from_inspect(signs[0])
+    sign = CallSign.from_inspect(signs[0])
 
     # `torch.fx` renames `self` to `input`, undo it.
     if any(arg.name == "self" for arg in op._schema.arguments):

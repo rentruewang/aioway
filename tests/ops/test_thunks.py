@@ -10,7 +10,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import Sign
+from aioway._signs import CallSign
 from aioway.ops import CallOp, ModuleThunkOp, TensorOp
 from aioway.ops._utils import exec_nested_ops
 
@@ -135,4 +135,4 @@ def test_inputs_nested(call_expr: CallOp):
 
 
 def test_sign(any_expr: CallOp):
-    assert isinstance(any_expr.sign, Sign)
+    assert isinstance(any_expr.sign, CallSign)

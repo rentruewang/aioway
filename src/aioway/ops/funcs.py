@@ -7,7 +7,7 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import BoundArgs, Param, Sign
+from aioway._signs import BoundArgs, CallParam, CallSign, call_sign
 from aioway._utils import AnyDict, any_dict
 
 from .domains import Domain, NotNullDomain
@@ -120,10 +120,10 @@ class OpFunc:
         return inputs
 
     @property
-    def signature(self) -> Sign:
+    def signature(self) -> CallSign:
         # One parameter per name, ordered by first appearance.
         params = {op.name: op.param for op in self._input_ops()}
-        return Sign(tuple(params.values()))
+        return call_sign(params.values())
 
     @property
     def output(self) -> Op[typing.Any]:
@@ -200,7 +200,7 @@ class OpFuncEnv(OpExec):
 
 
 class FuncInputOp[T](Op[T]):
-    param: Param
+    param: CallParam
     "The parameter that is associated with the input."
 
     domain: Domain = dcls.field(default_factory=NotNullDomain)

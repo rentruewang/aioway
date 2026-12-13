@@ -13,7 +13,7 @@ import torch
 from rich import syntax
 
 from aioway._pytrees import keystr, tree_flatten_with_path
-from aioway._signs import Sign
+from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
 from aioway.ops.funcs import FuncInputOp, OpFunc
 from aioway.ops.ops import Op
@@ -231,7 +231,7 @@ class _FuncRender:
     name: str
     "The function name."
 
-    params: Sign
+    params: CallSign
     "The function signature."
 
     lines: list[str]
