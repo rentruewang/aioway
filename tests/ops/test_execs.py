@@ -39,7 +39,7 @@ class SumCountOp(Op):
 
     value: int = 0
     children: list = dcls.field(default_factory=list)
-    calls: int = 0
+    calls: int = dcls.field(default=0, compare=False)
 
     @property
     @typing.override

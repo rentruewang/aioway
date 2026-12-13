@@ -6,8 +6,11 @@ import functools
 import typing
 from collections import abc as cabc
 
-from aioway._pytrees import tree_leaves, tree_map_only
-from aioway._utils import AnyDict, any_dict
+import torch
+
+from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
+from aioway._utils import AnyDict, UnhashableKey, any_dict
+from aioway.t import is_tensor_container
 
 from .domains import Domain
 lazy from .execs import executor
@@ -19,11 +22,11 @@ class OpDomainMismatch(ValueError):
     "The exception is raised by `__domain__` to signal `Op` is invalid."
 
 
-@typing.dataclass_transform()
+@typing.dataclass_transform(eq_default=False)
 class _OpDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
-        _ = dcls.dataclass()(cls)
+        _ = dcls.dataclass(eq=False)(cls)
 
 
 class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
@@ -47,6 +50,18 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     def __call__(self) -> T:
 
         return executor()(self)
+
+    def __eq__(self, other: typing.Any) -> bool:
+        "Compare to the other using `Op`'s specific keys."
+        if not isinstance(other, Op):
+            return NotImplemented
+
+        # Compare by type, then the spec then the fields.
+        return all(s == o for s, o in zip(self._cmp_keys(), other._cmp_keys()))
+
+    def __hash__(self) -> int:
+        "Use the key in op for comparison + the types."
+        return hash(tuple(self._cmp_keys()))
 
     @property
     def __domain__(self) -> Domain:
@@ -146,6 +161,23 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
+    def _flat_key(self):
+        """
+        Compared fields, flattened; tensors by identity.
+
+        Note that tensor containers would not exist in the flatten
+        because they are decomposed into tensors.
+        """
+
+        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
+        leaves, spec = tree_flatten(fields)
+        return spec, tuple(map(_leaf_key, leaves))
+
+    def _cmp_keys(self):
+        "The keys used for comparisons, in order. `type` first because it's cheap."
+        yield type(self)
+        yield from self._flat_key()
+
     def replace(self, replacement: AnyDict[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
 
@@ -239,6 +271,16 @@ class _FieldOps:
                     yield leaf
 
         return list(leaves())
+
+
+def _leaf_key(leaf: typing.Any) -> typing.Any:
+    if isinstance(leaf, torch.Tensor):
+        return UnhashableKey(leaf)
+
+    if is_tensor_container(leaf):
+        raise TypeError(f"Tensor container should be decomposed: {type(leaf)}")
+
+    return leaf
 
 
 def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
