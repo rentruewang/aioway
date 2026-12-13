@@ -151,13 +151,25 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     def post_order(self) -> cabc.Iterator[Op]:
         """
-        Get the post order traversal of `Op`.
+        Get the post order traversal of `Op`, each `Op` yielded once (by identity).
+
+        Deps come before their consumers; shared sub graphs are not revisited.
         """
 
-        for dep in self.__deps__:
-            yield from dep.post_order()
+        seen: set[int] = set()
 
-        yield self
+        def visit(node: Op) -> cabc.Iterator[Op]:
+            if id(node) in seen:
+                return
+
+            seen.add(id(node))
+
+            for dep in node.__deps__:
+                yield from visit(dep)
+
+            yield node
+
+        yield from visit(self)
 
 
 def is_effect(op: Op) -> bool:
