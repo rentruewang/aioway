@@ -51,14 +51,16 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         return executor()(self)
 
-    def __eq__(self, other: object) -> bool:
-        if type(self) is not type(other):
+    def __eq__(self, other: typing.Any) -> bool:
+        if not isinstance(other, Op):
             return NotImplemented
 
-        return self._key() == typing.cast(Op, other)._key()
+        # Compare by type, then the spec then the fields.
+        return all(s == o for s, o in zip(self._cmp_keys(), other._cmp_keys()))
 
     def __hash__(self) -> int:
-        return hash((type(self), self._key()))
+        "Use the key in op for comparison + the types."
+        return hash(tuple(self._cmp_keys()))
 
     @property
     def __domain__(self) -> Domain:
@@ -86,13 +88,6 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
                 yield from fo.ops
 
         return tuple(gen())
-
-    def _key(self) -> tuple:
-        "Compared fields, flattened; tensors by identity."
-
-        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
-        leaves, spec = tree_flatten(fields)
-        return spec, tuple(map(_leaf_key, leaves))
 
     @typing.final
     def __order__(self) -> tuple[tuple[Op, Op], ...]:
@@ -164,6 +159,23 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         """
 
         raise NotImplementedError
+
+    def _flat_key(self):
+        """
+        Compared fields, flattened; tensors by identity.
+
+        Note that tensor containers would not exist in the flatten
+        because they are decomposed into tensors.
+        """
+
+        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
+        leaves, spec = tree_flatten(fields)
+        return spec, tuple(map(_leaf_key, leaves))
+
+    def _cmp_keys(self):
+        "The keys used for comparisons."
+        yield type(self)
+        yield from self._flat_key()
 
     def replace(self, replacement: AnyDict[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
