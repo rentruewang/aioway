@@ -52,6 +52,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         return executor()(self)
 
     def __eq__(self, other: typing.Any) -> bool:
+        "Compare to the other using `Op`'s specific keys."
         if not isinstance(other, Op):
             return NotImplemented
 
@@ -173,7 +174,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         return spec, tuple(map(_leaf_key, leaves))
 
     def _cmp_keys(self):
-        "The keys used for comparisons."
+        "The keys used for comparisons, in order. `type` first because it's cheap."
         yield type(self)
         yield from self._flat_key()
 
