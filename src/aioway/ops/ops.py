@@ -6,8 +6,11 @@ import functools
 import typing
 from collections import abc as cabc
 
-from aioway._pytrees import tree_leaves, tree_map_only
-from aioway._utils import AnyDict, any_dict
+import torch
+
+from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
+from aioway._utils import AnyDict, UnhashableKey, any_dict
+from aioway.t import is_tensor_container
 
 from .domains import Domain
 lazy from .execs import executor
@@ -19,11 +22,11 @@ class OpDomainMismatch(ValueError):
     "The exception is raised by `__domain__` to signal `Op` is invalid."
 
 
-@typing.dataclass_transform()
+@typing.dataclass_transform(eq_default=False)
 class _OpDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
-        _ = dcls.dataclass()(cls)
+        _ = dcls.dataclass(eq=False)(cls)
 
 
 class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
@@ -47,6 +50,15 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     def __call__(self) -> T:
 
         return executor()(self)
+
+    def __eq__(self, other: object) -> bool:
+        if type(self) is not type(other):
+            return NotImplemented
+
+        return self._key() == typing.cast(Op, other)._key()
+
+    def __hash__(self) -> int:
+        return hash((type(self), self._key()))
 
     @property
     def __domain__(self) -> Domain:
@@ -74,6 +86,13 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
                 yield from fo.ops
 
         return tuple(gen())
+
+    def _key(self) -> tuple:
+        "Compared fields, flattened; tensors by identity."
+
+        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
+        leaves, spec = tree_flatten(fields)
+        return spec, tuple(map(_leaf_key, leaves))
 
     @typing.final
     def __order__(self) -> tuple[tuple[Op, Op], ...]:
@@ -239,6 +258,16 @@ class _FieldOps:
                     yield leaf
 
         return list(leaves())
+
+
+def _leaf_key(leaf: typing.Any) -> typing.Any:
+    if isinstance(leaf, torch.Tensor):
+        return UnhashableKey(leaf)
+
+    if is_tensor_container(leaf):
+        raise TypeError(f"Tensor container should be decomposed: {type(leaf)}")
+
+    return leaf
 
 
 def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
