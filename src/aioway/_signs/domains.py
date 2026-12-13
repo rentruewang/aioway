@@ -39,6 +39,8 @@ class DomainParam(Param[Domain]):
 class DomainSign(Sign[Domain]):
     "A `Sign` annotated with domains."
 
+    PARAM_TYPE = DomainParam
+
     def __post_init__(self) -> None:
         super().__post_init__()
         check_annots([self.return_annotation], domain=True)
@@ -49,8 +51,6 @@ class DomainSign(Sign[Domain]):
 
         return inspect.Signature([p.to_inspect() for p in self.param_list])
 
-    _param = DomainParam
-
     @classmethod
     @typing.override
     def _bound(cls) -> type[DomainBoundArgs]:
@@ -60,13 +60,13 @@ class DomainSign(Sign[Domain]):
 class DomainBoundArgs(BoundArgs[Domain]):
     "A `BoundArgs` of a `DomainSign`."
 
+    SIGN_TYPE = DomainSign
+
     def __post_init__(self) -> None:
         super().__post_init__()
 
         if not isinstance(self.sign, DomainSign):
             raise TypeError(f"Expected `DomainSign`, got {type(self.sign)=}.")
-
-    _sign = DomainSign
 
 
 def domain_param(

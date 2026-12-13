@@ -38,11 +38,11 @@ class CallParam(Param[type]):
 class CallSign(Sign[type]):
     "A `Sign` annotated with types."
 
+    PARAM_TYPE = CallParam
+
     def __post_init__(self) -> None:
         super().__post_init__()
         check_annots([self.return_annotation], domain=False)
-
-    _param = CallParam
 
     @classmethod
     @typing.override
@@ -53,13 +53,13 @@ class CallSign(Sign[type]):
 class CallBoundArgs(BoundArgs[type]):
     "A `BoundArgs` of a `CallSign`."
 
+    SIGN_TYPE = CallSign
+
     def __post_init__(self) -> None:
         super().__post_init__()
 
         if not isinstance(self.sign, CallSign):
             raise TypeError(f"Expected `CallSign`, got {type(self.sign)=}.")
-
-    _sign = CallSign
 
 
 def call_param(

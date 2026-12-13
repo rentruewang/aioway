@@ -192,6 +192,8 @@ class ArgsAnnot(collections.UserDict[str, typing.Any]):
 class Sign[A]:
     "Our version of `inspect.Signature`, annotated with `A` (a type or a domain)."
 
+    PARAM_TYPE: typing.ClassVar[type[Param]] = Param
+
     param_list: tuple[Param[A], ...] = ()
     _: dcls.KW_ONLY
     return_annotation: A = EMPTY
@@ -304,11 +306,9 @@ class Sign[A]:
         "Convert an `inspect.Signature`."
 
         return cls(
-            tuple(cls._param.from_inspect(p) for p in sign.parameters.values()),
+            tuple(cls.PARAM_TYPE.from_inspect(p) for p in sign.parameters.values()),
             return_annotation=sign.return_annotation,
         )
-
-    _param: typing.ClassVar[type[Param]] = Param
 
     @classmethod
     def _bound(cls) -> type[BoundArgs[A]]:
@@ -327,6 +327,8 @@ class BoundArgs[A](PyTreeDictMixin):
     The `pyt` children are the bound arguments, keyed by parameter name.
     Order is the signature's, not `arguments`'.
     """
+
+    SIGN_TYPE: typing.ClassVar[type[Sign]] = Sign
 
     sign: Sign[A]
     arguments: frozendict[str, typing.Any]
@@ -350,7 +352,7 @@ class BoundArgs[A](PyTreeDictMixin):
     def __eq__(self, other) -> bool:
         if isinstance(other, inspect.BoundArguments):
             other = type(self)(
-                self._sign.from_inspect(other.signature), frozendict(other.arguments)
+                self.SIGN_TYPE.from_inspect(other.signature), frozendict(other.arguments)
             )
 
         if isinstance(other, BoundArgs):
@@ -465,12 +467,10 @@ class BoundArgs[A](PyTreeDictMixin):
 
         return cls.from_sign(cls._names_sign(mapping.keys()), **mapping)
 
-    _sign: typing.ClassVar[type[Sign]] = Sign
-
     @classmethod
     def _names_sign(cls, names: cabc.Iterable[str]) -> Sign[A]:
-        sign = cls._sign
-        return sign(tuple(sign._param(name) for name in names))
+        sign = cls.SIGN_TYPE
+        return sign(tuple(sign.PARAM_TYPE(name) for name in names))
 
 
 def check_annots(annots: cabc.Iterable[typing.Any], *, domain: bool) -> None:
