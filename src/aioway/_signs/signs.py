@@ -15,7 +15,6 @@ import torch
 from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint
 from aioway.t import TSet
-lazy from aioway.ops.domains import Domain
 
 __all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
 
@@ -474,10 +473,9 @@ class BoundArgs[A](PyTreeDictMixin):
         return sign(tuple(sign.PARAM_TYPE(name) for name in names))
 
 
-def check_annots(annots: cabc.Iterable[typing.Any], *, domain: bool) -> None:
+def check_annots(annots: cabc.Iterable[typing.Any], desired: type) -> None:
     "Domains (`domain`) or types (anything else), empty is both."
 
     for annot in annots:
-        if annot is not EMPTY and isinstance(annot, Domain) != domain:
-            kind = "a domain" if domain else "a type"
-            raise TypeError(f"Expected {kind}, got {annot!r}.")
+        if annot is not EMPTY and not isinstance(annot, desired):
+            raise TypeError(f"Expected {desired}, got {annot=}.")

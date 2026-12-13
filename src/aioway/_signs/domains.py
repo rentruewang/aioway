@@ -7,7 +7,7 @@ import inspect
 import typing
 from collections import abc as cabc
 
-from aioway.ops.domains import Domain
+lazy from aioway.ops import Domain
 
 from .signs import EMPTY, BoundArgs, Param, ParamKind, Sign, check_annots
 
@@ -20,12 +20,12 @@ __all__ = [
 ]
 
 
-class DomainParam(Param[Domain]):
+class DomainParam(Param["Domain"]):
     "A `Param` annotated with domains."
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.annotation], domain=True)
+        check_annots([self.annotation], Domain)
 
     @functools.cached_property
     def _inspect(self) -> inspect.Parameter:
@@ -36,14 +36,14 @@ class DomainParam(Param[Domain]):
         )
 
 
-class DomainSign(Sign[Domain]):
+class DomainSign(Sign["Domain"]):
     "A `Sign` annotated with domains."
 
     PARAM_TYPE = DomainParam
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.return_annotation], domain=True)
+        check_annots([self.return_annotation], Domain)
 
     @functools.cached_property
     def _inspect(self) -> inspect.Signature:
@@ -57,7 +57,7 @@ class DomainSign(Sign[Domain]):
         return DomainBoundArgs
 
 
-class DomainBoundArgs(BoundArgs[Domain]):
+class DomainBoundArgs(BoundArgs["Domain"]):
     "A `BoundArgs` of a `DomainSign`."
 
     SIGN_TYPE = DomainSign

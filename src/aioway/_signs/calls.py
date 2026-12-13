@@ -32,7 +32,7 @@ class CallParam(Param[type]):
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.annotation], domain=False)
+        check_annots([self.annotation], type)
 
 
 class CallSign(Sign[type]):
@@ -42,7 +42,7 @@ class CallSign(Sign[type]):
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.return_annotation], domain=False)
+        check_annots([self.return_annotation], type)
 
     @classmethod
     @typing.override
