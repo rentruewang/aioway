@@ -8,10 +8,10 @@ import typing
 from aioway.cmds.cmds import func_cmd
 from aioway.ops import Op, OpFunc
 
-__all__ = ["rewrite", "OpRewriteRule"]
+__all__ = ["rewrite", "Rewrite"]
 
 
-class OpRewriteRule(typing.Protocol):
+class Rewrite(typing.Protocol):
     @abc.abstractmethod
     def __call__(self, root: Op, /) -> Op:
         "The rewritten tree, or `NotImplemented` if the rule applies nowhere."
@@ -19,9 +19,9 @@ class OpRewriteRule(typing.Protocol):
 
 
 @func_cmd()
-def rewrite(model: OpFunc, /, *, using: OpRewriteRule) -> OpFunc:
+def rewrite(model: OpFunc, /, *, using: Rewrite) -> OpFunc:
     """
-    A new `OpFunc` rewritten by `using`, `model` is left as is (to diff against).
+    Adaptor for `Rewrite`.
 
     A `LookupError` would be raised if the rule applies nowhere.
     """
