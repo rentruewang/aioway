@@ -3,12 +3,12 @@
 "The rewriter module, on `Op` trees."
 
 import abc
-import dataclasses as dcls
 import typing
 
-from aioway.ops import Op
+from aioway.cmds.cmds import func_cmd
+from aioway.ops import Op, OpFunc
 
-__all__ = ["OpRewriter", "OpRewriteRule"]
+__all__ = ["rewrite", "OpRewriteRule"]
 
 
 class OpRewriteRule(typing.Protocol):
@@ -18,26 +18,15 @@ class OpRewriteRule(typing.Protocol):
         raise NotImplementedError
 
 
-@typing.final
-@dcls.dataclass(frozen=True)
-class OpRewriter:
+@func_cmd()
+def rewrite(model: OpFunc, /, *, using: OpRewriteRule) -> OpFunc:
     """
-    The rewriter rewrites an `Op` tree with the rule.
+    A new `OpFunc` rewritten by `using`, `model` is left as is (to diff against).
 
-    The rule decides where (and how) to look in the tree.
+    A `LookupError` would be raised if the rule applies nowhere.
     """
 
-    rule: OpRewriteRule
-    "The underlying rule."
+    if (output := using(model.output)) is NotImplemented:
+        raise LookupError(f"{using} applies nowhere.")
 
-    def __call__(self, root: Op, /) -> Op:
-        """
-        Rewrite the tree with the rule given.
-
-        A `LookupError` would be raised if the rule applies nowhere.
-        """
-
-        if (result := self.rule(root)) is NotImplemented:
-            raise LookupError(f"{self.rule} applies nowhere.")
-
-        return result
+    return OpFunc(output, model.__name__)

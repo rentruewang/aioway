@@ -5,12 +5,13 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.cmds import NetMorphLinearOpDeeper, OpRewriter
+from aioway.cmds import NetMorphLinearOpDeeper, rewrite
 from aioway.ops import (
     CallOp,
     ModuleOp,
     ModuleThunkOp,
     Op,
+    OpFunc,
     TensorOp,
     wrap_nn_op,
 )
@@ -42,7 +43,7 @@ def types(op: Op) -> list[type[nn.Module]]:
 
 def deeper(root: Op, *middle: type[nn.Module]) -> Op:
     rule = NetMorphLinearOpDeeper(middle=middle or (nn.ReLU,))
-    return OpRewriter(rule)(root)
+    return rewrite(OpFunc(root), using=rule).output
 
 
 # Rule ====
