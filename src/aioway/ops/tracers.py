@@ -29,7 +29,7 @@ from aioway._pytrees import (
     tree_leaves_with_path,
     tree_map_only,
 )
-from aioway._signs import Param
+from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
     DecomposeAtenMode,
@@ -152,7 +152,7 @@ class OpHist:
         mapping: AnyDict[Op, Op] = any_dict()
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param(f"t{idx}"), domain=tensor_domain()
+                param=call_param(f"t{idx}"), domain=tensor_domain()
             )
 
         return OpFunc(self.output.replace(mapping))

@@ -16,9 +16,9 @@ from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint
 from aioway.t import TSet
 
-lazy from .rules import SIGN_RULES
-
 __all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
+
+EMPTY: typing.Any = inspect.Parameter.empty
 
 
 class ParamKind(enum.Enum):
@@ -60,14 +60,14 @@ class ParamKind(enum.Enum):
 
 
 @dcls.dataclass(frozen=True)
-class Param:
-    "Our version of `inspect.Parameter`."
+class Param[A]:
+    "Our version of `inspect.Parameter`, annotated with `A` (a type or a domain)."
 
     name: str
     kind: ParamKind = ParamKind.POSITIONAL_OR_KEYWORD
     _: dcls.KW_ONLY
     default: typing.Any = inspect.Parameter.empty
-    annotation: typing.Any = inspect.Parameter.empty
+    annotation: A = EMPTY
 
     def __post_init__(self) -> None:
         # `inspect` validates the name and kind.
@@ -80,14 +80,14 @@ class Param:
         return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        # Same semantics as `inspect.Parameter`.
-        if isinstance(other, Param):
-            other = other.to_inspect()
+        if isinstance(other, Param) and self.to_inspect() == other.to_inspect():
+            return True
 
-        if not isinstance(other, inspect.Parameter):
-            return NotImplemented
+        if isinstance(other, inspect.Parameter):
+            return self.to_inspect() == other
 
-        return self.to_inspect() == other
+        # Return False, but allow another `__eq__` to handle.
+        return NotImplemented
 
     def __hash__(self) -> int:
         return hash(self.to_inspect())
@@ -155,7 +155,7 @@ class Param:
         )
 
 
-class ArgsAnnot(collections.UserDict[str, type]):
+class ArgsAnnot(collections.UserDict[str, typing.Any]):
     "The argument annotation should be a mapping of name to type."
 
     def __eq__(self, other) -> bool:
@@ -181,12 +181,14 @@ class ArgsAnnot(collections.UserDict[str, type]):
 
 
 @dcls.dataclass(frozen=True)
-class Sign:
-    "Our version of `inspect.Signature`."
+class Sign[A]:
+    "Our version of `inspect.Signature`, annotated with `A` (a type or a domain)."
 
-    param_list: tuple[Param, ...] = ()
+    PARAM_TYPE: typing.ClassVar[type[Param]] = Param
+
+    param_list: tuple[Param[A], ...] = ()
     _: dcls.KW_ONLY
-    return_annotation: typing.Any = inspect.Signature.empty
+    return_annotation: A = EMPTY
 
     def __post_init__(self) -> None:
         # `inspect` validates the order, duplicate names and defaults.
@@ -199,14 +201,14 @@ class Sign:
         return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        # Same semantics as `inspect.Signature` (keyword-only order is irrelevant).
-        if isinstance(other, Sign):
-            other = other.to_inspect()
+        if isinstance(other, Sign) and self.to_inspect() == other.to_inspect():
+            return True
 
-        if not isinstance(other, inspect.Signature):
-            return NotImplemented
+        if isinstance(other, inspect.Signature):
+            return self.to_inspect() == other
 
-        return self.to_inspect() == other
+        # Return False, but allow another `__eq__` to handle.
+        return NotImplemented
 
     def __hash__(self) -> int:
         return hash(self.to_inspect())
@@ -219,7 +221,7 @@ class Sign:
         )
 
     @property
-    def params(self) -> dict[str, Param]:
+    def params(self) -> dict[str, Param[A]]:
         return {p.name: p for p in self.param_list}
 
     @property
@@ -247,7 +249,7 @@ class Sign:
         )
         return dcls.replace(self, param_list=params)
 
-    def bind(self, *args, **kwargs) -> BoundArgs:
+    def bind(self, *args, **kwargs) -> BoundArgs[A]:
         """
         Bind the arguments and return a `BoundArguments`.
 
@@ -255,7 +257,7 @@ class Sign:
             TypeError: if binding failed.
         """
 
-        return BoundArgs.from_sign(self, *args, **kwargs)
+        return self._bound().from_sign(self, *args, **kwargs)
 
     def apply(self, *args, **kwargs) -> frozendict[str, typing.Any]:
         "Apply the signature on the *args, **kwargs and get the argument dict."
@@ -286,23 +288,13 @@ class Sign:
         "Convert an `inspect.Signature`."
 
         return cls(
-            tuple(Param.from_inspect(p) for p in sign.parameters.values()),
+            tuple(cls.PARAM_TYPE.from_inspect(p) for p in sign.parameters.values()),
             return_annotation=sign.return_annotation,
         )
 
     @classmethod
-    def from_callable(cls, func: cabc.Callable) -> typing.Self:
-        "Create the signature with `SIGN_RULES`, else `inspect`."
-
-        if (sign := SIGN_RULES(func)) is None:
-            return cls.from_inspect(inspect.signature(func))
-
-        return cls(sign.param_list, return_annotation=sign.return_annotation)
-
-    @classmethod
-    def from_input_names(cls, names: cabc.Iterable[str]) -> typing.Self:
-        "Create the signature from input parameter names."
-        return cls(tuple(Param(name) for name in names))
+    def _bound(cls) -> type[BoundArgs[A]]:
+        return BoundArgs
 
 
 def _prefix_t(idx: int) -> str:
@@ -310,7 +302,7 @@ def _prefix_t(idx: int) -> str:
 
 
 @dcls.dataclass(frozen=True)
-class BoundArgs(PyTreeDictMixin):
+class BoundArgs[A](PyTreeDictMixin):
     """
     Our version of `inspect.BoundArguments`.
 
@@ -318,7 +310,9 @@ class BoundArgs(PyTreeDictMixin):
     Order is the signature's, not `arguments`'.
     """
 
-    sign: Sign
+    SIGN_TYPE: typing.ClassVar[type[Sign]] = Sign
+
+    sign: Sign[A]
     arguments: frozendict[str, typing.Any]
     "The bound arguments, keys are a subset of `sign.params`."
 
@@ -331,6 +325,9 @@ class BoundArgs(PyTreeDictMixin):
         if unknown := self.arguments.keys() - self.sign.params.keys():
             raise TypeError(f"Unknown parameters: {sorted(unknown)}.")
 
+        if not isinstance(self.sign, self.SIGN_TYPE):
+            raise TypeError(f"Expected `{self.SIGN_TYPE}`, got {type(self.sign)=}.")
+
     def __repr__(self) -> str:
         return repr(self.to_inspect())
 
@@ -340,7 +337,8 @@ class BoundArgs(PyTreeDictMixin):
     def __eq__(self, other) -> bool:
         if isinstance(other, inspect.BoundArguments):
             other = type(self)(
-                Sign.from_inspect(other.signature), frozendict(other.arguments)
+                self.SIGN_TYPE.from_inspect(other.signature),
+                frozendict(other.arguments),
             )
 
         if isinstance(other, BoundArgs):
@@ -411,7 +409,7 @@ class BoundArgs(PyTreeDictMixin):
 
     @property
     @typing.override
-    def _tree_context(self) -> Sign:
+    def _tree_context(self) -> Sign[A]:
         return self.sign
 
     @typing.override
@@ -428,7 +426,7 @@ class BoundArgs(PyTreeDictMixin):
         return cls(context, frozendict(mapping))
 
     @classmethod
-    def from_sign(cls, sign: Sign, *args, **kwargs) -> typing.Self:
+    def from_sign(cls, sign: Sign[A], *args, **kwargs) -> typing.Self:
         bounded = sign.to_inspect().bind(*args, **kwargs)
         return cls(sign, frozendict(bounded.arguments))
 
@@ -441,16 +439,29 @@ class BoundArgs(PyTreeDictMixin):
         key_func: cabc.Callable[[int], str] = _prefix_t,
     ) -> typing.Self:
         """
-        Bind tensors positionally, to parameters named `t0`, `t1` (by default),
+        Bind items positionally, to parameters named `t0`, `t1` (by default),
         or you can choose to name them with a `(int) -> str` function.
         """
 
-        tensors = tuple(items)
-        names = [key_func(i) for i in range(len(tensors))]
-        return cls.from_sign(Sign.from_input_names(names), *tensors)
+        items = tuple(items)
+        names = [key_func(i) for i in range(len(items))]
+        return cls.from_sign(cls._names_sign(names), *items)
 
     @classmethod
     def from_dict(cls, mapping: cabc.Mapping[str, typing.Any], /) -> typing.Self:
         "Bind tensors by name, in the order of the mapping."
 
-        return cls.from_sign(Sign.from_input_names(mapping.keys()), **mapping)
+        return cls.from_sign(cls._names_sign(mapping.keys()), **mapping)
+
+    @classmethod
+    def _names_sign(cls, names: cabc.Iterable[str]) -> Sign[A]:
+        sign = cls.SIGN_TYPE
+        return sign(tuple(sign.PARAM_TYPE(name) for name in names))
+
+
+def check_annots(annots: cabc.Iterable[typing.Any], desired: type) -> None:
+    "Domains (`domain`) or types (anything else), empty is both."
+
+    for annot in annots:
+        if annot is not EMPTY and not isinstance(annot, desired):
+            raise TypeError(f"Expected {desired}, got {annot=}.")

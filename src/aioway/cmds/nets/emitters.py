@@ -6,7 +6,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-from aioway._signs import Sign
+from aioway._signs import CallSign, call_sign_from_callable
 from aioway._utils import AnySet, any_set
 from aioway.cmds.cmds import func_cmd
 from aioway.ops import Domain, OpFunc
@@ -112,10 +112,10 @@ class Emitter[O: Domain, A: Domain](_EmitterDclsMixin, EmitterLike, abc.ABC):
 
         raise NotImplementedError
 
-    def _sign(self) -> Sign:
+    def _sign(self) -> CallSign:
         "The signature whose annotations are the domains taken."
 
-        return Sign.from_callable(self.emit)
+        return call_sign_from_callable(self.emit)
 
     def _validate(self) -> None:
         """
@@ -181,8 +181,8 @@ class _FuncEmitter[O: Domain, A: Domain](Emitter[O, A]):
     def emit(self, observ: O, action: A, /) -> OpFunc:
         return self.function(observ, action)
 
-    def _sign(self) -> Sign:
-        return Sign.from_callable(self.function)
+    def _sign(self) -> CallSign:
+        return call_sign_from_callable(self.function)
 
 
 def emitter_function[O: Domain, A: Domain](
