@@ -163,7 +163,7 @@ class OpHist:
         free = {id(placeholder) for placeholder in self.input_index.values()}
         return [
             op
-            for op in _unique_post_order(self.output)
+            for op in self.output.post_order()
             if isinstance(op, TensorOp) and id(op) in free
         ]
 
@@ -373,27 +373,3 @@ def _getter_op(op: Op, path: KeyPath) -> CallOp:
         return CallOp(func=getattr, args=(op, key.name), kwargs={})
 
     raise NotImplementedError(f"Unknown key function {key=}")
-
-
-def _unique_post_order(op: Op) -> cabc.Iterator[Op]:
-    """
-    `Op.post_order`, but each `Op` is yielded once.
-
-    First occurrences are in the same order as `Op.post_order`,
-    without revisiting shared sub graphs (traced graphs share a lot).
-    """
-
-    seen: set[int] = set()
-
-    def visit(node: Op) -> cabc.Iterator[Op]:
-        if id(node) in seen:
-            return
-
-        seen.add(id(node))
-
-        for dep in node.__deps__:
-            yield from visit(dep)
-
-        yield node
-
-    yield from visit(op)
