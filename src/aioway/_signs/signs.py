@@ -352,7 +352,8 @@ class BoundArgs[A](PyTreeDictMixin):
     def __eq__(self, other) -> bool:
         if isinstance(other, inspect.BoundArguments):
             other = type(self)(
-                self.SIGN_TYPE.from_inspect(other.signature), frozendict(other.arguments)
+                self.SIGN_TYPE.from_inspect(other.signature),
+                frozendict(other.arguments),
             )
 
         if isinstance(other, BoundArgs):
@@ -453,13 +454,13 @@ class BoundArgs[A](PyTreeDictMixin):
         key_func: cabc.Callable[[int], str] = _prefix_t,
     ) -> typing.Self:
         """
-        Bind tensors positionally, to parameters named `t0`, `t1` (by default),
+        Bind items positionally, to parameters named `t0`, `t1` (by default),
         or you can choose to name them with a `(int) -> str` function.
         """
 
-        tensors = tuple(items)
-        names = [key_func(i) for i in range(len(tensors))]
-        return cls.from_sign(cls._names_sign(names), *tensors)
+        items = tuple(items)
+        names = [key_func(i) for i in range(len(items))]
+        return cls.from_sign(cls._names_sign(names), *items)
 
     @classmethod
     def from_dict(cls, mapping: cabc.Mapping[str, typing.Any], /) -> typing.Self:
