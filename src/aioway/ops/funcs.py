@@ -98,6 +98,8 @@ class OpFunc:
             if isinstance(arg, Op):
                 check_sub(arg.__domain__, domain, strict_domain_mode())
                 memo[node] = arg
+
+            # Allows directly wrapping values.
             else:
                 domain.check(arg)
                 memo[node] = ValueOp(arg)
