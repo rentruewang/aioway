@@ -21,7 +21,7 @@ __all__ = [
     "is_effect",
     "OpDomainMismatch",
     "OpReplacer",
-    "strict_mode",
+    "strict_domain_mode",
     "strict_domain_inference",
     "check_sub",
 ]
@@ -31,14 +31,14 @@ class OpDomainMismatch(ValueError):
     "The exception is raised by `__domain__` to signal `Op` is invalid."
 
 
-_strict = False
+_strict_mode = False
 "Strict: a dep must be a sub domain. Loose: anything else is checked on run time."
 
 
-def strict_mode() -> bool:
+def strict_domain_mode() -> bool:
     "Whether the domain inference is strict, see `_strict`."
 
-    return _strict
+    return _strict_mode
 
 
 @ctxl.contextmanager
@@ -47,7 +47,7 @@ def strict_domain_inference(strict: bool = True) -> cabc.Generator[None]:
 
     global _strict
 
-    before, _strict = _strict, strict
+    before, _strict = _strict_mode, strict
     try:
         yield
     finally:
@@ -324,7 +324,7 @@ def check_sub(actual: Domain, required: Domain) -> bool:
     if actual.is_sub(required):
         return True
 
-    if strict_mode():
+    if strict_domain_mode():
         raise OpDomainMismatch(f"expected {required}, got {actual}")
 
     return False

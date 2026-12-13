@@ -5,7 +5,7 @@ import typing
 
 from aioway._utils import AnyDict, any_dict, any_set
 from aioway.ops.domains import Domain
-from aioway.ops.ops import Op, check_sub
+from aioway.ops.ops import Op, check_sub, strict_domain_mode
 
 __all__ = ["DomainReqs"]
 
@@ -24,6 +24,11 @@ class DomainReqs:
     def collect(cls, root: Op) -> typing.Self:
         "Collect the requirements of every producer under `root`."
 
+        # In strict mode, no need to check for dependencies' domain,
+        # because it's already checked by runtime's output `.check`.
+        if strict_domain_mode():
+            return cls()
+
         reqs: AnyDict[Op, list[Domain]] = any_dict()
         seen_consumers = any_set()
 
@@ -35,8 +40,8 @@ class DomainReqs:
             seen_consumers.add(consumer)
 
             for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
-                # Since: we can skip the requirement check if the output already satisfy the req,
-                # we can skip completely in strict mode, and in loose mode where is_sub holds.
+                # When in loose mode, if the output domain is already a sub type of requirement,
+                # no need to perform checks (because it would also satisfy strict mode).
                 if check_sub(producer.__domain__, req):
                     continue
 
