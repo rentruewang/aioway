@@ -49,7 +49,7 @@ class DomainSign(Sign["Domain"]):
     def _inspect(self) -> inspect.Signature:
         "Domains are not for `inspect`, no return annotation."
 
-        return inspect.Signature([p.to_inspect() for p in self.param_list])
+        return inspect.Signature([p.to_inspect() for p in self.strip_type().param_list])
 
     @classmethod
     @typing.override
