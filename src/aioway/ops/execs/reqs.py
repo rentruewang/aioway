@@ -29,7 +29,7 @@ class DomainReqs:
 
         for consumer in root.post_order():
             # Shared `Op`s are yielded once per consumer.
-            if consumer in seen_consumers or consumer.__strict_domain__:
+            if consumer in seen_consumers:
                 continue
 
             # If built in strict mode: every dep is a sub domain,
