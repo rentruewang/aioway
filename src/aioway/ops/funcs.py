@@ -96,6 +96,7 @@ class OpFunc:
             arg = bound[node.name]
             domain = params[node.name].annotation
 
+            # Raise if strict.
             if isinstance(arg, Op):
                 check_sub(arg.__domain__, domain, strict_domain_mode())
                 memo[node] = arg
