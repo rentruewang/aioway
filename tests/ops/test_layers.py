@@ -18,6 +18,7 @@ from aioway.ops import (
     ValueOp,
     float_tensor_domain,
     int_tensor_domain,
+    strict_domain_inference,
 )
 from aioway.ops.layers import (
     ClassLossOp,
@@ -162,7 +163,7 @@ class TestLoss:
         _replace_first_input(score, TensorOp(torch.randn(8, 4)))
 
     def test_int_input_for_float(self, score: ScoreOp):
-        with pytest.raises(OpDomainMismatch):
+        with strict_domain_inference(), pytest.raises(OpDomainMismatch):
             _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):

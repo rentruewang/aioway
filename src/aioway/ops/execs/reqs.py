@@ -35,7 +35,8 @@ class DomainReqs:
             seen_consumers.add(consumer)
 
             for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
-                # A sub domain is checked statically, a super domain on run time.
+                # Since: we can skip the requirement check if the output already satisfy the req,
+                # we can skip completely in strict mode, and in loose mode where is_sub holds.
                 if check_sub(producer.__domain__, req):
                     continue
 
