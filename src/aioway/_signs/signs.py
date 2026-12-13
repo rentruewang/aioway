@@ -17,8 +17,6 @@ from aioway._utils import is_any_type_hint
 from aioway.t import TSet
 lazy from aioway.ops.domains import Domain
 
-lazy from .rules import SIGN_RULES
-
 __all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
 
 EMPTY: typing.Any = inspect.Parameter.empty
@@ -306,27 +304,11 @@ class Sign[A]:
         "Convert an `inspect.Signature`."
 
         return cls(
-            tuple(cls._param().from_inspect(p) for p in sign.parameters.values()),
+            tuple(cls._param.from_inspect(p) for p in sign.parameters.values()),
             return_annotation=sign.return_annotation,
         )
 
-    @classmethod
-    def from_callable(cls, func: cabc.Callable) -> typing.Self:
-        "Create the signature with `SIGN_RULES`, else `inspect`."
-
-        if (sign := SIGN_RULES(func)) is None:
-            return cls.from_inspect(inspect.signature(func))
-
-        return cls(sign.param_list, return_annotation=sign.return_annotation)
-
-    @classmethod
-    def from_input_names(cls, names: cabc.Iterable[str]) -> typing.Self:
-        "Create the signature from input parameter names."
-        return cls(tuple(cls._param()(name) for name in names))
-
-    @classmethod
-    def _param(cls) -> type[Param[A]]:
-        return Param
+    _param: typing.ClassVar[type[Param]] = Param
 
     @classmethod
     def _bound(cls) -> type[BoundArgs[A]]:
@@ -368,7 +350,7 @@ class BoundArgs[A](PyTreeDictMixin):
     def __eq__(self, other) -> bool:
         if isinstance(other, inspect.BoundArguments):
             other = type(self)(
-                self._sign().from_inspect(other.signature), frozendict(other.arguments)
+                self._sign.from_inspect(other.signature), frozendict(other.arguments)
             )
 
         if isinstance(other, BoundArgs):
@@ -475,17 +457,20 @@ class BoundArgs[A](PyTreeDictMixin):
 
         tensors = tuple(items)
         names = [key_func(i) for i in range(len(tensors))]
-        return cls.from_sign(cls._sign().from_input_names(names), *tensors)
+        return cls.from_sign(cls._names_sign(names), *tensors)
 
     @classmethod
     def from_dict(cls, mapping: cabc.Mapping[str, typing.Any], /) -> typing.Self:
         "Bind tensors by name, in the order of the mapping."
 
-        return cls.from_sign(cls._sign().from_input_names(mapping.keys()), **mapping)
+        return cls.from_sign(cls._names_sign(mapping.keys()), **mapping)
+
+    _sign: typing.ClassVar[type[Sign]] = Sign
 
     @classmethod
-    def _sign(cls) -> type[Sign[A]]:
-        return Sign
+    def _names_sign(cls, names: cabc.Iterable[str]) -> Sign[A]:
+        sign = cls._sign
+        return sign(tuple(sign._param(name) for name in names))
 
 
 def check_annots(annots: cabc.Iterable[typing.Any], *, domain: bool) -> None:

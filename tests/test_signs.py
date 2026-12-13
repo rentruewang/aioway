@@ -23,6 +23,8 @@ from aioway._signs import (
     ParamKind,
     call_param,
     call_sign,
+    call_sign_from_callable,
+    call_sign_from_names,
 )
 from aioway._signs.domains import DomainBoundArgs, domain_param, domain_sign
 from aioway.ops import nn_forward_sign
@@ -54,22 +56,22 @@ class AddModule(nn.Module):
 
 @pytest.fixture(scope="class")
 def add():
-    return CallSign.from_callable(_add)
+    return call_sign_from_callable(_add)
 
 
 @pytest.fixture(scope="class")
 def greet():
-    return CallSign.from_callable(_greet)
+    return call_sign_from_callable(_greet)
 
 
 @pytest.fixture(scope="class")
 def add_i():
-    return CallSign.from_callable(_add_i)
+    return call_sign_from_callable(_add_i)
 
 
 @pytest.fixture(scope="class")
 def add_f():
-    return CallSign.from_callable(_add_f)
+    return call_sign_from_callable(_add_f)
 
 
 class TestSign:
@@ -79,7 +81,7 @@ class TestSign:
         return request.param
 
     def test_torch_functions(self, torch_func: cabc.Callable):
-        sign = CallSign.from_callable(torch_func)
+        sign = call_sign_from_callable(torch_func)
         assert isinstance(sign, CallSign)
         assert isinstance(sign.to_inspect(), inspect.Signature)
 
@@ -125,7 +127,7 @@ class TestSign:
         assert stripped.params["greeting"].default == "hi"
 
     def test_from_inputs(self, add: CallSign):
-        assert CallSign.from_input_names(["a", "b"]) == add
+        assert call_sign_from_names(["a", "b"]) == add
 
     def test_apply_defaults(self, greet: CallSign):
         assert greet.apply("bob") == {
@@ -149,7 +151,7 @@ class TestSign:
         assert add_i.args_annot() != add_f.args_annot()
 
     def test_name_match(self, add: CallSign):
-        assert add.args_annot() != CallSign.from_input_names(["a", "c"]).args_annot()
+        assert add.args_annot() != call_sign_from_names(["a", "c"]).args_annot()
 
     @pytest.mark.parametrize(
         "module", [AddModule, AddModule()], ids=["type", "instance"]
@@ -305,7 +307,7 @@ class TestBoundArgs:
 
     def test_tensors_apply_defaults(self):
         x, w = torch.ones(2), torch.ones(2)
-        bound = CallSign.from_callable(lambda x, w=w: x * w).bind(x)
+        bound = call_sign_from_callable(lambda x, w=w: x * w).bind(x)
         assert len(bound.tensors) == 1
 
         bound = bound.apply_defaults()
@@ -339,7 +341,7 @@ class TestBoundArgs:
         bound = CallBoundArgs.from_dict({"y": y, "x": x})
 
         # Parameters follow the mapping's order, not alphabetical.
-        assert bound.sign == CallSign.from_input_names(["y", "x"])
+        assert bound.sign == call_sign_from_names(["y", "x"])
         assert bound["y"] is y and bound["x"] is x
         assert [id(t) for t in bound.tensors] == [id(y), id(x)]
 

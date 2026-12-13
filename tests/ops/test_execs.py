@@ -10,7 +10,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import CallSign, call_param
+from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     AnyDomain,
     DagOpExec,
@@ -195,7 +195,7 @@ def test_func_dedup_input():
     op = SumCountOp(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert OpFunc(op).signature == CallSign.from_input_names(["x"])
+    assert OpFunc(op).signature == call_sign_from_names(["x"])
 
 
 def test_func_input_mismatch():
@@ -260,4 +260,4 @@ def test_func_apply_equal_inputs():
     g = f.apply(ValueOp(1))
 
     # Every `x` is bound, so nothing is left in the signature.
-    assert g.signature == CallSign.from_input_names([])
+    assert g.signature == call_sign_from_names([])

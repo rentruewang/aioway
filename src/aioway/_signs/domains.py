@@ -49,10 +49,7 @@ class DomainSign(Sign[Domain]):
 
         return inspect.Signature([p.to_inspect() for p in self.param_list])
 
-    @classmethod
-    @typing.override
-    def _param(cls) -> type[DomainParam]:
-        return DomainParam
+    _param = DomainParam
 
     @classmethod
     @typing.override
@@ -69,10 +66,7 @@ class DomainBoundArgs(BoundArgs[Domain]):
         if not isinstance(self.sign, DomainSign):
             raise TypeError(f"Expected `DomainSign`, got {type(self.sign)=}.")
 
-    @classmethod
-    @typing.override
-    def _sign(cls) -> type[DomainSign]:
-        return DomainSign
+    _sign = DomainSign
 
 
 def domain_param(

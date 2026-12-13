@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import SIGN_RULES, CallSign
+from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
@@ -54,7 +54,7 @@ class CallOp[F: cabc.Callable](Op):
 
     @property
     def sign(self) -> CallSign:
-        return CallSign.from_callable(self.func)
+        return call_sign_from_callable(self.func)
 
 
 class ModuleOp(Op[typing.Any], abc.ABC):
@@ -100,7 +100,7 @@ def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:
     if not is_nn_type(module):
         raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
 
-    return CallSign.from_callable(module.forward).drop_first()
+    return call_sign_from_callable(module.forward).drop_first()
 
 
 @SIGN_RULES.register(lambda f: isinstance(f, nn.Module))

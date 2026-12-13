@@ -19,7 +19,7 @@ import rich
 print = rich.print
 
 # %%
-from aioway._signs.rules import SIGN_RULES
+from aioway._signs import SIGN_RULES
 from aioway.ops.codes.lhs import LHS_RULES
 from aioway.ops.codes.rhs import RHS_RULES
 from aioway.t._utils import _FUNC_NAME_RULES
