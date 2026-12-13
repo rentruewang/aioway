@@ -10,13 +10,13 @@ from torch import nn
 from aioway._utils import any_dict
 from aioway.ops import ModuleOp, Op
 
-from .rewrites import OpRewriteRule
+from .rewrites import Rewrite
 
 __all__ = ["NetMorphLinearOpDeeper"]
 
 
 @dcls.dataclass(frozen=True)
-class NetMorphLinearOpDeeper(OpRewriteRule):
+class NetMorphLinearOpDeeper(Rewrite):
     """
     Deepens `Linear -> *middle -> Linear` in an `Op` tree into
     `Linear -> *middle -> identity Linear -> *middle -> Linear`.
