@@ -31,6 +31,7 @@ class DomainParam(Param["Domain"]):
     def _inspect(self) -> inspect.Parameter:
         "Domains are not for `inspect`, no annotation."
 
+        # Drop annotation here, do not rely on `inspect` not checking.
         return inspect.Parameter(
             self.name, self.kind.to_inspect(), default=self.default
         )
