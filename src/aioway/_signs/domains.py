@@ -27,6 +27,16 @@ class DomainParam(Param["Domain"]):
         super().__post_init__()
         check_annots([self.annotation], Domain)
 
+    def __eq__(self, other) -> bool:
+        # `inspect` never sees the domains, compare them here.
+        if isinstance(other, DomainParam) and self.annotation != other.annotation:
+            return False
+
+        return super().__eq__(other)
+
+    def __hash__(self) -> int:
+        return super().__hash__()
+
     @functools.cached_property
     def _inspect(self) -> inspect.Parameter:
         "Domains are not for `inspect`, no annotation."
@@ -50,7 +60,21 @@ class DomainSign(Sign["Domain"]):
     def _inspect(self) -> inspect.Signature:
         "Domains are not for `inspect`, no return annotation."
 
-        return inspect.Signature([p.to_inspect() for p in self.strip_type().param_list])
+        return inspect.Signature([p.strip_type().to_inspect() for p in self.param_list])
+
+    def __eq__(self, other) -> bool:
+        # `inspect` never sees the domains, compare them here.
+        if isinstance(other, DomainSign):
+            if self.args_annot() != other.args_annot():
+                return False
+
+            if self.return_annotation != other.return_annotation:
+                return False
+
+        return super().__eq__(other)
+
+    def __hash__(self) -> int:
+        return super().__hash__()
 
     @classmethod
     @typing.override

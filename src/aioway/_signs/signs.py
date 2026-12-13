@@ -80,21 +80,14 @@ class Param[A]:
         return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        # Same semantics as `inspect.Parameter`.
-        if isinstance(other, Param):
-            if type(other) is not type(self):
-                return NotImplemented
+        if isinstance(other, Param) and self.to_inspect() == other.to_inspect():
+            return True
 
-            # `inspect` may not see the annotations (domains), compare them here.
-            if self.annotation != other.annotation:
-                return False
+        if isinstance(other, inspect.Parameter):
+            return self.to_inspect() == other
 
-            other = other.to_inspect()
-
-        if not isinstance(other, inspect.Parameter):
-            return NotImplemented
-
-        return self.to_inspect() == other
+        # Return False, but allow another `__eq__` to handle.
+        return NotImplemented
 
     def __hash__(self) -> int:
         return hash(self.to_inspect())
@@ -208,27 +201,17 @@ class Sign[A]:
         return repr(self.to_inspect())
 
     def __eq__(self, other) -> bool:
-        # Same semantics as `inspect.Signature` (keyword-only order is irrelevant).
-        if isinstance(other, Sign):
-            if type(other) is not type(self):
-                return NotImplemented
+        if isinstance(other, Sign) and self.to_inspect() == other.to_inspect():
+            return True
 
-            # `inspect` may not see the annotations (domains), compare them here.
-            if self._annots() != other._annots():
-                return False
+        if isinstance(other, inspect.Signature):
+            return self.to_inspect() == other
 
-            other = other.to_inspect()
-
-        if not isinstance(other, inspect.Signature):
-            return NotImplemented
-
-        return self.to_inspect() == other
+        # Return False, but allow another `__eq__` to handle.
+        return NotImplemented
 
     def __hash__(self) -> int:
         return hash(self.to_inspect())
-
-    def _annots(self) -> tuple[dict[str, A], A]:
-        return {p.name: p.annotation for p in self.param_list}, self.return_annotation
 
     def args_annot(self) -> ArgsAnnot:
         "Get the arguments' annotations."

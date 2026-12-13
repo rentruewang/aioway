@@ -22,7 +22,6 @@ from aioway._signs import (
     CallSign,
     ParamKind,
     call_param,
-    call_sign,
     call_sign_from_callable,
     call_sign_from_names,
 )
@@ -427,7 +426,6 @@ def test_kinds():
     with pytest.raises(TypeError):
         domain_param("x", annotation=typ)
 
-    assert call_sign([call_param("x")]) != domain_sign([domain_param("x")])
     assert isinstance(domain_sign().bind(), DomainBoundArgs)
 
 
