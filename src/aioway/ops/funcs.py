@@ -20,7 +20,7 @@ from aioway._utils import AnyDict, any_dict
 
 from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
-from .ops import Op, check_sub
+from .ops import Op, check_sub, strict_domain_mode
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module
@@ -96,7 +96,7 @@ class OpFunc:
             arg, domain = bound[node.name], params[node.name].annotation
 
             if isinstance(arg, Op):
-                check_sub(arg.__domain__, domain)
+                check_sub(arg.__domain__, domain, strict_domain_mode())
                 memo[node] = arg
             else:
                 domain.check(arg)

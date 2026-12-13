@@ -36,7 +36,7 @@ _strict_mode = False
 
 
 def strict_domain_mode() -> bool:
-    "Whether the domain inference is strict, see `_strict`."
+    "Whether the domain inference is strict, see `_strict_mode`."
 
     return _strict_mode
 
@@ -45,16 +45,16 @@ def strict_domain_mode() -> bool:
 def strict_domain_inference(strict: bool = True) -> cabc.Generator[None]:
     "Temporarily set the strict mode of the domain checks."
 
-    global _strict
+    global _strict_mode
 
-    before, _strict = _strict_mode, strict
+    before, _strict_mode = _strict_mode, strict
     try:
         yield
     finally:
-        _strict = before
+        _strict_mode = before
 
 
-@typing.dataclass_transform(eq_default=False)
+@typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
 class _OpDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
@@ -74,6 +74,11 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     """
 
     __match_args__: typing.ClassVar[tuple[str, ...]]
+
+    __strict_domain__: bool = dcls.field(
+        default_factory=strict_domain_mode, init=False, compare=False, repr=False
+    )
+    "Whether built in strict mode, s.t. the static check holds regardless of the mode on run time."
 
     def __post_init__(self) -> None:
         # Instantiate the domain, also performs checks.
@@ -159,7 +164,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
 
         for dep, req in zip(deps, required):
-            check_sub(dep.__domain__, req)
+            check_sub(dep.__domain__, req, self.__strict_domain__)
 
     @abc.abstractmethod
     def _infer_domain(self) -> Domain:
@@ -310,7 +315,7 @@ def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
         yield _FieldOps(field.name, value)
 
 
-def check_sub(actual: Domain, required: Domain) -> bool:
+def check_sub(actual: Domain, required: Domain, strict: bool) -> bool:
     """
     Statically check `actual` against `required`.
 
@@ -324,7 +329,7 @@ def check_sub(actual: Domain, required: Domain) -> bool:
     if actual.is_sub(required):
         return True
 
-    if strict_domain_mode():
+    if strict:
         raise OpDomainMismatch(f"expected {required}, got {actual}")
 
     return False
