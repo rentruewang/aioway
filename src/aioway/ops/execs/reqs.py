@@ -5,7 +5,7 @@ import typing
 
 from aioway._utils import AnyDict, any_dict, any_set
 from aioway.ops.domains import Domain
-from aioway.ops.ops import Op
+from aioway.ops.ops import Op, check_sub
 
 __all__ = ["DomainReqs"]
 
@@ -35,8 +35,8 @@ class DomainReqs:
             seen_consumers.add(consumer)
 
             for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
-                # `>` case: too broad for the static check.
-                if not req.is_sub(producer.__domain__):
+                # A sub domain is checked statically, a super domain on run time.
+                if check_sub(producer.__domain__, req):
                     continue
 
                 if producer not in reqs:

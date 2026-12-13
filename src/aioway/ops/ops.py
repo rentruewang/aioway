@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
+import contextlib as ctxl
 import dataclasses as dcls
 import functools
 import typing
@@ -15,11 +16,35 @@ from aioway.t import is_tensor_container
 from .domains import Domain
 lazy from .execs import executor
 
-__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
+__all__ = [
+    "Op",
+    "is_effect",
+    "OpDomainMismatch",
+    "OpReplacer",
+    "strict_domains",
+    "check_sub",
+]
 
 
 class OpDomainMismatch(ValueError):
     "The exception is raised by `__domain__` to signal `Op` is invalid."
+
+
+_strict = False
+"Strict: a dep must be a sub domain statically. Loose: a super domain is checked on run time."
+
+
+@ctxl.contextmanager
+def strict_domains(strict: bool = True) -> cabc.Generator[None]:
+    "Temporarily set the strict mode of the domain checks."
+
+    global _strict
+
+    before, _strict = _strict, strict
+    try:
+        yield
+    finally:
+        _strict = before
 
 
 @typing.dataclass_transform(eq_default=False)
@@ -63,7 +88,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         "Use the key in op for comparison + the types."
         return hash(tuple(self._cmp_keys()))
 
-    @property
+    @functools.cached_property
     def __domain__(self) -> Domain:
         self._static_check_domain()
         return self._infer_domain()
@@ -80,7 +105,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     @property
     def __deps__(self) -> tuple[Op, ...]:
         """
-        The `Op`s that this current expression depends on, each appears once.
+        The `Op`s that this current expression depends on, in field order, may repeat.
         This is found automatically by default.
         """
 
@@ -118,11 +143,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         """
         Check the domains of `__deps__` against `__required_domains__`.
 
-        A sub domain is a match.
-        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
-
-        Raises:
-            OpDomainMismatch: if neither a sub domain nor a super domain.
+        See `check_sub`.
         """
 
         deps, required = self.__deps__, self.__required_domains__
@@ -131,14 +152,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
 
         for dep, req in zip(deps, required):
-            actual = dep.__domain__
-
-            # For `<=` case, it's legal.
-            # For `>` case, need a run time check, so, not now.
-            if actual.is_sub(req) or req.is_sub(actual):
-                continue
-
-            raise OpDomainMismatch(f"expected {req}, got {actual}")
+            check_sub(dep.__domain__, req)
 
     @abc.abstractmethod
     def _infer_domain(self) -> Domain:
@@ -287,3 +301,23 @@ def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
+
+
+def check_sub(actual: Domain, required: Domain) -> bool:
+    """
+    Statically check `actual` against `required`.
+
+    Returns:
+        `True` if a sub domain (checked), `False` if a super domain (loose, deferred to run time).
+
+    Raises:
+        OpDomainMismatch: if unrelated, or a super domain in strict mode.
+    """
+
+    if actual.is_sub(required):
+        return True
+
+    if not _strict and required.is_sub(actual):
+        return False
+
+    raise OpDomainMismatch(f"expected {required}, got {actual}")
