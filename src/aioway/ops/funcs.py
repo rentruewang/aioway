@@ -93,7 +93,8 @@ class OpFunc:
         # The memo for replacement.
         memo: AnyDict[Op, Op] = any_dict()
         for node in self._input_ops():
-            arg, domain = bound[node.name], params[node.name].annotation
+            arg = bound[node.name]
+            domain = params[node.name].annotation
 
             if isinstance(arg, Op):
                 check_sub(arg.__domain__, domain, strict_domain_mode())
