@@ -5,7 +5,7 @@ import typing
 
 from aioway._utils import AnyDict, any_dict, any_set
 from aioway.ops.domains import Domain
-from aioway.ops.ops import Op
+from aioway.ops.ops import Op, check_sub
 
 __all__ = ["DomainReqs"]
 
@@ -32,11 +32,17 @@ class DomainReqs:
             if consumer in seen_consumers:
                 continue
 
+            # If built in strict mode: every dep is a sub domain,
+            # so the value is already checked by self, no need to check again by req.
+            if consumer.__strict_domain__:
+                continue
+
             seen_consumers.add(consumer)
 
             for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
-                # `>` case: too broad for the static check.
-                if not req.is_sub(producer.__domain__):
+                # When in loose mode, if the output domain is already a sub type of requirement,
+                # no need to perform checks (because it would also satisfy strict mode).
+                if check_sub(producer.__domain__, req, strict=False):
                     continue
 
                 if producer not in reqs:

@@ -7,12 +7,20 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import BoundArgs, CallParam, CallSign, call_sign
+from aioway._signs import (
+    BoundArgs,
+    CallParam,
+    CallSign,
+    DomainSign,
+    call_sign,
+    domain_param,
+    domain_sign,
+)
 from aioway._utils import AnyDict, any_dict
 
 from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
-from .ops import Op
+from .ops import Op, check_sub, strict_domain_mode
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module
@@ -75,16 +83,28 @@ class OpFunc:
         """
         Apply the function onto some `Op`s, merging into a bigger expression tree.
 
-        Accepts the same signature as the `__call__` method,
-        with `Domain` types replaced by `Op`s.
+        Accepts the same signature as the `__call__` method, with `Op`s or values.
+        An `Op` is checked statically (`check_sub`), a value is checked and wrapped in `ValueOp`.
         """
 
         bound = self.signature.bind(*args, **kwargs)
+        params = self.__domain_sign__.params
 
         # The memo for replacement.
         memo: AnyDict[Op, Op] = any_dict()
         for node in self._input_ops():
-            memo[node] = ValueOp(bound[node.name])
+            arg = bound[node.name]
+            domain = params[node.name].annotation
+
+            # Raise if strict.
+            if isinstance(arg, Op):
+                check_sub(arg.__domain__, domain, strict_domain_mode())
+                memo[node] = arg
+
+            # Allows directly wrapping values.
+            else:
+                domain.check(arg)
+                memo[node] = ValueOp(arg)
 
         new = self.output.replace(memo)
         return type(self)(new, self.__name__)
@@ -124,6 +144,17 @@ class OpFunc:
         # One parameter per name, ordered by first appearance.
         params = {op.name: op.param for op in self._input_ops()}
         return call_sign(params.values())
+
+    @property
+    def __domain_sign__(self) -> DomainSign:
+        "The signature in domains: `FuncInputOp.domain` per parameter, `output.__domain__` returned."
+
+        domains = {op.name: op.domain for op in self._input_ops()}
+        params = (
+            domain_param(p.name, p.kind, default=p.default, annotation=domains[p.name])
+            for p in self.signature.param_list
+        )
+        return domain_sign(params, return_annotation=self.output.__domain__)
 
     @property
     def output(self) -> Op[typing.Any]:
