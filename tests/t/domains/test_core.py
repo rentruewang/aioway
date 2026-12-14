@@ -4,7 +4,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import (
+from aioway.t import (
     AnyDomain,
     AxisOrdering,
     DTypeRefine,

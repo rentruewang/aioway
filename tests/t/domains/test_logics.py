@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from aioway.ops import (
+from aioway.t import (
     AndDomain,
     AnyDomain,
     OrDomain,

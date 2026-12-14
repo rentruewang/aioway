@@ -17,8 +17,8 @@ from aioway._signs import (
     domain_sign,
 )
 from aioway._utils import AnyDict, any_dict
+from aioway.t import Domain, NotNullDomain
 
-from .domains import Domain, NotNullDomain
 from .execs import OpExec, executor, set_executor
 from .ops import Op, check_sub, strict_domain_mode
 from .thunks import ModuleOp

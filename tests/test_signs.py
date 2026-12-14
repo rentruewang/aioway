@@ -27,7 +27,7 @@ from aioway._signs import (
 )
 from aioway._signs.domains import DomainBoundArgs, domain_param, domain_sign
 from aioway.ops import nn_forward_sign
-from aioway.ops.domains import AnyDomain, tensor_domain
+from aioway.t import AnyDomain, tensor_domain
 
 
 def _add_i(a: int, b: int) -> int:

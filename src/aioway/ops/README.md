@@ -1,7 +1,7 @@
 # `Op`s
 
 `aioway.ops` are first order operations on tensors (`aioway.t`).
-Domains (`aioway.ops.domains`) are the types / signatures of `Op`s, so they live here; `aioway.t` holds values only.
+Domains (`aioway.t.domains`) are the types / signatures of `Op`s.
 
 Like SQL, `Op`s are trees that only exist on RHS.
 

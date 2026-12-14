@@ -8,9 +8,9 @@ from torch import nn
 
 from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
+from aioway.t import Domain, NotNullDomain
 
 from ._utils import exec_nested_ops
-from .domains import Domain, NotNullDomain
 from .ops import Op
 
 __all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "nn_forward_sign"]

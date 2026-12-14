@@ -13,8 +13,8 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.domains import Domain
 from aioway.ops.ops import Op, OpDomainMismatch
+from aioway.t import Domain
 
 from .rules import HEAD_RULES, HeadSignIO
 

@@ -11,9 +11,8 @@ import torch
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import AnyDict, UnhashableKey, any_dict
-from aioway.t import is_tensor_container
+from aioway.t import Domain, is_tensor_container
 
-from .domains import Domain
 lazy from .execs import executor
 
 __all__ = [

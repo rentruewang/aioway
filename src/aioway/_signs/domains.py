@@ -7,7 +7,7 @@ import inspect
 import typing
 from collections import abc as cabc
 
-lazy from aioway.ops import Domain
+from aioway.t import Domain
 
 from .signs import EMPTY, BoundArgs, Param, ParamKind, Sign, check_annots
 

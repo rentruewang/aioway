@@ -6,11 +6,9 @@ from collections import abc as cabc
 import pytest
 import torch
 
-from aioway.ops import (
-    GatherOp,
+from aioway.ops import GatherOp, Op, TensorOp
+from aioway.t import (
     NotNullDomain,
-    Op,
-    TensorOp,
     TupleDomain,
     UnitDomain,
     dict_domain,
