@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Generic utilities to build domains. Outside `aioway.ops.domains`, build domains with these (also `audio`, `vision`, `text`, `probs`)."
+"Generic utilities to build domains. Outside `aioway.t.domains`, build domains with these (also `audio`, `vision`, `text`, `probs`)."
 
 from collections import abc as cabc
 

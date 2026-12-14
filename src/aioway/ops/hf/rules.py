@@ -8,7 +8,7 @@ import typing
 import transformers as T
 
 from aioway._utils import DictRuleList, type_rule_list
-from aioway.ops.domains import (
+from aioway.t import (
     AxisOrdering,
     DictDomain,
     Domain,
@@ -30,7 +30,7 @@ from aioway.ops.domains import (
     video_domain,
     wave_domain,
 )
-from aioway.ops.domains.utils import seq
+from aioway.t.domains.utils import seq
 
 __all__ = ["HEAD_RULES", "HeadSignIO"]
 

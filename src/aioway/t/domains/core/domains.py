@@ -7,15 +7,9 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-from aioway.t import (
-    InexactShape,
-    Shape,
-    ShapeGlob,
-    WrongNdim,
-    has_real,
-    is_tensor_container,
-    is_tensor_or_none_container,
-)
+from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
+from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
+from aioway.t.overrides import has_real
 
 from .extends import ComposedSearchExtends, Extends, Refines
 lazy from .logics import AndDomain, NotDomain, OrDomain

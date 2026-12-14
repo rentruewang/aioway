@@ -12,9 +12,7 @@ from torch import testing as tt
 
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
-    AnyDomain,
     DagOpExec,
-    Domain,
     DomainCheckOpExec,
     FuncInputOp,
     LazyCacheOpExec,
@@ -24,11 +22,10 @@ from aioway.ops import (
     ValueOp,
     direct_op_exec,
     executor,
-    float_tensor_domain,
-    int_tensor_domain,
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
+from aioway.t import AnyDomain, Domain, float_tensor_domain, int_tensor_domain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."

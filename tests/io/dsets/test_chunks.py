@@ -7,7 +7,7 @@ import torch
 from torch import testing as tt
 
 from aioway.io import ChunkDset
-from aioway.ops import NotNullDomain
+from aioway.t import NotNullDomain
 
 
 def _chunks() -> list[torch.Tensor]:

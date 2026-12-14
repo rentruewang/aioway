@@ -9,8 +9,8 @@ from collections import abc as cabc
 import torch
 import transformers as T
 
-from aioway.ops.domains import Domain, dict_domain, tokens_domain
 from aioway.ops.ops import OpDomainMismatch
+from aioway.t import Domain, dict_domain, tokens_domain
 
 from .ops import HfFwdOp
 

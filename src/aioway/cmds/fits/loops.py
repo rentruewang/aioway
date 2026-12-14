@@ -20,9 +20,9 @@ from aioway.ops import (
     ModuleThunkOp,
     Op,
     OpFunc,
-    Pair,
     StepOp,
 )
+from aioway.t import Pair
 
 from .callbacks import Callback, State
 

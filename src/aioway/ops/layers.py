@@ -9,7 +9,8 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from .domains import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
+from aioway.t import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
+
 from .ops import Op
 from .scores import ScoreOp
 from .thunks import ModuleOp

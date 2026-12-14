@@ -22,7 +22,8 @@ from rich import pretty
 from aioway._signs import call_param
 
 # %%
-from aioway.ops import CallOp, FuncInputOp, OpFunc, tensor_domain
+from aioway.ops import CallOp, FuncInputOp, OpFunc
+from aioway.t import tensor_domain
 
 pretty.install()
 
