@@ -6,7 +6,8 @@ import pathlib
 import typing
 
 import torch
-from torch.utils import data as dutils
+from torch.utils import data as du
+lazy from torchcodec import decoders as dec
 
 from aioway.t import is_fake_mode_on, parse_attr, torch_set_fake_mode_func
 
@@ -68,7 +69,7 @@ def encode_with_stft(audio: torch.Tensor, /, n_fft: int) -> torch.Tensor:
     return real_result
 
 
-class AudioDataFolder(dutils.Dataset[torch.Tensor]):
+class AudioDataFolder(du.Dataset[torch.Tensor]):
     def __init__(self, loader: AudioLoader, *files: str) -> None:
         super().__init__()
         self._files = files
@@ -172,8 +173,6 @@ class TorchCodecAudioLoader(AudioLoader):
                 The sample rate in Hz.
                 If given, this should be equal to the sample rate in return value.
         """
-
-        from torchcodec import decoders as dec
 
         decoder = dec.AudioDecoder(str(fname), sample_rate=self.sample_rate)
         samples = decoder.get_all_samples()

@@ -1,42 +1,42 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pathlib
-import typing
 
 import tensordict as td
-import torch
-from torchrl.data import tensor_specs as tspecs
-from torchvision import datasets
-from torchvision import transforms as T
+from torchvision import datasets as tvdsets
+from torchvision.transforms import v2 as tvt
 
+from aioway.cmds.nets import float_range_list_domain, int_range_item_domain
 from aioway.io import InputTarget, InputTargetLikeDset
+from aioway.t import ItemDomain, SeqDomain
 
 __all__ = ["MnistDataset"]
 
 
 class MnistDataset(InputTargetLikeDset):
     def __init__(self) -> None:
-        self._mnist = datasets.MNIST(pathlib.Path.home(), download=True)
+        self._mnist = tvdsets.MNIST(pathlib.Path.home(), download=True)
 
     def __len__(self) -> int:
         return len(self._mnist)
 
     def __getitem__(self, idx) -> InputTarget:
         x, y = self._mnist[idx]
-        x = T.ToTensor()(x)
+        x = tvt.ToTensor()(x)
         return InputTarget(x, y)
 
-    @typing.no_type_check
     def __getitems__(self, idx):
         return td.stack([self[i] for i in idx])
 
     @property
-    def input_tspec(self) -> tspecs.Unbounded:
-        return tspecs.Unbounded(shape=torch.Size([28, 28]))
+    def input_domain(self) -> SeqDomain | ItemDomain:
+        "`ToTensor` gives `[1, 28, 28]` in `[0, 1]`."
+
+        return float_range_list_domain(0, 1, 1, 28, 28)
 
     @property
-    def target_tspec(self) -> tspecs.Bounded:
-        return tspecs.Bounded(low=0, high=9, shape=torch.Size([]), dtype=torch.long)
+    def target_domain(self) -> ItemDomain:
+        return int_range_item_domain(0, 9)
 
     @property
     def collate_fn(self):

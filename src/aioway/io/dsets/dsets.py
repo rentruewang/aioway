@@ -5,24 +5,25 @@ import typing
 from collections import abc as cabc
 
 import numpy as np
-from torch.utils import data as dutils
+from torch.utils import data as du
 
 from aioway._utils import IntArray
-from aioway.t import TSpecLike
+from aioway.t import Domain
 
 __all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
 
 
 class Dset[T](abc.ABC):
     """
-    A `Dset` supports conversion to `dutils.Dataset`.
+    A `Dset` supports conversion to `du.Dataset`.
 
     It does not provide any additional functionality, but improves the API usage.
     """
 
+    @property
     @abc.abstractmethod
-    def __tspec__(self) -> TSpecLike:
-        "The spec constraint for the data."
+    def __domain__(self) -> Domain:
+        "The domain of the data."
 
         raise NotImplementedError
 
@@ -36,12 +37,15 @@ class Dset[T](abc.ABC):
         return None
 
     @abc.abstractmethod
-    def to_dataset(self) -> dutils.Dataset[T]:
+    def to_dataset(self) -> du.Dataset[T]:
         """
         The dataset that this `Dset` converts to.
         """
 
         raise NotImplementedError
+
+    def to_dataloader(self, **kwargs) -> du.DataLoader[T]:
+        return du.DataLoader(self.to_dataset(), **kwargs)
 
 
 class IdxDset[T](Dset[T], abc.ABC):
@@ -54,35 +58,32 @@ class IdxDset[T](Dset[T], abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitem__(self, index: int, /):
+    def __getitem__(self, index: int, /) -> typing.Any:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def __getitems__(self, index: IntArray, /):
+    def __getitems__(self, index: IntArray, /) -> typing.Any:
         raise NotImplementedError
 
     @typing.override
-    def to_dataset(self) -> dutils.Dataset[T]:
+    def to_dataset(self) -> du.Dataset[T]:
         return _IdxDataset(self)
 
 
 class DatasetIdxDset[T](IdxDset[T]):
     """
-    Adaptor from `dutils.Dataset` to `IdxDset`.
+    Adaptor from `du.Dataset` to `IdxDset`.
     """
 
-    def __init__(
-        self, dataset: dutils.Dataset[T], spec: TSpecLike, collate_fn=None
-    ) -> None:
+    def __init__(self, dataset: du.Dataset[T], domain: Domain, collate_fn=None) -> None:
         self._dataset = dataset
-        self._spec = spec
+        self._domain = domain
         self._colalte_fn = collate_fn
 
     @typing.no_type_check
     def __len__(self) -> int:
         return len(self._dataset)
 
-    @typing.no_type_check
     def __getitem__(self, idx):
         return self._dataset[idx]
 
@@ -95,19 +96,20 @@ class DatasetIdxDset[T](IdxDset[T]):
         # This is not the type, but duck typing, should be OK.
         return self
 
-    def __tspec__(self) -> TSpecLike:
-        return self._spec
+    @property
+    def __domain__(self) -> Domain:
+        return self._domain
 
     @property
     def collate_fn(self):
         return self._colalte_fn
 
     @property
-    def dataset(self) -> dutils.Dataset[T]:
+    def dataset(self) -> du.Dataset[T]:
         return self._dataset
 
 
-class _IdxDataset(dutils.Dataset):
+class _IdxDataset(du.Dataset):
     def __init__(self, dset: IdxDset) -> None:
         super().__init__()
 
@@ -128,8 +130,9 @@ class _IdxDataset(dutils.Dataset):
     def __getitems__(self, index):
         return self.dset.__getitems__(np.asarray(index))
 
-    def __tspec__(self) -> TSpecLike:
-        return self.dset.__tspec__()
+    @property
+    def __domain__(self) -> Domain:
+        return self.dset.__domain__
 
     @property
     def dset(self) -> IdxDset:
@@ -154,7 +157,7 @@ class IterDset[T](Dset[T], abc.ABC):
         return _IterDataset(self)
 
 
-class _IterDataset(dutils.IterableDataset):
+class _IterDataset(du.IterableDataset):
     def __init__(self, dset: IterDset) -> None:
         super().__init__()
 
@@ -169,8 +172,9 @@ class _IterDataset(dutils.IterableDataset):
     def __iter__(self):
         yield from self.dset
 
-    def __tspec__(self) -> TSpecLike:
-        return self.dset.__tspec__()
+    @property
+    def __domain__(self) -> Domain:
+        return self.dset.__domain__
 
     @property
     def dset(self) -> IterDset:

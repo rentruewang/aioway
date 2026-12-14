@@ -1,3 +1,5 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
 name: Publish
 
 on:
@@ -14,7 +16,7 @@ jobs:
       id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
     strategy:
       matrix:
-        python-version: ["3.14"]
+        python-version: ["3.15"]
 
     steps:
       - name: 🔔 Check out
@@ -24,7 +26,9 @@ jobs:
         uses: pdm-project/setup-pdm@v4
         with:
           python-version: ${{ matrix.python-version }}
-          cache: true
 
       - name: 📦 Release
-        run: make setup install publish
+        run: |
+          bash ci/setup.sh
+          bash ci/install.sh
+          bash ci/publish.sh
