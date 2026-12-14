@@ -3,7 +3,6 @@
 import dataclasses as dcls
 import typing
 
-from aioway._utils import AnyDict, any_dict, any_set
 from aioway.ops.ops import Op, check_sub
 from aioway.t import Domain
 
@@ -14,7 +13,7 @@ __all__ = ["DomainReqs"]
 class DomainReqs:
     "Producer -> what its consumers require of it, where only a run time check can tell."
 
-    reqs: AnyDict[Op, list[Domain]] = dcls.field(default_factory=any_dict)
+    reqs: dict[Op, list[Domain]] = dcls.field(default_factory=dict)
     "The requirements of each producer `Op`."
 
     def __bool__(self) -> bool:
@@ -24,8 +23,8 @@ class DomainReqs:
     def collect(cls, root: Op) -> typing.Self:
         "Collect the requirements of every producer under `root`."
 
-        reqs: AnyDict[Op, list[Domain]] = any_dict()
-        seen_consumers = any_set()
+        reqs: dict[Op, list[Domain]] = {}
+        seen_consumers: set[Op] = set()
 
         for consumer in root.post_order():
             # Shared `Op`s are yielded once per consumer.
