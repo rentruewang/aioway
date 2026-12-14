@@ -149,7 +149,7 @@ class OpHist:
         (post order from `output`), so names and positions always agree.
         """
 
-        mapping: AnyDict[Op, Op] = any_dict()
+        mapping: dict[Op, Op] = {}
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
                 param=call_param(f"t{idx}"), domain=tensor_domain()
@@ -160,11 +160,11 @@ class OpHist:
     def _signature_inputs(self) -> list[TensorOp]:
         "The placeholders reachable from `output`, in post order."
 
-        free = {id(placeholder) for placeholder in self.input_index.values()}
+        free = set(self.input_index.values())
         return [
             op
             for op in self.output.post_order()
-            if isinstance(op, TensorOp) and id(op) in free
+            if isinstance(op, TensorOp) and op in free
         ]
 
     def _op_of(self, tensor: torch.Tensor) -> Op:

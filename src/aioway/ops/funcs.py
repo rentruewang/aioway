@@ -16,7 +16,6 @@ from aioway._signs import (
     domain_param,
     domain_sign,
 )
-from aioway._utils import AnyDict, any_dict
 from aioway.t import Domain, NotNullDomain
 
 from .execs import OpExec, executor, set_executor
@@ -91,7 +90,7 @@ class OpFunc:
         params = self.__domain_sign__.params
 
         # The memo for replacement.
-        memo: AnyDict[Op, Op] = any_dict()
+        memo: dict[Op, Op] = {}
         for node in self._input_ops():
             arg = bound[node.name]
             domain = params[node.name].annotation
@@ -205,7 +204,7 @@ class OpFuncEnv(OpExec):
 
     def __call__(self, op: Op) -> typing.Any:
         # Mapping from `FuncInputOp` to a `ValueOp`.
-        input_mapping: AnyDict[Op, Op] = any_dict()
+        input_mapping: dict[Op, Op] = {}
         for sub_op in op.post_order():
             if not isinstance(sub_op, FuncInputOp):
                 continue
