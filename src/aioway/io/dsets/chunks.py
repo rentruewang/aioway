@@ -104,13 +104,13 @@ class OpDset(IdxDset):
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        chunks = []
+        sink = ChunkDset([], self.__domain__)
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
             # On cpu to prevent oom.
-            chunks.append(t_map_leaves(lambda t: t.cpu(), out))
+            sink.extend(t_map_leaves(lambda t: t.cpu(), out))
 
-        return ChunkDset(chunks, self.__domain__)
+        return sink
 
     @property
     def func(self) -> OpFunc:
