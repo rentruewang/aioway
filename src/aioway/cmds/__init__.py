@@ -2,6 +2,7 @@
 
 from .cmds import *
 from .dedups import *
+from .eda import *
 from .distills import *
 from .expls import *
 from .fits import *
