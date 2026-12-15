@@ -4,6 +4,7 @@
 
 import abc
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
@@ -84,10 +85,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
     def strip_value(self) -> typing.Self:
         "Without `Refines` at any level, only the structure is left."
 
-        fields = {
-            f.name: _strip(getattr(self, f.name)) for f in dcls.fields(self) if f.init
-        }
-        return dcls.replace(self, **fields)
+        return strip_value(self)
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
         "Strict sub domain. Default: only under `AnyDomain`, the top."
@@ -270,19 +268,36 @@ def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domai
     return tuple(part for d in domain.domains for part in _flatten(cls, d))
 
 
-def _strip(val: typing.Any) -> typing.Any:
-    "`Domain.strip_value` of one field, into containers."
+@functools.singledispatch
+def strip_value[T](val: T, /) -> T:
+    "`Domain.strip_value`, a rule per type (`strip_value.registry`). Default: a leaf, no value."
 
-    match val:
-        case Refines():
-            return Refines()
-        case Domain():
-            return val.strip_value()
-        case Fields():
-            return Fields(_strip(val.items))
-        case tuple():
-            return tuple(_strip(v) for v in val)
-        case frozendict():
-            return frozendict({k: _strip(v) for k, v in val.items()})
-        case _:
-            return val
+    return val
+
+
+@strip_value.register
+def _(val: Refines, /) -> Refines:
+    return Refines()
+
+
+@strip_value.register
+def _(val: Domain, /) -> Domain:
+    fields = {
+        f.name: strip_value(getattr(val, f.name)) for f in dcls.fields(val) if f.init
+    }
+    return dcls.replace(val, **fields)
+
+
+@strip_value.register
+def _(val: Fields, /) -> Fields:
+    return Fields(strip_value(val.items))
+
+
+@strip_value.register
+def _(val: tuple, /) -> tuple:
+    return tuple(strip_value(v) for v in val)
+
+
+@strip_value.register
+def _(val: frozendict, /) -> frozendict:
+    return frozendict({k: strip_value(v) for k, v in val.items()})
