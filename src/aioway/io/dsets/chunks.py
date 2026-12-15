@@ -11,17 +11,20 @@ from aioway._signs import BoundArgs
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
 from aioway.t import Domain, NotNullDomain, t_map_leaves
 
-from .dsets import IdxDset
+from .dsets import IdxDset, SinkDset
 
 __all__ = ["ChunkDset", "OpDset"]
 
 _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 
 
-class ChunkDset(IdxDset):
+class ChunkDset(IdxDset, SinkDset):
     """
     In memory `IdxDset` over tensor container chunks, routing each index to its chunk.
+
     Conceptually, `torch.cat(chunks)` per leaf, without copying.
+    But not backed by `TCat`, which holds 1 tensor / tensor container per chunk,
+    but a chunk here is a pytree of them.
     """
 
     def __init__(self, chunks: list, domain: Domain) -> None:
@@ -48,6 +51,10 @@ class ChunkDset(IdxDset):
     @property
     def __domain__(self) -> Domain:
         return self._domain
+
+    def extend(self, batch, /) -> None:
+        self._chunks.append(batch)
+        self._ends = np.append(self._ends, len(self) + _cont_len(batch))
 
     @property
     def chunks(self) -> list:
@@ -100,13 +107,13 @@ class OpDset(IdxDset):
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        chunks = []
+        sink = ChunkDset([], self.__domain__)
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
             # On cpu to prevent oom.
-            chunks.append(t_map_leaves(lambda t: t.cpu(), out))
+            sink.extend(t_map_leaves(lambda t: t.cpu(), out))
 
-        return ChunkDset(chunks, self.__domain__)
+        return sink
 
     @property
     def func(self) -> OpFunc:

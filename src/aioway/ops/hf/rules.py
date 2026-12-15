@@ -535,7 +535,7 @@ def _zero_shot_det(config) -> HeadSignIO:
 def _decision(config) -> HeadSignIO:
     # Jev: a batch of ONE prompt; per mark (1-indexed token position) a question
     # with `num_options` options scored from the row `offsets[question type]` on.
-    # `forward` returns a bare tensor: all options' logits, flat (ragged per question).
+    # `forward` returns `JevDecisionOutput`: `logits` `[total_num_options]`, flat in question order.
     ins = dict_domain(
         {
             "input_ids": _tokens(config),
@@ -544,7 +544,7 @@ def _decision(config) -> HeadSignIO:
             "question_type_ids": seq(int_range_domain(0, 2)),
         }
     )
-    return HeadSignIO(ins, float_tensor_domain())
+    return HeadSignIO(ins, _st(logits=float_tensor_domain()))
 
 
 @HEAD_RULES.register(T.AutoModelForTextToWaveform)
