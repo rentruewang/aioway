@@ -16,7 +16,9 @@ __all__ = [
 ]
 
 
-@emitter_function(EmitKey.of(sized_domain(-1), sized_domain(-1)))
+@emitter_function(
+    EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
+)
 def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     """
     `Linear` from float to float.
@@ -37,7 +39,7 @@ class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey.of(sized_domain(-1), ItemDomain())
+        return EmitKey(sized_domain(-1).strip_value(), ItemDomain().strip_value())
 
     def emit(self, observ: SeqDomain, action: ItemDomain, /) -> OpFunc:
         rng = range_of(action)
@@ -80,7 +82,7 @@ class MlpEmitter(_MlpEmitter):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey.of(sized_domain(-1), sized_domain(-1))
+        return EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if family_of(observ) != "float" or family_of(action) != "float":

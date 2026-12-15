@@ -43,7 +43,9 @@ class ImageRegressorEmitter(Emit[SeqDomain, SeqDomain]):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey.of(sized_domain(-1, -1, -1), sized_domain(-1))
+        return EmitKey(
+            sized_domain(-1, -1, -1).strip_value(), sized_domain(-1).strip_value()
+        )
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if family_of(observ) != "float" or range_of(observ) is None:

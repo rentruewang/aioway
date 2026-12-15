@@ -41,7 +41,9 @@ def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
     Emit some candidates based on the given spaces.
     """
 
-    for emitter in _EMITTERS.get(EmitKey.of(observ, action), []):
+    for emitter in _EMITTERS.get(
+        EmitKey(observ.strip_value(), action.strip_value()), []
+    ):
         if (result := emitter(observ, action)) is not NotImplemented:
             yield result
 
@@ -54,12 +56,15 @@ class EmitKey:
     action: Domain
 
     def __post_init__(self) -> None:
-        if self != self.of(self.observ, self.action):
-            raise ValueError(f"Key has values, use `EmitKey.of`: {self}.")
+        if self.observ != self.observ.strip_value():
+            raise ValueError(
+                f"Observation's key has values, use `strip_value`: {self.observ=}."
+            )
 
-    @classmethod
-    def of(cls, observ: Domain, action: Domain, /) -> typing.Self:
-        return cls(observ.strip_value(), action.strip_value())
+        if self.action != self.action.strip_value():
+            raise ValueError(
+                f"Action's key has values, use `strip_value`: {self.action=}."
+            )
 
 
 @typing.dataclass_transform(frozen_default=True)
@@ -83,7 +88,7 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
 
     @typing.final
     def __call__(self, observ: Domain, action: Domain, /) -> OpFunc:
-        if EmitKey.of(observ, action) != self.key:
+        if EmitKey(observ.strip_value(), action.strip_value()) != self.key:
             return NotImplemented
 
         # Emitters need exact shapes, a glob means unsupported.

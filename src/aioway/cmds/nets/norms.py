@@ -28,7 +28,7 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
     @property
     def key(self) -> EmitKey:
         domain = sized_domain(*[-1] * (self.ndim + 1))
-        return EmitKey.of(domain, domain)
+        return EmitKey(domain.strip_value(), domain.strip_value())
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if observ != action or family_of(observ) != "float":
@@ -43,7 +43,9 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
         return klass(num_features=num_features)
 
 
-@emitter_function(EmitKey.of(sized_domain(-1), sized_domain(-1)))
+@emitter_function(
+    EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
+)
 def layer_norm_emitter(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     if observ != action or family_of(observ) != "float":
         return NotImplemented
