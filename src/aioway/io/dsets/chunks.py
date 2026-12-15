@@ -21,7 +21,10 @@ _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 class ChunkDset(IdxDset, SinkDset):
     """
     In memory `IdxDset` over tensor container chunks, routing each index to its chunk.
+
     Conceptually, `torch.cat(chunks)` per leaf, without copying.
+    But not backed by `TCat`, which holds 1 tensor / tensor container per chunk,
+    but a chunk here is a pytree of them.
     """
 
     def __init__(self, chunks: list, domain: Domain) -> None:
