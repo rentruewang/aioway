@@ -11,7 +11,7 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
-from .extends import ComposedSearchExtends, Extends, Refines
+from .extends import ComposedSearchExtends, Extends, Fields, Refines
 lazy from .logics import AndDomain, NotDomain, OrDomain
 
 __all__ = [
@@ -80,6 +80,14 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
 
         return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
+
+    def strip_value(self) -> typing.Self:
+        "Without `Refines` at any level, only the structure is left."
+
+        fields = {
+            f.name: _strip(getattr(self, f.name)) for f in dcls.fields(self) if f.init
+        }
+        return dcls.replace(self, **fields)
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
         "Strict sub domain. Default: only under `AnyDomain`, the top."
@@ -260,3 +268,21 @@ def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domai
         return (domain,)
 
     return tuple(part for d in domain.domains for part in _flatten(cls, d))
+
+
+def _strip(val: typing.Any) -> typing.Any:
+    "`Domain.strip_value` of one field, into containers."
+
+    match val:
+        case Refines():
+            return Refines()
+        case Domain():
+            return val.strip_value()
+        case Fields():
+            return Fields(_strip(val.items))
+        case tuple():
+            return tuple(_strip(v) for v in val)
+        case frozendict():
+            return frozendict({k: _strip(v) for k, v in val.items()})
+        case _:
+            return val

@@ -3,11 +3,11 @@
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import ItemDomain, SeqDomain
+from aioway.t import ItemDomain, SeqDomain, sized_domain
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of
-from .emitters import Emitter, EmitterLike, emitter_function
+from .emitters import Emit, EmitKey, emitter_function
 
 __all__ = [
     "linear_regression",
@@ -16,7 +16,7 @@ __all__ = [
 ]
 
 
-@emitter_function
+@emitter_function(EmitKey.of(sized_domain(-1), sized_domain(-1)))
 def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     """
     `Linear` from float to float.
@@ -29,11 +29,15 @@ def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     return OpFunc(linear_tree(observ_op(), in_shape, out_shape))
 
 
-class ClfLogitHead(Emitter[SeqDomain, ItemDomain]):
+class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
     "Emits a classification head."
 
-    emitter: EmitterLike
+    emitter: Emit
     "Emits a regression model."
+
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey.of(sized_domain(-1), ItemDomain())
 
     def emit(self, observ: SeqDomain, action: ItemDomain, /) -> OpFunc:
         rng = range_of(action)
@@ -53,7 +57,7 @@ class ClfLogitHead(Emitter[SeqDomain, ItemDomain]):
         return OpFunc(wrap_nn_op(nn.Linear(in_features, action_count), flat))
 
 
-class _MlpEmitter(Emitter[SeqDomain, SeqDomain]):
+class _MlpEmitter(Emit[SeqDomain, SeqDomain]):
     """
     Emits an MLP.
     """
@@ -73,6 +77,10 @@ class MlpEmitter(_MlpEmitter):
     """
     Emits `Linear`s with activations in between.
     """
+
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey.of(sized_domain(-1), sized_domain(-1))
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if family_of(observ) != "float" or family_of(action) != "float":
