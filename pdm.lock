@@ -2,10 +2,10 @@
 # It is not intended for manual editing.
 
 [metadata]
-groups = ["default", "api", "build", "checks", "debugging", "docs", "gym", "networkx", "sklearn", "tests"]
+groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:dcbe6c86a6703da300fcfb440f9329e889443af3c7a062af89be58dba1308d84"
+content_hash = "sha256:c3617eb5fcf918ffc4e7ca269d7a6b29ec0492686b5404b2e92e36640ac851dd"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
@@ -478,7 +478,7 @@ name = "cloudpickle"
 version = "3.1.3"
 requires_python = ">=3.8"
 summary = "Pickler class to extend the standard pickle.Pickler functionality"
-groups = ["default", "gym", "sklearn"]
+groups = ["default", "sklearn"]
 files = [
     {file = "cloudpickle-3.1.3-py3-none-any.whl", hash = "sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb"},
     {file = "cloudpickle-3.1.3.tar.gz", hash = "sha256:cbe9fde14429a5db009ea05ce94e5182cf998c97b96918d50c10f73f9c2f4f33"},
@@ -512,7 +512,7 @@ name = "contourpy"
 version = "1.4.0"
 requires_python = ">=3.12"
 summary = "Python library for calculating contours of 2D quadrilateral grids"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 dependencies = [
     "numpy>=2.0",
 ]
@@ -738,7 +738,7 @@ name = "cycler"
 version = "0.12.1"
 requires_python = ">=3.8"
 summary = "Composable style cycles"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "cycler-0.12.1-py3-none-any.whl", hash = "sha256:85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30"},
     {file = "cycler-0.12.1.tar.gz", hash = "sha256:88bb128f02ba341da8ef447245a9e138fae777f6a23943da4540077d3601eb1c"},
@@ -907,13 +907,22 @@ files = [
 ]
 
 [[package]]
-name = "farama-notifications"
-version = "0.0.6"
-summary = "Notifications for all Farama Foundation maintained libraries."
-groups = ["gym"]
+name = "faiss-cpu"
+version = "1.16.1"
+requires_python = ">=3.10"
+summary = "A library for efficient similarity search and clustering of dense vectors."
+groups = ["faiss"]
+dependencies = [
+    "numpy>=1.25",
+    "packaging",
+]
 files = [
-    {file = "farama_notifications-0.0.6-py3-none-any.whl", hash = "sha256:f84839188efa1ce5bb361c2a84881b2dc2c0d0d7fb661ff00421820170930935"},
-    {file = "farama_notifications-0.0.6.tar.gz", hash = "sha256:b19acac4bb41d76e59e03394b5dd165f4761c86fa327f56307a35cbee3b60158"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-macosx_15_0_arm64.whl", hash = "sha256:e4c26bdd7ae15316f6e2a4c5e3d0cb3e2c21d80a037d5a5f92522e052b64b11a"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-macosx_15_0_x86_64.whl", hash = "sha256:049e98fb5f4c97c2fbce587dbe6d895d572b26e3da4bfaa52a3f525b0c7343b6"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:c655569de413112ca9207a943e8d6941fddae56352ed590586755e17a6bbde36"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:244e8e0a49a947387df07315d94be3d476f643daa00edcde723815ec8abec8a3"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:567a814d15731f124af63a8c0df258016cac0a7536b7129b855d7798267a8589"},
+    {file = "faiss_cpu-1.16.1-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:00238c9adeda231f46e7614aed94bfe5e5a95ac3bfea83ecb7dadc53b66ad94e"},
 ]
 
 [[package]]
@@ -1043,7 +1052,7 @@ name = "fonttools"
 version = "4.69.1"
 requires_python = ">=3.11"
 summary = "Tools to manipulate font files"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "fonttools-4.69.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:ce2489d42524fecd5880eaf33a845099dfa31cf255a3b409bb0e0fbe24503b38"},
     {file = "fonttools-4.69.1-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:de09446b2cc483b04b86230f3e1d3733f044372c438a6561b523c128a9939c20"},
@@ -1133,23 +1142,6 @@ files = [
 ]
 
 [[package]]
-name = "gymnasium"
-version = "1.4.0"
-requires_python = ">=3.10"
-summary = "A standard API for reinforcement learning and a diverse set of reference environments (formerly Gym)."
-groups = ["gym"]
-dependencies = [
-    "cloudpickle>=1.2.0",
-    "farama-notifications>=0.0.1",
-    "numpy>=1.22.0",
-    "typing-extensions>=4.12.0",
-]
-files = [
-    {file = "gymnasium-1.4.0-py3-none-any.whl", hash = "sha256:1cb947c59e7c72d8eabb2c2274c00cd20948e69f8452a9ef4092223be24fdf0e"},
-    {file = "gymnasium-1.4.0.tar.gz", hash = "sha256:9754f630a32abfdbb76386abe1bc1e706c982db2d62dfa119c9952eb2de7697d"},
-]
-
-[[package]]
 name = "h11"
 version = "0.16.0"
 requires_python = ">=3.8"
@@ -1177,6 +1169,18 @@ files = [
     {file = "hf_xet-1.8.2-cp38-abi3-win_amd64.whl", hash = "sha256:314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2"},
     {file = "hf_xet-1.8.2-cp38-abi3-win_arm64.whl", hash = "sha256:f0fda47ce4f11d968dfa6a89656fd46ca49309177578964136b32df517673219"},
     {file = "hf_xet-1.8.2.tar.gz", hash = "sha256:bc5440eace7757dd6353bc93e55f8b22e3c3903f26373440fb70032758f0887f"},
+]
+
+[[package]]
+name = "hnswlib"
+version = "0.8.0"
+summary = "hnswlib"
+groups = ["hnswlib"]
+dependencies = [
+    "numpy",
+]
+files = [
+    {file = "hnswlib-0.8.0.tar.gz", hash = "sha256:cb6d037eedebb34a7134e7dc78966441dfd04c9cf5ee93911be911ced951c44c"},
 ]
 
 [[package]]
@@ -1871,7 +1875,7 @@ name = "kiwisolver"
 version = "1.5.1"
 requires_python = ">=3.10"
 summary = "A fast implementation of the Cassowary constraint solver"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "kiwisolver-1.5.1-cp315-cp315-ios_13_0_arm64_iphoneos.whl", hash = "sha256:bb7c99f0673c03017a3ee01e54a5c2617a05468b11eabe513b0080e063ed95b1"},
     {file = "kiwisolver-1.5.1-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:0d8924877ce22e17326a99a418c3c82037da078df3c6a260b13eca677444e6e7"},
@@ -2011,7 +2015,7 @@ name = "matplotlib"
 version = "3.11.2"
 requires_python = ">=3.11"
 summary = "Python plotting package"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 dependencies = [
     "contourpy>=1.0.1",
     "cycler>=0.10",
@@ -2266,7 +2270,7 @@ name = "networkx"
 version = "3.7"
 requires_python = "!=3.14.1,>=3.12"
 summary = "Python package for creating and manipulating graphs and networks"
-groups = ["default", "networkx"]
+groups = ["default"]
 files = [
     {file = "networkx-3.7-py3-none-any.whl", hash = "sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0"},
     {file = "networkx-3.7.tar.gz", hash = "sha256:fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a"},
@@ -2349,7 +2353,7 @@ name = "numpy"
 version = "2.5.5"
 requires_python = ">=3.12"
 summary = "Fundamental package for array computing in Python"
-groups = ["default", "debugging", "gym", "networkx", "sklearn"]
+groups = ["default", "debugging", "faiss", "hnswlib", "sklearn"]
 files = [
     {file = "numpy-2.5.5-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:ad0c8b963f9281f2eb118e283eb61964c716c8e344ed8e8c309b49c586d41ed1"},
     {file = "numpy-2.5.5-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:d7d9be35d50366fe5ac28188364154c9e1e22ad1b977a06c9465c0680c8eeefe"},
@@ -2661,7 +2665,7 @@ name = "packaging"
 version = "26.4"
 requires_python = ">=3.10"
 summary = "Core utilities for Python packages"
-groups = ["default", "api", "build", "checks", "debugging", "networkx", "tests"]
+groups = ["default", "api", "build", "checks", "debugging", "faiss", "tests"]
 files = [
     {file = "packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"},
     {file = "packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a"},
@@ -2763,7 +2767,7 @@ name = "pillow"
 version = "13.0.0"
 requires_python = ">=3.11"
 summary = "Python Imaging Library (fork)"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "pillow-13.0.0-cp315-cp315-ios_13_0_arm64_iphoneos.whl", hash = "sha256:7d5e097eabd5d4915c27ac9f6e9325bb1e01a7c94d7348b5c4451d3fc30e8521"},
     {file = "pillow-13.0.0-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:51ebb529fc5e8abdd55302f6c3f8943037348ec2384329a3e55677f69ae2fdfc"},
@@ -3129,7 +3133,7 @@ name = "pyparsing"
 version = "3.3.3"
 requires_python = ">=3.9"
 summary = "pyparsing - Classes and methods to define and execute parsing grammars"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4"},
     {file = "pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36"},
@@ -3278,7 +3282,7 @@ name = "python-dateutil"
 version = "4.0.0"
 requires_python = ">=3.11"
 summary = "Extensions to the standard Python datetime module"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 dependencies = [
     "tzdata",
 ]
@@ -4190,7 +4194,7 @@ name = "typing-extensions"
 version = "4.16.0"
 requires_python = ">=3.9"
 summary = "Backported and Experimental Type Hints for Python 3.9+"
-groups = ["default", "api", "debugging", "gym"]
+groups = ["default", "api", "debugging"]
 files = [
     {file = "typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"},
     {file = "typing_extensions-4.16.0.tar.gz", hash = "sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5"},
@@ -4215,7 +4219,7 @@ name = "tzdata"
 version = "2026.6"
 requires_python = ">=2"
 summary = "Provider of IANA time zone data"
-groups = ["default", "debugging", "networkx"]
+groups = ["default", "debugging"]
 files = [
     {file = "tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"},
     {file = "tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d"},

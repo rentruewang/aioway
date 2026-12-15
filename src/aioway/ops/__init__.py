@@ -6,6 +6,7 @@ from .execs import *
 from .funcs import *
 from .gathers import *
 from .hf import *
+from .idxs import *
 from .layers import *
 from .ops import *
 from .rebuilds import *
