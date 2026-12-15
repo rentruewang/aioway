@@ -22,7 +22,7 @@ __all__ = [
 _EMITTERS: dict[EmitKey, AnySet[Emit]] = {}
 "The emitters that are considered, by key."
 
-type _DomainFunc[O, A] = cabc.Callable[[O, A], OpFunc]
+type _EmitOpFunc[O, A] = cabc.Callable[[O, A], OpFunc]
 
 
 @func_cmd()
@@ -136,7 +136,7 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
 class _FuncEmitter[O: Domain, A: Domain](Emit[O, A]):
     "The emitter function."
 
-    function: _DomainFunc[O, A]
+    function: _EmitOpFunc[O, A]
     """
     The function to wrap, its annotations are the domains taken.
     """
@@ -154,10 +154,10 @@ class _FuncEmitter[O: Domain, A: Domain](Emit[O, A]):
 
 def emitter_function[O: Domain, A: Domain](
     key: EmitKey, /
-) -> cabc.Callable[[_DomainFunc[O, A]], Emit[O, A]]:
+) -> cabc.Callable[[_EmitOpFunc[O, A]], Emit[O, A]]:
     "The decorator function to wrap a function as an `Emit` under `key`."
 
-    def decorator(function: _DomainFunc[O, A], /) -> Emit[O, A]:
+    def decorator(function: _EmitOpFunc[O, A], /) -> Emit[O, A]:
         return _FuncEmitter(function, key)
 
     return decorator
