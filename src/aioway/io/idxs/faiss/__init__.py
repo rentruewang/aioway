@@ -1,5 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Index backed by `hnswlib`."
+"Idx backed by `faiss`."
 
-from .hnswlib import *
+from .faiss import *

@@ -4,4 +4,4 @@
 
 from .faiss import *
 from .hnswlib import *
-from .indices import *
+from .idxs import *

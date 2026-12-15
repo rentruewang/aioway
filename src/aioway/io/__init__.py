@@ -2,5 +2,5 @@
 
 from .codecs import *
 from .dsets import *
-from .indices import *
+from .idxs import *
 from .weights import *

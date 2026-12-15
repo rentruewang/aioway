@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`Index` backed by `hnswlib`."
+"`Idx` backed by `hnswlib`."
 
 import typing
 
@@ -8,13 +8,13 @@ import numpy as np
 import torch
 lazy import hnswlib
 
-from aioway.io.indices.indices import Index, Metric
+from aioway.io.idxs.idxs import Idx, Metric
 
-__all__ = ["HnswlibIndex"]
+__all__ = ["HnswlibIdx"]
 
 
-class HnswlibIndex(Index):
-    "`Index` backed by `hnswlib`. Grows on `add`."
+class HnswlibIdx(Idx):
+    "`Idx` backed by `hnswlib`. Grows on `add`."
 
     def __init__(self, dim: int, metric: Metric = "l2", capacity: int = 1024) -> None:
         self._index = hnswlib.Index(space=metric, dim=dim)

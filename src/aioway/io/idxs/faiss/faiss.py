@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`Index` backed by `faiss`."
+"`Idx` backed by `faiss`."
 
 import typing
 
@@ -8,13 +8,13 @@ import numpy as np
 import torch
 lazy import faiss
 
-from aioway.io.indices.indices import Index, Metric
+from aioway.io.idxs.idxs import Idx, Metric
 
-__all__ = ["FaissIndex"]
+__all__ = ["FaissIdx"]
 
 
-class FaissIndex(Index):
-    "`Index` backed by `faiss`."
+class FaissIdx(Idx):
+    "`Idx` backed by `faiss`."
 
     def __init__(self, dim: int, metric: Metric = "l2", factory: str = "Flat") -> None:
         match metric:
