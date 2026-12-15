@@ -66,7 +66,7 @@ class _DomainLevel(typing.NamedTuple):
     domain: TDictDomain
 
 
-# Domain shorthands, see `tickets/hf/hf-signatures.md`.
+# Domain shorthands ====
 
 
 def _vocab(config) -> int:
