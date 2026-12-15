@@ -14,7 +14,9 @@ from aioway.t import (
 )
 
 
-@pytest.fixture(params=[("faiss", FaissIdx), ("hnswlib", HnswlibIdx)], ids=["faiss", "hnswlib"])
+@pytest.fixture(
+    params=[("faiss", FaissIdx), ("hnswlib", HnswlibIdx)], ids=["faiss", "hnswlib"]
+)
 def idx(request):
     mod, cls = request.param
     pytest.importorskip(mod)

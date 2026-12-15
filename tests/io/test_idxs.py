@@ -6,7 +6,9 @@ import torch
 from aioway.io import FaissIdx, HnswlibIdx, IdxDist
 
 
-@pytest.fixture(params=[("faiss", FaissIdx), ("hnswlib", HnswlibIdx)], ids=["faiss", "hnswlib"])
+@pytest.fixture(
+    params=[("faiss", FaissIdx), ("hnswlib", HnswlibIdx)], ids=["faiss", "hnswlib"]
+)
 def cls(request):
     mod, cls = request.param
     pytest.importorskip(mod)
