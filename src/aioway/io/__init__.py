@@ -2,4 +2,5 @@
 
 from .codecs import *
 from .dsets import *
+from .st_maps import *
 from .weights import *
