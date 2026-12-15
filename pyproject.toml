@@ -27,15 +27,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-networkx = [
-    "networkx>=3",
-    "matplotlib>=3",
+faiss = [
+    "faiss-cpu>=1",
 ]
-gym = [
-    "gymnasium>=1",
-]
-sklearn = [
-    "scikit-learn>=1",
+hnswlib = [
+    "hnswlib>=0.8",
 ]
 api = [
     "fastapi>=0.141",
