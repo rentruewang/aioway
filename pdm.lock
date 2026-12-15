@@ -5,7 +5,7 @@
 groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:ea27c9a845bb557a3b75c92bfcd10c16baa912d9d904b7350045a4c348dfae45"
+content_hash = "sha256:c3617eb5fcf918ffc4e7ca269d7a6b29ec0492686b5404b2e92e36640ac851dd"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
