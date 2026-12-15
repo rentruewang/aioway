@@ -6,36 +6,11 @@ import dataclasses as dcls
 import pathlib
 
 import tensordict as td
-import torch
 from torch import nn
 
-from aioway.ops import Init, NoInit
+from aioway.ops import MemmapInit, NoInit
 
-__all__ = ["ModuleWeights", "WeightStore"]
-
-
-class ModuleWeights(Init):
-    """
-    A saved version, as an `Init`.
-
-    Fills a tensor with the saved weight of the same name,
-    or with `fallback` if the name is not saved.
-    """
-
-    folder: pathlib.Path
-    "The folder of this version, a `tensordict` memmap."
-
-    default: Init = dcls.field(default_factory=NoInit)
-    "For the names not in this version."
-
-    def init(self, name: str, tensor: torch.Tensor, /) -> None:
-        saved = td.TensorDict.load_memmap(self.folder)
-
-        if name in saved.keys():
-            # Copy due to memmap.
-            tensor.copy_(saved[name])
-        else:
-            self.default(name, tensor)
+__all__ = ["WeightStore"]
 
 
 @dcls.dataclass(frozen=True)
@@ -51,17 +26,16 @@ class WeightStore:
     def __len__(self) -> int:
         return len(list(self.root.glob("v[0-9]*")))
 
-    def __getitem__(self, idx: int) -> ModuleWeights:
+    def __getitem__(self, idx: int) -> MemmapInit:
         idx = range(len(self))[idx]
-        return ModuleWeights(folder=self._folder(idx))
+        return MemmapInit.load(self._folder(idx), default=NoInit())
 
-    def append(self, module: nn.Module) -> ModuleWeights:
+    def append(self, module: nn.Module) -> MemmapInit:
         "Save `module.state_dict()` as a new version."
 
-        version = ModuleWeights(folder=self._folder(len(self)))
         state = {k: v.detach().cpu() for k, v in module.state_dict().items()}
-        td.TensorDict(state, batch_size=[]).memmap(version.folder)
-        return version
+        td.TensorDict(state, batch_size=[]).memmap(self._folder(len(self)))
+        return self[-1]
 
     def _folder(self, idx: int) -> pathlib.Path:
         return self.root / f"v{idx:04d}"

@@ -1,10 +1,11 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import pytest
+import tensordict as td
 import torch
 from torch import nn
 
-from aioway.ops import InitError, MapInit, ModuleRebuilder, NnInit
+from aioway.ops import InitError, MapInit, ModuleRebuilder, NnInit, TDictInit
 
 
 @pytest.fixture
@@ -14,6 +15,14 @@ def weights():
 
 def test_copy(weights):
     new = ModuleRebuilder(MapInit(weights=weights))(nn.Linear(3, 4))
+
+    assert torch.equal(new.weight, weights["weight"])
+    assert torch.equal(new.bias, weights["bias"])
+
+
+def test_tdict(weights):
+    init = TDictInit(weights=td.TensorDict(weights, batch_size=[]))
+    new = ModuleRebuilder(init)(nn.Linear(3, 4))
 
     assert torch.equal(new.weight, weights["weight"])
     assert torch.equal(new.bias, weights["bias"])

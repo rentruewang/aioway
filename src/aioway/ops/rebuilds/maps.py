@@ -1,14 +1,17 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`Init` filling tensors from a `name -> tensor` mapping."
+"`Init`s filling tensors from a `name -> tensor` mapping."
 
+import pathlib
+import typing
 from collections import abc as cabc
 
+import tensordict as td
 import torch
 
 from .bases import Init
 
-__all__ = ["MapInit"]
+__all__ = ["MapInit", "TDictInit", "MemmapInit"]
 
 
 class MapInit(Init):
@@ -37,3 +40,19 @@ class MapInit(Init):
             raise KeyError(name)
         else:
             self.default(name, tensor)
+
+
+class TDictInit(MapInit):
+    "`MapInit` over a `tensordict`."
+
+    weights: td.TensorDict
+
+
+class MemmapInit(TDictInit):
+    "`TDictInit` over a memmap, whose tensors are read from disk only when looked up."
+
+    @classmethod
+    def load(cls, folder: pathlib.Path, default: Init | None = None) -> typing.Self:
+        "Load the memmap saved in `folder`."
+
+        return cls(weights=td.TensorDict.load_memmap(folder), default=default)
