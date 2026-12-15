@@ -61,11 +61,12 @@ class SafetensorsMap(cabc.Mapping[str, torch.Tensor]):
                 )
             )
 
-        index = folder / _INDEX
-
-        if index.is_file():
+        # Multiple files, has an index.
+        if (index := folder / _INDEX).is_file():
             shards = set(json.loads(index.read_text())["weight_map"].values())
             files = [folder / s for s in sorted(shards)]
+
+        # Single file.
         else:
             files = [folder / _SINGLE]
 
