@@ -11,14 +11,14 @@ from aioway._signs import BoundArgs
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
 from aioway.t import Domain, NotNullDomain, t_map_leaves
 
-from .dsets import IdxDset
+from .dsets import IdxDset, SinkDset
 
 __all__ = ["ChunkDset", "OpDset"]
 
 _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 
 
-class ChunkDset(IdxDset):
+class ChunkDset(IdxDset, SinkDset):
     """
     In memory `IdxDset` over tensor container chunks, routing each index to its chunk.
     Conceptually, `torch.cat(chunks)` per leaf, without copying.
@@ -48,6 +48,10 @@ class ChunkDset(IdxDset):
     @property
     def __domain__(self) -> Domain:
         return self._domain
+
+    def extend(self, batch, /) -> None:
+        self._chunks.append(batch)
+        self._ends = np.append(self._ends, len(self) + _cont_len(batch))
 
     @property
     def chunks(self) -> list:
