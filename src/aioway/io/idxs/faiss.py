@@ -8,7 +8,7 @@ import numpy as np
 import torch
 lazy import faiss
 
-from .idxs import Idx, Metric
+from .idxs import Idx, IdxDist, IdxDistName
 
 __all__ = ["FaissIdx"]
 
@@ -16,11 +16,15 @@ __all__ = ["FaissIdx"]
 class FaissIdx(Idx):
     "`Idx` backed by `faiss`."
 
-    def __init__(self, dim: int, metric: Metric = "l2", factory: str = "Flat") -> None:
-        match metric:
-            case "l2":
+    def __init__(
+        self, dim: int, metric: IdxDist | IdxDistName = "l2", factory: str = "Flat"
+    ) -> None:
+        self._metric = IdxDist(metric)
+
+        match self._metric:
+            case IdxDist.L2:
                 m = faiss.METRIC_L2
-            case "ip":
+            case IdxDist.IP | IdxDist.COSINE:
                 m = faiss.METRIC_INNER_PRODUCT
 
         self._index = faiss.index_factory(dim, factory, m)
@@ -36,7 +40,7 @@ class FaissIdx(Idx):
 
     @typing.override
     def add(self, x: torch.Tensor) -> None:
-        x_np = _np(x)
+        x_np = _np(self._norm(x))
 
         if not self._index.is_trained:
             self._index.train(x_np)
@@ -45,8 +49,20 @@ class FaissIdx(Idx):
 
     @typing.override
     def search(self, q: torch.Tensor, k: int) -> tuple[torch.Tensor, torch.Tensor]:
-        dist, idx = self._index.search(_np(q), k)
-        return torch.from_numpy(dist), torch.from_numpy(idx)
+        dist, idx = self._index.search(_np(self._norm(q)), k)
+        dist = torch.from_numpy(dist)
+
+        # Similarity to distance, like `hnswlib`.
+        if self._metric != IdxDist.L2:
+            dist = 1 - dist
+
+        return dist, torch.from_numpy(idx)
+
+    def _norm(self, x: torch.Tensor) -> torch.Tensor:
+        if self._metric == IdxDist.COSINE:
+            return torch.nn.functional.normalize(x, dim=-1)
+
+        return x
 
 
 def _np(x: torch.Tensor) -> np.ndarray:

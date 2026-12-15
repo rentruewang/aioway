@@ -33,6 +33,9 @@ faiss = [
 hnswlib = [
     "hnswlib>=0.8",
 ]
+sklearn = [
+    "scikit-learn>=1",
+]
 api = [
     "fastapi>=0.141",
     "fastmcp>=3",

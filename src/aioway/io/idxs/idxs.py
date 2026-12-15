@@ -2,13 +2,24 @@
 
 "The index protocol."
 
+import enum
 import typing
 
 import torch
 
-__all__ = ["Idx", "Metric"]
+__all__ = ["Idx", "IdxDist", "IdxDistName"]
 
-type Metric = typing.Literal["l2", "ip"]
+
+class IdxDist(enum.StrEnum):
+    "The distance metric."
+
+    L2 = "l2"
+    IP = "ip"
+    COSINE = "cosine"
+
+
+type IdxDistName = typing.Literal["l2", "ip", "cosine"]
+"The `IdxDist` as a string."
 
 
 class Idx(typing.Protocol):
@@ -24,5 +35,5 @@ class Idx(typing.Protocol):
         ...
 
     def search(self, q: torch.Tensor, k: int) -> tuple[torch.Tensor, torch.Tensor]:
-        "Search queries of shape `[b, dim]`, returns `(dist, idx)`, both `[b, k]`."
+        "Search queries of shape `[b, dim]`, returns `(dist, idx)` (lower `dist` is nearer), both `[b, k]`."
         ...

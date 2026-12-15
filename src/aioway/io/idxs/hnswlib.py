@@ -8,7 +8,7 @@ import numpy as np
 import torch
 lazy import hnswlib
 
-from .idxs import Idx, Metric
+from .idxs import Idx, IdxDist, IdxDistName
 
 __all__ = ["HnswlibIdx"]
 
@@ -16,8 +16,10 @@ __all__ = ["HnswlibIdx"]
 class HnswlibIdx(Idx):
     "`Idx` backed by `hnswlib`. Grows on `add`."
 
-    def __init__(self, dim: int, metric: Metric = "l2", capacity: int = 1024) -> None:
-        self._index = hnswlib.Index(space=metric, dim=dim)
+    def __init__(
+        self, dim: int, metric: IdxDist | IdxDistName = "l2", capacity: int = 1024
+    ) -> None:
+        self._index = hnswlib.Index(space=IdxDist(metric).value, dim=dim)
         self._index.init_index(max_elements=capacity)
 
     @typing.override

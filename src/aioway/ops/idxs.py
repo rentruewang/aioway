@@ -15,10 +15,10 @@ from aioway.t import (
     tuple_domain,
 )
 
-from .ops import Op
-
 # `aioway.io` imports `aioway.ops`.
 lazy from aioway.io import Idx
+
+from .ops import Op
 
 __all__ = ["SearchOp"]
 
