@@ -2,10 +2,10 @@
 # It is not intended for manual editing.
 
 [metadata]
-groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "tests"]
+groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:2e54e04d2bb5c91c681916888232d46f454d152ac05f2bd8d2383da390304464"
+content_hash = "sha256:ea27c9a845bb557a3b75c92bfcd10c16baa912d9d904b7350045a4c348dfae45"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
@@ -478,7 +478,7 @@ name = "cloudpickle"
 version = "3.1.3"
 requires_python = ">=3.8"
 summary = "Pickler class to extend the standard pickle.Pickler functionality"
-groups = ["default"]
+groups = ["default", "sklearn"]
 files = [
     {file = "cloudpickle-3.1.3-py3-none-any.whl", hash = "sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb"},
     {file = "cloudpickle-3.1.3.tar.gz", hash = "sha256:cbe9fde14429a5db009ea05ce94e5182cf998c97b96918d50c10f73f9c2f4f33"},
@@ -1433,6 +1433,20 @@ files = [
 ]
 
 [[package]]
+name = "joblib"
+version = "1.6.0"
+requires_python = ">=3.10"
+summary = "Lightweight pipelining with Python functions"
+groups = ["sklearn"]
+dependencies = [
+    "cloudpickle>=3.0",
+]
+files = [
+    {file = "joblib-1.6.0-py3-none-any.whl", hash = "sha256:3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba"},
+    {file = "joblib-1.6.0.tar.gz", hash = "sha256:2ccc96785b12046c08fd6d55839c12857831b54a3c1673ffadd2f04bfc4eda03"},
+]
+
+[[package]]
 name = "joserfc"
 version = "1.8.0"
 requires_python = ">=3.11"
@@ -2169,6 +2183,17 @@ files = [
 ]
 
 [[package]]
+name = "narwhals"
+version = "2.31.0"
+requires_python = ">=3.11"
+summary = "Extremely lightweight compatibility layer between dataframe libraries"
+groups = ["sklearn"]
+files = [
+    {file = "narwhals-2.31.0-py3-none-any.whl", hash = "sha256:0c24d825592f8dee23e9fc869d7a129456481f6e7708def3091d04f68efafde6"},
+    {file = "narwhals-2.31.0.tar.gz", hash = "sha256:f41ade477d3e252841b2dc89b6085933f598560859fc32413f8b0dab636a8aec"},
+]
+
+[[package]]
 name = "nbclient"
 version = "0.11.0"
 requires_python = ">=3.10.0"
@@ -2328,7 +2353,7 @@ name = "numpy"
 version = "2.5.5"
 requires_python = ">=3.12"
 summary = "Fundamental package for array computing in Python"
-groups = ["default", "debugging", "faiss", "hnswlib"]
+groups = ["default", "debugging", "faiss", "hnswlib", "sklearn"]
 files = [
     {file = "numpy-2.5.5-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:ad0c8b963f9281f2eb118e283eb61964c716c8e344ed8e8c309b49c586d41ed1"},
     {file = "numpy-2.5.5-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:d7d9be35d50366fe5ac28188364154c9e1e22ad1b977a06c9465c0680c8eeefe"},
@@ -3636,6 +3661,68 @@ files = [
 ]
 
 [[package]]
+name = "scikit-learn"
+version = "1.10.0"
+requires_python = ">=3.12"
+summary = "A set of python modules for machine learning and data mining"
+groups = ["sklearn"]
+dependencies = [
+    "joblib>=1.4.0",
+    "narwhals>=2.0.1",
+    "numpy>=1.26.3",
+    "scipy>=1.12.0",
+    "threadpoolctl>=3.5.0",
+]
+files = [
+    {file = "scikit_learn-1.10.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:8ab931b1e326f56cbfd0a9ecb406410bcfdee4011db29308799ea5451e22d5b5"},
+    {file = "scikit_learn-1.10.0-cp315-cp315-macosx_12_0_arm64.whl", hash = "sha256:10bb4aa7087abafc913fea5ab5f1dda1f5e85ebfaef802d96d5fd301ba6a2ff6"},
+    {file = "scikit_learn-1.10.0-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1fe311f1befc358501caa872ada3723c46ba9ab16fd9a96ba917a71d895d8b14"},
+    {file = "scikit_learn-1.10.0-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:67f45fcdb28f99d9c2bb412667a5bf38b1caaae5b827ca52160bd214e182866b"},
+    {file = "scikit_learn-1.10.0-cp315-cp315-win_amd64.whl", hash = "sha256:acb860a10a08e8ac73c6f2096d7f7a82721ecccc60df0f3e2cbfbe3778d78a41"},
+    {file = "scikit_learn-1.10.0-cp315-cp315-win_arm64.whl", hash = "sha256:1669ec43d0b8d095622a518a783282d723a236856666de02aedfa055f1a9f096"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:f17b47dbd1c8c88894e99a5ab13e9a465d42270becfa783ab7de8ed8c5031ae1"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-macosx_12_0_arm64.whl", hash = "sha256:0311f893b52a4938d38ee9767c0ccd64ccd853a22aae1fae7f18fec3885fce7a"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:22caeaf5440d35c2a5529da4c1a20708f7b6813a24a9038aa11cc89634b42768"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:829f08c99a4fdff0010dd9c1603b319add1616d99016382b0efdcb0d993b39d7"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-win_amd64.whl", hash = "sha256:107daab55174521b4d010aff543b2e077e1de4998e4b633e506324578a3d4cbc"},
+    {file = "scikit_learn-1.10.0-cp315-cp315t-win_arm64.whl", hash = "sha256:7a604f9d08dbd04236c7b89edb37aae84bec8c40588782d06211845b9101c898"},
+    {file = "scikit_learn-1.10.0.tar.gz", hash = "sha256:e69db5781da26e02a7b626538ca35738036431239ca29b45ce7c37a9bdc2c219"},
+]
+
+[[package]]
+name = "scipy"
+version = "1.18.1"
+requires_python = ">=3.12"
+summary = "Fundamental algorithms for scientific computing in Python"
+groups = ["sklearn"]
+dependencies = [
+    "numpy<2.8,>=2.0.0",
+]
+files = [
+    {file = "scipy-1.18.1-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:eb0dfcf4e28a99c12c999744a2ff67c9b06200e20401c7c88186e33552a46331"},
+    {file = "scipy-1.18.1-cp315-cp315-macosx_12_0_arm64.whl", hash = "sha256:30f464bee641fa8e282577c7dce027308403213c6ca8270bba73285c91024bc5"},
+    {file = "scipy-1.18.1-cp315-cp315-macosx_14_0_arm64.whl", hash = "sha256:1bca3b943fc2567ea49cd02c99abde49da4d5178ec46f624bd8255cda8755beb"},
+    {file = "scipy-1.18.1-cp315-cp315-macosx_14_0_x86_64.whl", hash = "sha256:c9d18a33309122074ea483dd92dd444189166b8b2ec429fe9ed5ac73c7a0aa23"},
+    {file = "scipy-1.18.1-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:82f201b4c878551d48558337aab270d3c6cca5507b8737c8d8a608d234cccde0"},
+    {file = "scipy-1.18.1-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0ac49ea97594532dd44b7136094d35f5440fa06e6d9c6384a74c01764df388c5"},
+    {file = "scipy-1.18.1-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:ceb30a00ce7c92d459819443d29ca486d882b83fb6738bdcbb2a1cce94ac5daa"},
+    {file = "scipy-1.18.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:f29633129f9fa7e88a3f0fca835de2d030bfc9643f7799e1a0c46cee24d38fc7"},
+    {file = "scipy-1.18.1-cp315-cp315-win_amd64.whl", hash = "sha256:92c14f5bdbfb6216315ce33e78080474082de8b3830122ba97809bfbe65f75c0"},
+    {file = "scipy-1.18.1-cp315-cp315-win_arm64.whl", hash = "sha256:e402cf31eb68f453dbb2d36fc6d722b33f24a55d68b2ae1d92fa6305ca71c298"},
+    {file = "scipy-1.18.1-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:2a0b02f9fc46f8520330c23d45e6560db7e3a0d927232139427637f98943e11d"},
+    {file = "scipy-1.18.1-cp315-cp315t-macosx_12_0_arm64.whl", hash = "sha256:1d73131e358976663dd969e1fb4ed1404b815cd977eaaedc3b3a133ba2d81c35"},
+    {file = "scipy-1.18.1-cp315-cp315t-macosx_14_0_arm64.whl", hash = "sha256:bff0b729edd992766136b34e39cc76bc2fad905aa58897ee72a9cd000a6d8443"},
+    {file = "scipy-1.18.1-cp315-cp315t-macosx_14_0_x86_64.whl", hash = "sha256:10ac20c69d880f77f375db44c22e3e6a644f9fefa291d4cd2fb9790a89fc99fd"},
+    {file = "scipy-1.18.1-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:33a834464fdabc0f26a45508df31b3cc5d028e04dbf6c5ed398541418e0a12fe"},
+    {file = "scipy-1.18.1-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:49023963c193dacee096301452f223ee24d86ec5807f8df93c0f7221d119e305"},
+    {file = "scipy-1.18.1-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:d84a09d0dad90ba6525d8ac1c2334b33e64bf3ccfe9e841f02feb867a22681e4"},
+    {file = "scipy-1.18.1-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:179ce34a8d0fe273d8883ba59e17e052247d08973dfcb743ca52bb1cce2d60b0"},
+    {file = "scipy-1.18.1-cp315-cp315t-win_amd64.whl", hash = "sha256:5632e3ae3d09197c446310cd5187de63e28448ce22f0f67b2b93d97503c0c230"},
+    {file = "scipy-1.18.1-cp315-cp315t-win_arm64.whl", hash = "sha256:eda632a7981f69730d6281f451db9c1c370993a2c0d7ddb43e2a809a2862b83a"},
+    {file = "scipy-1.18.1.tar.gz", hash = "sha256:52c4b7422442aba924d03ad4019852b08a92e64ea187b933135687bfe2747307"},
+]
+
+[[package]]
 name = "send2trash"
 version = "2.2.0"
 requires_python = ">=3.8"
@@ -3809,6 +3896,17 @@ dependencies = [
 files = [
     {file = "terminado-0.19.0-py3-none-any.whl", hash = "sha256:ffaf84487b91737eb0a5e761786b6fdfba1d8f24f7b659c9a1d56bd31050882a"},
     {file = "terminado-0.19.0.tar.gz", hash = "sha256:735bfd8122589505f79e3a4f4145b980bbcc2217fe8355afb07f157507e549a4"},
+]
+
+[[package]]
+name = "threadpoolctl"
+version = "3.8.0"
+requires_python = ">=3.10"
+summary = "threadpoolctl"
+groups = ["sklearn"]
+files = [
+    {file = "threadpoolctl-3.8.0-py3-none-any.whl", hash = "sha256:f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da"},
+    {file = "threadpoolctl-3.8.0.tar.gz", hash = "sha256:01080674ad7ac6182429c918a79de92da789bb448acc02fc0b620b1abd6b6137"},
 ]
 
 [[package]]

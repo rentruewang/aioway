@@ -10,7 +10,7 @@ from collections import abc as cabc
 import torch
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
-from aioway._utils import AnyDict, UnhashableKey, any_dict
+from aioway._utils import UnhashableKey
 from aioway.t import Domain, is_tensor_container
 
 lazy from .execs import executor
@@ -137,9 +137,9 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         if (order := self._effect_order()) is NotImplemented:
             return NotImplemented
 
-        ids = {id(dep) for dep in self.__deps__}
+        deps = set(self.__deps__)
         for edge in order:
-            if not all(id(op) in ids for op in edge):
+            if not all(op in deps for op in edge):
                 raise OpDomainMismatch(f"order edge not in deps: {edge}")
         return order
 
@@ -203,23 +203,23 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield type(self)
         yield from self._flat_key()
 
-    def replace(self, replacement: AnyDict[Op, Op], /) -> Op:
+    def replace(self, replacement: cabc.Mapping[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
 
     def post_order(self) -> cabc.Iterator[Op]:
         """
-        Get the post order traversal of `Op`, each `Op` yielded once (by identity).
+        Get the post order traversal of `Op`, each `Op` yielded once (by equality).
 
         Deps come before their consumers; shared sub graphs are not revisited.
         """
 
-        seen: set[int] = set()
+        seen: set[Op] = set()
 
         def visit(node: Op) -> cabc.Iterator[Op]:
-            if id(node) in seen:
+            if node in seen:
                 return
 
-            seen.add(id(node))
+            seen.add(node)
 
             for dep in node.__deps__:
                 yield from visit(dep)
@@ -244,10 +244,10 @@ class OpReplacer:
     the rest are kept as is. Each `Op` is visited at most once.
     """
 
-    mapping: AnyDict[Op, Op]
+    mapping: cabc.Mapping[Op, Op]
     "The `Op`s to replace, and their replacements."
 
-    seen: AnyDict[Op, Op] = dcls.field(default_factory=any_dict)
+    seen: dict[Op, Op] = dcls.field(default_factory=dict)
     "The result for each `Op` visited so far."
 
     def __call__(self, op: Op) -> Op:
