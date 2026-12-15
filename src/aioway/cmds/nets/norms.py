@@ -7,7 +7,7 @@ import typing
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain, sized_domain
+from aioway.t import SeqDomain, sized_domain, strip_refine
 
 from ._utils import observ_op
 from .domains import family_of
@@ -28,7 +28,7 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
     @property
     def key(self) -> EmitKey:
         domain = sized_domain(*[-1] * (self.ndim + 1))
-        return EmitKey(domain.strip_value(), domain.strip_value())
+        return EmitKey(strip_refine(domain), strip_refine(domain))
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if observ != action or family_of(observ) != "float":
@@ -44,7 +44,7 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
 
 
 @emitter_function(
-    EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
+    EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
 )
 def layer_norm_emitter(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     if observ != action or family_of(observ) != "float":

@@ -9,7 +9,7 @@ from collections import abc as cabc
 from aioway._utils import AnySet, any_set
 from aioway.cmds.cmds import func_cmd
 from aioway.ops import OpFunc
-from aioway.t import Domain, InexactShape
+from aioway.t import Domain, InexactShape, strip_refine
 
 __all__ = [
     "EmitKey",
@@ -43,7 +43,7 @@ def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
     """
 
     for emitter in _EMITTERS.get(
-        EmitKey(observ.strip_value(), action.strip_value()), []
+        EmitKey(strip_refine(observ), strip_refine(action)), []
     ):
         if (result := emitter(observ, action)) is not NotImplemented:
             yield result
@@ -51,18 +51,18 @@ def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
 
 @dcls.dataclass(frozen=True)
 class EmitKey:
-    "`(observ, action)` without values (`Domain.strip_value`)."
+    "`(observ, action)` without values (`strip_value`)."
 
     observ: Domain
     action: Domain
 
     def __post_init__(self) -> None:
-        if self.observ != self.observ.strip_value():
+        if self.observ != strip_refine(self.observ):
             raise ValueError(
                 f"Observation's key has values, use `strip_value`: {self.observ=}."
             )
 
-        if self.action != self.action.strip_value():
+        if self.action != strip_refine(self.action):
             raise ValueError(
                 f"Action's key has values, use `strip_value`: {self.action=}."
             )
@@ -89,7 +89,7 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
 
     @typing.final
     def __call__(self, observ: Domain, action: Domain, /) -> OpFunc:
-        if EmitKey(observ.strip_value(), action.strip_value()) != self.key:
+        if EmitKey(strip_refine(observ), strip_refine(action)) != self.key:
             return NotImplemented
 
         # Emitters need exact shapes, a glob means unsupported.

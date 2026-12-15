@@ -3,7 +3,7 @@
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import ItemDomain, SeqDomain, sized_domain
+from aioway.t import ItemDomain, SeqDomain, sized_domain, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of
@@ -17,7 +17,7 @@ __all__ = [
 
 
 @emitter_function(
-    EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
+    EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
 )
 def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     """
@@ -39,7 +39,7 @@ class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey(sized_domain(-1).strip_value(), ItemDomain().strip_value())
+        return EmitKey(strip_refine(sized_domain(-1)), strip_refine(ItemDomain()))
 
     def emit(self, observ: SeqDomain, action: ItemDomain, /) -> OpFunc:
         rng = range_of(action)
@@ -82,7 +82,7 @@ class MlpEmitter(_MlpEmitter):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey(sized_domain(-1).strip_value(), sized_domain(-1).strip_value())
+        return EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if family_of(observ) != "float" or family_of(action) != "float":

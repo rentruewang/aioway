@@ -4,7 +4,6 @@
 
 import abc
 import dataclasses as dcls
-import functools
 import typing
 from collections import abc as cabc
 
@@ -12,7 +11,7 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
-from .extends import ComposedSearchExtends, Extends, Fields, Refines
+from .extends import ComposedSearchExtends, Extends, Refines
 lazy from .logics import AndDomain, NotDomain, OrDomain
 
 __all__ = [
@@ -81,11 +80,6 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
 
         return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
-
-    def strip_value(self) -> typing.Self:
-        "Without `Refines` at any level, only the structure is left."
-
-        return strip_value(self)
 
     def _is_sub(self, domain: typing.Any, /) -> bool:
         "Strict sub domain. Default: only under `AnyDomain`, the top."
@@ -266,38 +260,3 @@ def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domai
         return (domain,)
 
     return tuple(part for d in domain.domains for part in _flatten(cls, d))
-
-
-@functools.singledispatch
-def strip_value[T](val: T, /) -> T:
-    "`Domain.strip_value`, a rule per type (`strip_value.registry`). Default: a leaf, no value."
-
-    return val
-
-
-@strip_value.register
-def _(val: Refines, /) -> Refines:
-    return Refines()
-
-
-@strip_value.register
-def _(val: Domain, /) -> Domain:
-    fields = {
-        f.name: strip_value(getattr(val, f.name)) for f in dcls.fields(val) if f.init
-    }
-    return dcls.replace(val, **fields)
-
-
-@strip_value.register
-def _(val: Fields, /) -> Fields:
-    return Fields(strip_value(val.items))
-
-
-@strip_value.register
-def _(val: tuple, /) -> tuple:
-    return tuple(strip_value(v) for v in val)
-
-
-@strip_value.register
-def _(val: frozendict, /) -> frozendict:
-    return frozendict({k: strip_value(v) for k, v in val.items()})

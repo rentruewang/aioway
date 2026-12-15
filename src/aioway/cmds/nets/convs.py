@@ -9,7 +9,7 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain, fake_mode, sized_domain
+from aioway.t import SeqDomain, fake_mode, sized_domain, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of
@@ -44,7 +44,7 @@ class ImageRegressorEmitter(Emit[SeqDomain, SeqDomain]):
     @property
     def key(self) -> EmitKey:
         return EmitKey(
-            sized_domain(-1, -1, -1).strip_value(), sized_domain(-1).strip_value()
+            strip_refine(sized_domain(-1, -1, -1)), strip_refine(sized_domain(-1))
         )
 
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
