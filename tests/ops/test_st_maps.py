@@ -20,8 +20,8 @@ def model():
 
 
 def _rebuild(folder):
-    weights = SafetensorsMap.from_pretrained(folder)
-    return ModuleRebuilder(MapInit(weights=weights))(_build())
+    with SafetensorsMap.from_pretrained(folder) as weights:
+        return ModuleRebuilder(MapInit(weights=weights))(_build())
 
 
 def _same(a, b):
@@ -54,8 +54,7 @@ def test_sharded(tmp_path, model):
 
 def test_keys(tmp_path, model):
     st_torch.save_file(model.state_dict(), tmp_path / "model.safetensors")
-    weights = SafetensorsMap.from_pretrained(tmp_path)
-
-    assert set(weights) == set(model.state_dict())
-    assert "0.weight" in weights
-    assert "nope" not in weights
+    with SafetensorsMap.from_pretrained(tmp_path) as weights:
+        assert set(weights) == set(model.state_dict())
+        assert "0.weight" in weights
+        assert "nope" not in weights
