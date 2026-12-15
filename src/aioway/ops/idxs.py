@@ -12,6 +12,7 @@ from aioway.t import (
     TupleDomain,
     float_tensor_domain,
     int_tensor_domain,
+    sized_domain,
     tuple_domain,
 )
 
@@ -26,7 +27,7 @@ __all__ = ["SearchOp"]
 class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
     """
     The `k` nearest neighbors of `query` in `idx`:
-    `(query: float tensor) -> (dist: float tensor, idx: int tensor)`.
+    `(query: float [b, dim]) -> (dist: float [b, k], idx: int [b, k])`.
     """
 
     idx: Idx
@@ -41,11 +42,14 @@ class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
     @property
     @typing.override
     def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [float_tensor_domain()]
+        return [sized_domain(self.idx.dim, inner=float_tensor_domain())]
 
     @typing.override
     def _infer_domain(self) -> TupleDomain:
-        return tuple_domain(float_tensor_domain(), int_tensor_domain())
+        return tuple_domain(
+            sized_domain(self.k, inner=float_tensor_domain()),
+            sized_domain(self.k, inner=int_tensor_domain()),
+        )
 
     @typing.override
     def execute(self) -> tuple[torch.Tensor, torch.Tensor]:
