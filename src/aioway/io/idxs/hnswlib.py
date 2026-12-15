@@ -8,7 +8,7 @@ import numpy as np
 import torch
 lazy import hnswlib
 
-from aioway.io.idxs.idxs import Idx, Metric
+from .idxs import Idx, Metric
 
 __all__ = ["HnswlibIdx"]
 
