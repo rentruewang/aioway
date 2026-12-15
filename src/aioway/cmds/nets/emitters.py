@@ -6,6 +6,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
+from aioway._utils import AnySet, any_set
 from aioway.cmds.cmds import func_cmd
 from aioway.ops import OpFunc
 from aioway.t import Domain, InexactShape
@@ -18,7 +19,7 @@ __all__ = [
     "emitter_function",
 ]
 
-_EMITTERS: dict[EmitKey, list[Emit]] = {}
+_EMITTERS: dict[EmitKey, AnySet[Emit]] = {}
 "The emitters that are considered, by key."
 
 type _DomainFunc[O, A] = cabc.Callable[[O, A], OpFunc]
@@ -124,12 +125,12 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
         Consider the current instance of emitter.
         """
 
-        emitters = _EMITTERS.setdefault(self.key, [])
-        emitters.append(self)
+        emitters = _EMITTERS.setdefault(self.key, any_set())
+        emitters.add(self)
         try:
             yield self
         finally:
-            emitters.remove(self)
+            emitters.discard(self)
 
 
 class _FuncEmitter[O: Domain, A: Domain](Emit[O, A]):
