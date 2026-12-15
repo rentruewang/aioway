@@ -1,13 +1,14 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
+"`Index` backed by `faiss`."
+
 import typing
 
 import numpy as np
 import torch
-
-from ..indices import Index, Metric
-
 lazy import faiss
+
+from aioway.io.indices.indices import Index, Metric
 
 __all__ = ["FaissIndex"]
 
@@ -22,16 +23,16 @@ class FaissIndex(Index):
             case "ip":
                 m = faiss.METRIC_INNER_PRODUCT
 
-        self._index: typing.Any = faiss.index_factory(dim, factory, m)
+        self._index = faiss.index_factory(dim, factory, m)
+
+    @typing.override
+    def __len__(self) -> int:
+        return self._index.ntotal
 
     @property
     @typing.override
     def dim(self) -> int:
         return self._index.d
-
-    @typing.override
-    def __len__(self) -> int:
-        return self._index.ntotal
 
     @typing.override
     def add(self, x: torch.Tensor) -> None:

@@ -14,10 +14,10 @@ type Metric = typing.Literal["l2", "ip"]
 class Index(typing.Protocol):
     "A vector index, shaped like `faiss` / `hnswlib`."
 
+    def __len__(self) -> int: ...
+
     @property
     def dim(self) -> int: ...
-
-    def __len__(self) -> int: ...
 
     def add(self, x: torch.Tensor) -> None:
         "Add vectors of shape `[n, dim]`."
