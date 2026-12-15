@@ -10,7 +10,7 @@ from torch.utils import data as du
 from aioway._utils import IntArray
 from aioway.t import Domain
 
-__all__ = ["Dset", "IdxDset", "IterDset", "DatasetIdxDset"]
+__all__ = ["Dset", "IdxDset", "IterDset", "SinkDset", "DatasetIdxDset"]
 
 
 class Dset[T](abc.ABC):
@@ -155,6 +155,14 @@ class IterDset[T](Dset[T], abc.ABC):
     @typing.override
     def to_dataset(self):
         return _IterDataset(self)
+
+
+class SinkDset[T](Dset[T], abc.ABC):
+    "A `Dset` that can be written to, by batches (tensors / tensor containers)."
+
+    @abc.abstractmethod
+    def extend(self, batch, /) -> None:
+        raise NotImplementedError
 
 
 class _IterDataset(du.IterableDataset):
