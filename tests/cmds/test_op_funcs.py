@@ -7,17 +7,11 @@ import pytest
 import torch
 from torch import testing as tt
 
-from aioway._signs import Param
+from aioway._signs import call_param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
-from aioway.ops import (
-    CallOp,
-    FuncInputOp,
-    GatherOp,
-    InvalidValueForDomain,
-    NotNullDomain,
-    OpFunc,
-)
+from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
+from aioway.t import InvalidValueForDomain, NotNullDomain
 
 
 class _Tensors(IdxDset):
@@ -41,7 +35,7 @@ class _Tensors(IdxDset):
 
 
 def _inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=NotNullDomain())
+    return FuncInputOp(param=call_param(name), domain=NotNullDomain())
 
 
 @pytest.fixture

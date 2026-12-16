@@ -4,26 +4,26 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway._signs import Param
+from aioway._signs import call_param
 from aioway.ops import (
     RHS_RULES,
     BackwardOp,
     CallOp,
     ClipGradNormOp,
     FuncInputOp,
-    NotNullDomain,
     RhsItem,
     StepOp,
     TrainStepOp,
     VarName,
 )
+from aioway.t import NotNullDomain
 
 
 def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
     loss = CallOp(
-        torch.sum, (FuncInputOp(param=Param.build("x"), domain=NotNullDomain()),), {}
+        torch.sum, (FuncInputOp(param=call_param("x"), domain=NotNullDomain()),), {}
     )
     backward = BackwardOp(loss, net)
     return loss, [

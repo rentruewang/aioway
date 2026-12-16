@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from aioway.ops import (
+from aioway.t import (
     boxes_domain,
     dist_domain,
     dists_domain,

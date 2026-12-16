@@ -16,7 +16,7 @@ from torch import _ops, nn, optim
 from torch.distributed._tools.mem_tracker import MemTracker
 from torch.utils.flop_counter import FlopCounterMode
 
-from aioway._utils import RegRuleList, RuleList, reg_rule_list
+from aioway._utils import RuleList, SeqRuleList, seq_rule_list
 
 from .overrides import TorchDispMode, TorchDispThunk, fake_mode
 from .routes import DecomposeAtenMode
@@ -34,7 +34,7 @@ aten = torch.ops.aten
 
 # Rules ====
 
-FATEN_RULES: RegRuleList[TorchDispThunk, object] = reg_rule_list()
+FATEN_RULES: SeqRuleList[TorchDispThunk, object] = seq_rule_list()
 "Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
 
 
@@ -50,7 +50,7 @@ def _is_bool_index(thunk: TorchDispThunk) -> bool:
     return any(i is not None and i.dtype == torch.bool for i in indices)
 
 
-@FATEN_RULES.register_adhoc(_is_bool_index)
+@FATEN_RULES.register(_is_bool_index)
 def _index(thunk: TorchDispThunk) -> torch.Tensor:
     # Boolean masks are data dependent. Worst case: every element is selected,
     # i.e. a `k` dim mask is `k` long indices, each of the mask's `numel`.
@@ -66,14 +66,14 @@ def _index(thunk: TorchDispThunk) -> torch.Tensor:
     return aten.index.Tensor(x, out)
 
 
-@FATEN_RULES.register_adhoc(_thunk_is_func(aten.nonzero.default))
+@FATEN_RULES.register(_thunk_is_func(aten.nonzero.default))
 def _nonzero(thunk: TorchDispThunk) -> torch.Tensor:
     # Data dependent. Worst case: every element is nonzero.
     (x,) = thunk.args
     return x.new_empty((x.numel(), x.ndim), dtype=torch.long)
 
 
-@FATEN_RULES.register_adhoc(_thunk_is_func(aten._unique2.default))
+@FATEN_RULES.register(_thunk_is_func(aten._unique2.default))
 def _unique2(thunk: TorchDispThunk) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     # Data dependent. Worst case: every element is distinct.
     return _unique2_worst(*thunk.args, **thunk.kwargs)
@@ -98,14 +98,14 @@ def _is_repeat_interleave(thunk: TorchDispThunk) -> bool:
     )
 
 
-@FATEN_RULES.register_adhoc(_is_repeat_interleave)
+@FATEN_RULES.register(_is_repeat_interleave)
 def _repeat_interleave(thunk: TorchDispThunk) -> torch.Tensor:
     # Data dependent. Placeholder: each repeated once, like `.item()`'s one.
     [repeats] = thunk.args
     return repeats.new_empty(repeats.numel())
 
 
-@FATEN_RULES.register_adhoc(_thunk_is_func(aten._local_scalar_dense.default))
+@FATEN_RULES.register(_thunk_is_func(aten._local_scalar_dense.default))
 def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
     # `.item()` is data dependent. Placeholder: one of the dtype (zero breaks division).
     (x,) = thunk.args
@@ -136,7 +136,7 @@ class RouteFatenMode(TorchDispMode):
     """
 
     rules: RuleList[TorchDispThunk, object] = dcls.field(
-        default_factory=lambda: FATEN_RULES[:]
+        default_factory=FATEN_RULES.copy
     )
     "Default a copy of `FATEN_RULES`, s.t. modifying a mode's rules keeps the global."
 

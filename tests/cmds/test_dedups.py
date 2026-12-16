@@ -7,7 +7,7 @@ from torch import testing as tt
 
 from aioway.cmds import Dedup
 from aioway.io import IdxDset
-from aioway.ops import NotNullDomain
+from aioway.t import NotNullDomain
 
 
 class _Rows(IdxDset):

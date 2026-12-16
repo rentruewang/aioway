@@ -5,7 +5,8 @@ from collections import abc as cabc
 
 import torch
 
-from .domains import Domain, ItemDomain, NotNullDomain, tensor_domain
+from aioway.t import Domain, ItemDomain, NotNullDomain, tensor_domain
+
 from .ops import Op
 
 __all__ = ["ValueOp", "TensorOp"]

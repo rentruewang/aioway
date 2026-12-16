@@ -8,7 +8,6 @@ import graphlib
 import typing
 from collections import abc as cabc
 
-from aioway._utils import AnyDict, any_dict
 from aioway.ops.ops import Op
 
 from .execs import OpExec, set_executor
@@ -78,7 +77,7 @@ class LazyCacheOpExec(OpExec):
 
     def reset(self) -> None:
         "Drop all cached results."
-        self._cache: AnyDict[Op, typing.Any] = any_dict()
+        self._cache: dict[Op, typing.Any] = {}
 
     @ctxl.contextmanager
     def _cleanup_on_finish(self) -> cabc.Generator[None]:
@@ -118,31 +117,31 @@ class DagSchedule(typing.Protocol):
 def _topo_sort(op: Op) -> list[Op]:
     "The `Op`s under `op` (inclusive), each once, dependencies first."
 
-    # Collect `Op` by `id`.
-    ops: dict[int, Op] = {}
+    # Collect `Op`s, each once.
+    ops: set[Op] = set()
 
     def collect(node: Op) -> None:
-        if id(node) in ops:
+        if node in ops:
             return
 
-        ops[id(node)] = node
+        ops.add(node)
         for dep in node.__deps__:
             collect(dep)
 
     collect(op)
 
-    # Build the dependency graph on the ids.
-    graph = {i: [id(dep) for dep in node.__deps__] for i, node in ops.items()}
+    # Build the dependency graph.
+    graph = {node: list(node.__deps__) for node in ops}
 
     # Extra run order: `before` runs before `after`.
-    for node in ops.values():
+    for node in ops:
         if (order := node.__order__()) is NotImplemented:
             continue
         for before, after in order:
-            graph[id(after)].append(id(before))
+            graph[after].append(before)
 
     # Sort.
-    return [ops[i] for i in graphlib.TopologicalSorter(graph).static_order()]
+    return list(graphlib.TopologicalSorter(graph).static_order())
 
 
 @dcls.dataclass
@@ -158,14 +157,12 @@ class DagOpExec(OpExec):
     schedule: DagSchedule = _topo_sort
     "Orders the `Op`s to execute."
 
-    _results: AnyDict[Op, typing.Any] = dcls.field(
-        default_factory=any_dict, init=False, repr=False
+    _results: dict[Op, typing.Any] = dcls.field(
+        default_factory=dict, init=False, repr=False
     )
     "The computed results, kept until last consumer has used it."
 
-    _consumers: AnyDict[Op, int] = dcls.field(
-        default_factory=any_dict, init=False, repr=False
-    )
+    _consumers: dict[Op, int] = dcls.field(default_factory=dict, init=False, repr=False)
     "Remaining times each result will be looked up."
 
     def __call__(self, op: Op) -> typing.Any:
@@ -179,8 +176,8 @@ class DagOpExec(OpExec):
         try:
             return self._execute_in_order(order, op)
         finally:
-            self._results = any_dict()
-            self._consumers = any_dict()
+            self._results = {}
+            self._consumers = {}
 
     def _execute_in_order(self, order: list[Op], op: Op) -> typing.Any:
         reqs = DomainReqs.collect(op)

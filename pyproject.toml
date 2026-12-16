@@ -18,6 +18,8 @@ dependencies = [
     "pillow>=12",
     "av>=19",
     "transformers>=5",
+    "safetensors>=0.4",
+    "huggingface-hub>=0.30",
     "tokenizers>=0.22",
     "datasets>=5",
     "captum>=0.9",
@@ -27,12 +29,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-networkx = [
-    "networkx>=3",
-    "matplotlib>=3",
+faiss = [
+    "faiss-cpu>=1",
 ]
-gym = [
-    "gymnasium>=1",
+hnswlib = [
+    "hnswlib>=0.8",
 ]
 sklearn = [
     "scikit-learn>=1",

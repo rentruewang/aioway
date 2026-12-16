@@ -7,16 +7,15 @@ import dataclasses as dcls
 import torch
 from torch import nn
 
-from aioway._utils import any_dict
 from aioway.ops import ModuleOp, Op
 
-from .rewrites import OpRewriteRule
+from .rewrites import Rewrite
 
 __all__ = ["NetMorphLinearOpDeeper"]
 
 
 @dcls.dataclass(frozen=True)
-class NetMorphLinearOpDeeper(OpRewriteRule):
+class NetMorphLinearOpDeeper(Rewrite):
     """
     Deepens `Linear -> *middle -> Linear` in an `Op` tree into
     `Linear -> *middle -> identity Linear -> *middle -> Linear`.
@@ -34,7 +33,7 @@ class NetMorphLinearOpDeeper(OpRewriteRule):
         # Right now this is 2 pass, because it's adapted from the old version.
         for op in root.post_order():
             if (chain := self._query(op)) is not None:
-                return root.replace(any_dict((op, self._map(chain))))
+                return root.replace({op: self._map(chain)})
 
         return NotImplemented
 
@@ -93,7 +92,7 @@ class _TypeChain:
 def _rebase(op: Op, dep: Op) -> Op:
     "`op` with its single dependency replaced by `dep`."
     [old] = op.__deps__
-    return op.replace(any_dict((old, dep)))
+    return op.replace({old: dep})
 
 
 def _with_module(op: ModuleOp, module: nn.Module) -> ModuleOp:

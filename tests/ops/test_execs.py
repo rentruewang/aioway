@@ -10,11 +10,9 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import Param, Sign
+from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
-    AnyDomain,
     DagOpExec,
-    Domain,
     DomainCheckOpExec,
     FuncInputOp,
     LazyCacheOpExec,
@@ -24,11 +22,10 @@ from aioway.ops import (
     ValueOp,
     direct_op_exec,
     executor,
-    float_tensor_domain,
-    int_tensor_domain,
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
+from aioway.t import AnyDomain, Domain, float_tensor_domain, int_tensor_domain
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
@@ -39,7 +36,7 @@ class SumCountOp(Op):
 
     value: int = 0
     children: list = dcls.field(default_factory=list)
-    calls: int = 0
+    calls: int = dcls.field(default=0, compare=False)
 
     @property
     @typing.override
@@ -162,7 +159,7 @@ def test_dag_error_cleans_up():
 
 
 def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=Param.build(name), domain=int_tensor_domain())
+    return FuncInputOp(param=call_param(name), domain=int_tensor_domain())
 
 
 def test_func_name():
@@ -195,7 +192,7 @@ def test_func_dedup_input():
     op = SumCountOp(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert OpFunc(op).signature == Sign.from_input_names(["x"])
+    assert OpFunc(op).signature == call_sign_from_names(["x"])
 
 
 def test_func_input_mismatch():
@@ -204,14 +201,14 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = SumCountOp(
         0,
-        [x, FuncInputOp(param=Param.build("x", default=0), domain=int_tensor_domain())],
+        [x, FuncInputOp(param=call_param("x", default=0), domain=int_tensor_domain())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
     diff_typ = SumCountOp(
-        0, [x, FuncInputOp(param=Param.build("x")), float_tensor_domain()]
+        0, [x, FuncInputOp(param=call_param("x")), float_tensor_domain()]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
@@ -243,7 +240,7 @@ def test_func_module():
     f = OpFunc(
         ModuleThunkOp(
             func=layer,
-            args=(FuncInputOp(Param.build("x"), domain=float_tensor_domain()),),
+            args=(FuncInputOp(call_param("x"), domain=float_tensor_domain()),),
             kwargs={},
         )
     )
@@ -260,4 +257,4 @@ def test_func_apply_equal_inputs():
     g = f.apply(ValueOp(1))
 
     # Every `x` is bound, so nothing is left in the signature.
-    assert g.signature == Sign.from_input_names([])
+    assert g.signature == call_sign_from_names([])

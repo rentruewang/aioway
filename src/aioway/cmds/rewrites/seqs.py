@@ -4,8 +4,9 @@
 
 from torch import nn
 
-from aioway._signs import Param
-from aioway.ops import FuncInputOp, Op, OpFunc, tensor_domain, wrap_nn_op
+from aioway._signs import call_param
+from aioway.ops import FuncInputOp, Op, OpFunc, wrap_nn_op
+from aioway.t import tensor_domain
 
 __all__ = ["unroll_sequential"]
 
@@ -17,7 +18,7 @@ def unroll_sequential(seq: nn.Sequential, /) -> OpFunc:
     Nested `nn.Sequential`s are unrolled too. Modules are shared with `seq`, not copied.
     """
 
-    input = FuncInputOp(param=Param.build("input"), domain=tensor_domain())
+    input = FuncInputOp(param=call_param("input"), domain=tensor_domain())
     return OpFunc(_unroll(seq, input))
 
 

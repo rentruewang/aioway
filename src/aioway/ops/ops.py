@@ -1,29 +1,63 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
+import contextlib as ctxl
 import dataclasses as dcls
 import functools
 import typing
 from collections import abc as cabc
 
-from aioway._pytrees import tree_leaves, tree_map_only
-from aioway._utils import AnyDict, any_dict
+import torch
 
-from .domains import Domain
+from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
+from aioway._utils import UnhashableKey
+from aioway.t import Domain, is_tensor_container
+
 lazy from .execs import executor
 
-__all__ = ["Op", "is_effect", "OpDomainMismatch", "OpReplacer"]
+__all__ = [
+    "Op",
+    "is_effect",
+    "OpDomainMismatch",
+    "OpReplacer",
+    "strict_domain_mode",
+    "strict_domain_inference",
+    "check_sub",
+]
 
 
 class OpDomainMismatch(ValueError):
     "The exception is raised by `__domain__` to signal `Op` is invalid."
 
 
-@typing.dataclass_transform()
+_strict_mode = False
+"Strict: a dep must be a sub domain. Loose: anything else is checked on run time."
+
+
+def strict_domain_mode() -> bool:
+    "Whether the domain inference is strict, see `_strict_mode`."
+
+    return _strict_mode
+
+
+@ctxl.contextmanager
+def strict_domain_inference(strict: bool = True) -> cabc.Generator[None]:
+    "Temporarily set the strict mode of the domain checks."
+
+    global _strict_mode
+
+    before, _strict_mode = _strict_mode, strict
+    try:
+        yield
+    finally:
+        _strict_mode = before
+
+
+@typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
 class _OpDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
-        _ = dcls.dataclass()(cls)
+        _ = dcls.dataclass(eq=False)(cls)
 
 
 class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
@@ -40,6 +74,11 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     __match_args__: typing.ClassVar[tuple[str, ...]]
 
+    __strict_domain__: bool = dcls.field(
+        default_factory=strict_domain_mode, init=False, compare=False, repr=False
+    )
+    "Whether built in strict mode, s.t. the static check holds regardless of the mode on run time."
+
     def __post_init__(self) -> None:
         # Instantiate the domain, also performs checks.
         _ = self.__domain__
@@ -48,7 +87,19 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         return executor()(self)
 
-    @property
+    def __eq__(self, other: typing.Any) -> bool:
+        "Compare to the other using `Op`'s specific keys."
+        if not isinstance(other, Op):
+            return NotImplemented
+
+        # Compare by type, then the spec then the fields.
+        return all(s == o for s, o in zip(self._cmp_keys(), other._cmp_keys()))
+
+    def __hash__(self) -> int:
+        "Use the key in op for comparison + the types."
+        return hash(tuple(self._cmp_keys()))
+
+    @functools.cached_property
     def __domain__(self) -> Domain:
         self._static_check_domain()
         return self._infer_domain()
@@ -65,7 +116,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
     @property
     def __deps__(self) -> tuple[Op, ...]:
         """
-        The `Op`s that this current expression depends on, each appears once.
+        The `Op`s that this current expression depends on, in field order, may repeat.
         This is found automatically by default.
         """
 
@@ -86,9 +137,9 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         if (order := self._effect_order()) is NotImplemented:
             return NotImplemented
 
-        ids = {id(dep) for dep in self.__deps__}
+        deps = set(self.__deps__)
         for edge in order:
-            if not all(id(op) in ids for op in edge):
+            if not all(op in deps for op in edge):
                 raise OpDomainMismatch(f"order edge not in deps: {edge}")
         return order
 
@@ -103,11 +154,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         """
         Check the domains of `__deps__` against `__required_domains__`.
 
-        A sub domain is a match.
-        A super domain (e.g. `ANY`) may match, checked by `DomainReqs.check` on run time.
-
-        Raises:
-            OpDomainMismatch: if neither a sub domain nor a super domain.
+        See `check_sub`.
         """
 
         deps, required = self.__deps__, self.__required_domains__
@@ -116,14 +163,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
             raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
 
         for dep, req in zip(deps, required):
-            actual = dep.__domain__
-
-            # For `<=` case, it's legal.
-            # For `>` case, need a run time check, so, not now.
-            if actual.is_sub(req) or req.is_sub(actual):
-                continue
-
-            raise OpDomainMismatch(f"expected {req}, got {actual}")
+            check_sub(dep.__domain__, req, self.__strict_domain__)
 
     @abc.abstractmethod
     def _infer_domain(self) -> Domain:
@@ -146,18 +186,47 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    def replace(self, replacement: AnyDict[Op, Op], /) -> Op:
+    def _flat_key(self):
+        """
+        Compared fields, flattened; tensors by identity.
+
+        Note that tensor containers would not exist in the flatten
+        because they are decomposed into tensors.
+        """
+
+        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
+        leaves, spec = tree_flatten(fields)
+        return spec, tuple(map(_leaf_key, leaves))
+
+    def _cmp_keys(self):
+        "The keys used for comparisons, in order. `type` first because it's cheap."
+        yield type(self)
+        yield from self._flat_key()
+
+    def replace(self, replacement: cabc.Mapping[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
 
     def post_order(self) -> cabc.Iterator[Op]:
         """
-        Get the post order traversal of `Op`.
+        Get the post order traversal of `Op`, each `Op` yielded once (by equality).
+
+        Deps come before their consumers; shared sub graphs are not revisited.
         """
 
-        for dep in self.__deps__:
-            yield from dep.post_order()
+        seen: set[Op] = set()
 
-        yield self
+        def visit(node: Op) -> cabc.Iterator[Op]:
+            if node in seen:
+                return
+
+            seen.add(node)
+
+            for dep in node.__deps__:
+                yield from visit(dep)
+
+            yield node
+
+        yield from visit(self)
 
 
 def is_effect(op: Op) -> bool:
@@ -175,10 +244,10 @@ class OpReplacer:
     the rest are kept as is. Each `Op` is visited at most once.
     """
 
-    mapping: AnyDict[Op, Op]
+    mapping: cabc.Mapping[Op, Op]
     "The `Op`s to replace, and their replacements."
 
-    seen: AnyDict[Op, Op] = dcls.field(default_factory=any_dict)
+    seen: dict[Op, Op] = dcls.field(default_factory=dict)
     "The result for each `Op` visited so far."
 
     def __call__(self, op: Op) -> Op:
@@ -229,7 +298,37 @@ class _FieldOps:
         return list(leaves())
 
 
+def _leaf_key(leaf: typing.Any) -> typing.Any:
+    if isinstance(leaf, torch.Tensor):
+        return UnhashableKey(leaf)
+
+    if is_tensor_container(leaf):
+        raise TypeError(f"Tensor container should be decomposed: {type(leaf)}")
+
+    return leaf
+
+
 def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
+
+
+def check_sub(actual: Domain, required: Domain, strict: bool) -> bool:
+    """
+    Statically check `actual` against `required`.
+
+    Returns:
+        `True` if a sub domain, `False` if not (loose only, checked on run time).
+
+    Raises:
+        OpDomainMismatch: if not a sub domain in strict mode.
+    """
+
+    if actual.is_sub(required):
+        return True
+
+    if strict:
+        raise OpDomainMismatch(f"expected {required}, got {actual}")
+
+    return False

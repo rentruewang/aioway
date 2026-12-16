@@ -5,7 +5,8 @@
 import typing
 from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, TupleDomain
+from aioway.t import AnyDomain, Domain, TupleDomain
+
 from .ops import Op
 
 __all__ = ["GatherOp"]

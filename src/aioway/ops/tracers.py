@@ -29,7 +29,7 @@ from aioway._pytrees import (
     tree_leaves_with_path,
     tree_map_only,
 )
-from aioway._signs import Param
+from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.t import (
     DecomposeAtenMode,
@@ -42,9 +42,9 @@ from aioway.t import (
     is_torch_function,
     register_module_forward_hook,
     register_module_forward_pre_hook,
+    tensor_domain,
 )
 
-from .domains import tensor_domain
 from .funcs import FuncInputOp, OpFunc
 from .ops import Op
 from .thunks import CallOp, ModuleThunkOp
@@ -149,10 +149,10 @@ class OpHist:
         (post order from `output`), so names and positions always agree.
         """
 
-        mapping: AnyDict[Op, Op] = any_dict()
+        mapping: dict[Op, Op] = {}
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = FuncInputOp(
-                param=Param.build(f"t{idx}"), domain=tensor_domain()
+                param=call_param(f"t{idx}"), domain=tensor_domain()
             )
 
         return OpFunc(self.output.replace(mapping))
@@ -160,11 +160,11 @@ class OpHist:
     def _signature_inputs(self) -> list[TensorOp]:
         "The placeholders reachable from `output`, in post order."
 
-        free = {id(placeholder) for placeholder in self.input_index.values()}
+        free = set(self.input_index.values())
         return [
             op
-            for op in _unique_post_order(self.output)
-            if isinstance(op, TensorOp) and id(op) in free
+            for op in self.output.post_order()
+            if isinstance(op, TensorOp) and op in free
         ]
 
     def _op_of(self, tensor: torch.Tensor) -> Op:
@@ -373,27 +373,3 @@ def _getter_op(op: Op, path: KeyPath) -> CallOp:
         return CallOp(func=getattr, args=(op, key.name), kwargs={})
 
     raise NotImplementedError(f"Unknown key function {key=}")
-
-
-def _unique_post_order(op: Op) -> cabc.Iterator[Op]:
-    """
-    `Op.post_order`, but each `Op` is yielded once.
-
-    First occurrences are in the same order as `Op.post_order`,
-    without revisiting shared sub graphs (traced graphs share a lot).
-    """
-
-    seen: set[int] = set()
-
-    def visit(node: Op) -> cabc.Iterator[Op]:
-        if id(node) in seen:
-            return
-
-        seen.add(id(node))
-
-        for dep in node.__deps__:
-            yield from visit(dep)
-
-        yield node
-
-    yield from visit(op)

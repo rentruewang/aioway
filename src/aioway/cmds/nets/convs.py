@@ -8,17 +8,17 @@ import torch
 from torch import nn
 
 from aioway._utils import is_list_of
-from aioway.ops import OpFunc, SeqDomain, wrap_nn_op
-from aioway.t import fake_mode
+from aioway.ops import OpFunc, wrap_nn_op
+from aioway.t import SeqDomain, fake_mode, sized_domain, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
 from .domains import family_of, range_of
-from .emitters import Emitter
+from .emitters import Emit, EmitKey
 
 __all__ = ["ImageRegressorEmitter"]
 
 
-class ImageRegressorEmitter(Emitter[SeqDomain, SeqDomain]):
+class ImageRegressorEmitter(Emit[SeqDomain, SeqDomain]):
     """
     The emitter for images -> regression.
     """
@@ -41,6 +41,12 @@ class ImageRegressorEmitter(Emitter[SeqDomain, SeqDomain]):
     def __len__(self) -> int:
         return self._size
 
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey(
+            strip_refine(sized_domain(-1, -1, -1)), strip_refine(sized_domain(-1))
+        )
+
     def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
         if family_of(observ) != "float" or range_of(observ) is None:
             return NotImplemented
@@ -49,8 +55,7 @@ class ImageRegressorEmitter(Emitter[SeqDomain, SeqDomain]):
             return NotImplemented
 
         # Observation should be [C, H, W].
-        if len(shape := observ.shape.torch()) != 3:
-            return NotImplemented
+        shape = observ.shape.torch()
 
         activation = Activation(self.activation).nn_type
 

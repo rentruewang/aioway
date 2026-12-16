@@ -6,8 +6,8 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.cmds import NetMorphLinearOpDeeper, OpRewriter, unroll_sequential
-from aioway.ops import ModuleOp, Op, OpFunc
+from aioway.cmds import NetMorphLinearOpDeeper, rewrite, unroll_sequential
+from aioway.ops import ModuleOp, Op
 
 
 def types(op: Op) -> list[type[nn.Module]]:
@@ -39,8 +39,7 @@ def test_unroll_then_deepen():
     seq = nn.Sequential(nn.Linear(4, 8), nn.ReLU(), nn.Linear(8, 4))
     x = torch.randn(2, 4)
 
-    rewritten = OpRewriter(NetMorphLinearOpDeeper())(unroll_sequential(seq).output)
-    result = OpFunc(rewritten)
+    result = rewrite(unroll_sequential(seq), using=NetMorphLinearOpDeeper())
 
     assert types(result.output) == [nn.Linear, nn.ReLU, nn.Linear, nn.ReLU, nn.Linear]
     tt.assert_close(result(x), seq(x))

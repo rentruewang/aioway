@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 import loguru as L
 
-from aioway._signs import Sign
+from aioway._signs import CallSign, call_sign_from_callable
 from aioway._utils import render_fcall_str
 
 __all__ = [
@@ -116,8 +116,8 @@ class _Cmd[**P, T]:
         return self._func
 
     @property
-    def sign(self) -> Sign:
-        return Sign.from_callable(self.func)
+    def sign(self) -> CallSign:
+        return call_sign_from_callable(self.func)
 
 
 class FuncCmd[**P, T](_Cmd[P, T]):
