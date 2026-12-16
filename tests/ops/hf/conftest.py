@@ -17,7 +17,7 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
 from aioway._utils import DictRuleList, seq_rule_list, type_rule_list
 from aioway.ops import Autos, hf_fake_mode, hf_faten_rules
-from aioway.t import fake_mode, route_faten_mode
+from aioway.t import device_mode, fake_mode, route_faten_mode
 
 B, L = 2, 8
 "Batch size, sequence length of the fake inputs."
@@ -220,7 +220,7 @@ def only_cuda() -> cabc.Iterator[torch.device]:
     "CUDA if available, else CPU. Also the default device of new tensors while active."
 
     if cuda.is_available():
-        with torch.device("cuda") as device:
+        with device_mode("cuda") as device:
             yield device
     else:
         pytest.skip("No cuda for long running tests.")
