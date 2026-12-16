@@ -43,14 +43,6 @@ def active_device() -> torch.device:
 # Memory ====
 
 
-@dcls.dataclass(frozen=True)
-class MemInfo:
-    "Free and total memory of a device, in bytes."
-
-    free: int
-    total: int
-
-
 def mem_info(device: str | torch.device | None = None) -> MemInfo:
     "`MemInfo` of `device` (default `active_device()`), whose type must be the accelerator's."
 
@@ -59,20 +51,6 @@ def mem_info(device: str | torch.device | None = None) -> MemInfo:
 
     free, total = tam.get_memory_info(device)
     return MemInfo(free, total)
-
-
-@dcls.dataclass(frozen=True)
-class MemUsage:
-    "Memory by kind, in bytes."
-
-    param: int
-    buffer: int
-    grad: int
-    act: int
-    temp: int
-    opt: int
-    other: int
-    total: int
 
 
 def peak_memory(
@@ -113,3 +91,46 @@ def would_oom(
         budget = mem_info(device).free
 
     return peak_memory(fn, *track, device=device).total > budget
+
+
+# Convenient object classes ====
+
+
+@dcls.dataclass(frozen=True)
+class MemInfo:
+    "Free and total memory of a device, in bytes."
+
+    free: int
+    "Bytes free on the device, across all processes."
+
+    total: int
+    "Bytes of the whole device."
+
+
+@dcls.dataclass(frozen=True)
+class MemUsage:
+    "Memory by kind, in bytes."
+
+    param: int
+    "`nn.Parameter`s."
+
+    buffer: int
+    "`nn.Module` buffers."
+
+    grad: int
+    "Gradients of the parameters."
+
+    act: int
+    "Tensors made in the forward pass."
+
+    temp: int
+    "Temporaries of the backward pass."
+
+    opt: int
+    "Optimizer states."
+
+    other: int
+    "Tracked tensors that fit none above."
+
+    total: int
+    "Peak of all kinds together."
