@@ -8,7 +8,7 @@ from collections import abc as cabc
 
 import torch
 from torch import nn, optim
-from torch.accelerator import memory
+from torch.accelerator import memory as tam
 
 from .faten import fake_mem_tracker
 
@@ -57,7 +57,7 @@ def mem_info(device: str | torch.device | None = None) -> MemInfo:
     if device is None:
         device = active_device()
 
-    free, total = memory.get_memory_info(device)
+    free, total = tam.get_memory_info(device)
     return MemInfo(free, total)
 
 
