@@ -42,3 +42,15 @@ def case(request: pytest.FixtureRequest) -> Case:
 def test_eq_hash(case: Case):
     assert (case.left == case.right) is case.same
     assert (hash(case.left) == hash(case.right)) is case.same
+
+
+def test_shallow_dep():
+    left, right = ValueOp(TensorOp(_T)), ValueOp(TensorOp(_T.clone()))
+    assert left != right
+    assert left.shallow == right.shallow
+
+
+def test_shallow_diff():
+    assert ValueOp(1).shallow == ValueOp(1).shallow
+    assert ValueOp(1).shallow != ValueOp(2).shallow
+    assert ValueOp(_T).shallow != TensorOp(_T).shallow

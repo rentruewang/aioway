@@ -203,6 +203,16 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield type(self)
         yield from self._flat_key()
 
+    @property
+    def shallow(self):
+        "Like `_cmp_keys`, but nested `Op`s are masked, comparing only this node."
+
+        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
+        is_op = lambda obj: isinstance(obj, Op)
+        masked = tree_map_only(Op, lambda _: _DEP, fields, is_leaf=is_op)
+        leaves, spec = tree_flatten(masked)
+        return type(self), spec, tuple(map(_leaf_key, leaves))
+
     def replace(self, replacement: cabc.Mapping[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
 
@@ -296,6 +306,10 @@ class _FieldOps:
                     yield leaf
 
         return list(leaves())
+
+
+_DEP = object()
+"Placeholder for a nested `Op` in `Op.shallow`."
 
 
 def _leaf_key(leaf: typing.Any) -> typing.Any:
