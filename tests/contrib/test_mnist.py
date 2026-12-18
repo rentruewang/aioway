@@ -5,9 +5,9 @@
 import pytest
 from torch import nn, optim
 
-from aioway.cmds import Accuracy, ColStatMetric, Eval, FitIter, Train
 from aioway.contrib.mnist import MnistDataset
 from aioway.io import WeightStore
+from aioway.ml import Accuracy, ColStatMetric, Eval, FitIter, Train
 
 
 @pytest.fixture(scope="module")

@@ -5,7 +5,8 @@ import torch
 from torch.utils import data as du
 
 from aioway.cmds import create_idx
-from aioway.io import DatasetIdxDset, FaissIdx, HnswlibIdx
+from aioway.io import DatasetIdxDset
+from aioway.ml import FaissIdx, HnswlibIdx
 from aioway.t import float_tensor_domain
 
 

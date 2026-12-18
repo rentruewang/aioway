@@ -3,7 +3,7 @@
 import torch
 from torch.utils import data as du
 
-from aioway.cmds.nets import float_list_domain, int_range_item_domain
+from aioway.cc.emits import float_list_domain, int_range_item_domain
 from aioway.io import DatasetIdxDset, IdxComposedDset, InputTargetDset
 from aioway.t import tdict_domain
 
