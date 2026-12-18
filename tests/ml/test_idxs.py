@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from aioway.io import FaissIdx, HnswlibIdx, IdxDist
+from aioway.ml import FaissIdx, HnswlibIdx, IdxDist
 
 
 @pytest.fixture(

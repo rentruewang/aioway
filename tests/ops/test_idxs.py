@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from aioway.io import FaissIdx, HnswlibIdx
+from aioway.ml import FaissIdx, HnswlibIdx
 from aioway.ops import SearchOp, TensorOp
 from aioway.t import (
     InvalidValueForDomain,

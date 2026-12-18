@@ -17,7 +17,7 @@ from aioway.t import (
 )
 
 # `aioway.io` imports `aioway.ops`.
-lazy from aioway.io import Idx
+lazy from aioway.ml import Idx
 
 from .ops import Op
 

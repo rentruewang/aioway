@@ -31,6 +31,7 @@ from aioway._pytrees import (
 )
 from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
+from aioway.ops import CallOp, FuncInputOp, ModuleThunkOp, Op, OpFunc, TensorOp
 from aioway.t import (
     DecomposeAtenMode,
     RouteFatenMode,
@@ -44,8 +45,6 @@ from aioway.t import (
     register_module_forward_pre_hook,
     tensor_domain,
 )
-
-from aioway.ops import CallOp, FuncInputOp, ModuleThunkOp, Op, OpFunc, TensorOp
 
 __all__ = [
     "OpHist",

@@ -8,7 +8,7 @@ import torch
 from torch import nn, optim
 from torch.utils import data as du
 
-from aioway.io import Dset, Idx
+from aioway.io import Dset
 from aioway.io.weights import WeightStore
 from aioway.ml import (
     CaptumAttrTask,
@@ -17,6 +17,7 @@ from aioway.ml import (
     DistillIter,
     Eval,
     FitIter,
+    Idx,
     Metric,
     Train,
 )
