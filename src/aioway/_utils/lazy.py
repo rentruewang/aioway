@@ -8,6 +8,10 @@ from collections import abc as cabc
 __all__ = ["LazyKey"]
 
 
+_END = sentinel("end")
+"Fills the shorter `LazyKey` in `==`."
+
+
 @dcls.dataclass(eq=False, slots=True)
 class LazyKey[T = typing.Any]:
     "Wraps an iterator, cached, with lazy element-wise `==` (stops at the first mismatch)."
@@ -34,7 +38,3 @@ class LazyKey[T = typing.Any]:
 
     def __hash__(self) -> int:
         return hash(tuple(self))
-
-
-_END = object()
-"Fills the shorter `LazyKey` in `==`."
