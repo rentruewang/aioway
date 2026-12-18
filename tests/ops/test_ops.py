@@ -7,6 +7,7 @@ import tensordict as td
 import torch
 
 from aioway.ops import Op, TensorOp, ValueOp
+from aioway.t import fake_mode
 
 _T = torch.zeros(3)
 _TD = td.TensorDict(a=torch.zeros(3))
@@ -54,3 +55,10 @@ def test_shallow_diff():
     assert ValueOp(1).shallow == ValueOp(1).shallow
     assert ValueOp(1).shallow != ValueOp(2).shallow
     assert ValueOp(_T).shallow != TensorOp(_T).shallow
+
+
+def test_shallow_new_tensor():
+    with fake_mode():
+        a, b = torch.zeros(3), torch.zeros(3)
+    assert TensorOp(a).shallow == TensorOp(a).shallow
+    assert TensorOp(a).shallow != TensorOp(b).shallow
