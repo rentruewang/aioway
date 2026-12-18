@@ -8,8 +8,7 @@ import torch
 from torch import nn, optim
 from torch.utils import data as du
 
-from aioway.io import Dset
-from aioway.io.weights import WeightStore
+from aioway.io import Dset, WeightStore
 from aioway.ml import (
     CaptumAttrTask,
     CaptumConceptTask,
