@@ -46,7 +46,7 @@ def iter_cmd():
     """
     Mark a function as an iterating command, like a generator function: calling it returns a `CmdIter`,
     so the caller can run one step at a time instead of all of them.
-    The function returns a `CmdIter`, i.e. an iterator with `__length_hint__`, e.g. epochs left.
+    The function returns a `CmdIter`, i.e. an iterator, e.g. a generator.
 
     Usage::
 
@@ -79,13 +79,11 @@ class Cmd[**P, T](typing.Protocol):
 
 
 class CmdIter[Y](typing.Protocol):
-    "What an `IterCmd` returns: an iterator that knows roughly how many steps are left."
+    "What an `IterCmd` returns: an iterator."
 
     def __iter__(self) -> typing.Self: ...
 
     def __next__(self) -> Y: ...
-
-    def __length_hint__(self) -> int: ...
 
 
 # wrappers ====

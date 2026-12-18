@@ -13,18 +13,20 @@ from aioway.ml import (
     CaptumAttrTask,
     CaptumConceptTask,
     CaptumInfluenceTask,
-    DistillIter,
     Eval,
-    FitIter,
+    Fit,
     Idx,
     Metric,
     Train,
 )
+from aioway.ml import distill as ml_distill
 
 from .cmds import func_cmd, iter_cmd
 
 __all__ = [
     "fit",
+    "train_model",
+    "eval_model",
     "distill",
     "create_idx",
     "explain_attr",
@@ -46,36 +48,56 @@ def fit(
     eval: Eval,
     epochs: int,
     store: WeightStore | None = None,
-) -> FitIter:
-    "Per epoch: train, eval, checkpoint. Yields the eval loss, see `FitIter`."
+) -> cabc.Iterator[float]:
+    "Per epoch: train, eval, checkpoint. Yields the eval loss, see `Fit`."
 
-    return FitIter(
-        model,
-        optimizer,
-        loss,
-        train_dset,
-        eval_dset,
-        metric,
-        train=train,
-        eval=eval,
-        epochs=epochs,
-        store=store,
+    return Fit(train, eval, epochs, store)(
+        model, optimizer, loss, train_dset, eval_dset, metric
     )
+
+
+@func_cmd()
+def train_model(
+    model: nn.Module,
+    optimizer: optim.Optimizer,
+    loss: cabc.Callable,
+    dset: Dset,
+    *,
+    batch_size: int,
+    max_grad_norm: float | None = None,
+) -> None:
+    "One epoch of training, see `Train`."
+
+    Train(batch_size, max_grad_norm=max_grad_norm)(model, optimizer, loss, dset)
+
+
+@func_cmd()
+def eval_model(
+    model: nn.Module,
+    loss: cabc.Callable,
+    dset: Dset,
+    metric: Metric | None = None,
+    *,
+    batch_size: int,
+) -> float:
+    "The mean loss over `dset`, see `Eval`."
+
+    return Eval(batch_size)(model, loss, dset, metric)
 
 
 @iter_cmd()
 def distill(
-    batches: cabc.Iterator,
+    batches: cabc.Iterable,
     teacher: nn.Module,
     student: nn.Module,
     loss_fn: nn.Module,
     optimizer: optim.Optimizer,
-) -> DistillIter:
+) -> cabc.Iterator[float]:
     """
     Knowledge distillation: train `student` to match `teacher` on `batches`. Yields the loss per batch.
     """
 
-    return DistillIter(batches, teacher, student, loss_fn, optimizer)
+    return ml_distill(batches, teacher, student, loss_fn, optimizer)
 
 
 @func_cmd()

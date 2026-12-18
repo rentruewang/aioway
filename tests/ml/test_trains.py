@@ -8,7 +8,7 @@ from torch import nn, optim
 
 from aioway.cc.emits import float_list_domain
 from aioway.io import InputTarget, InputTargetLikeDset
-from aioway.ml import Eval, FitIter, Train
+from aioway.ml import Eval, Fit, Train
 
 
 class _LinearDset(InputTargetLikeDset):
@@ -60,8 +60,6 @@ def test_loss_goes_down(train: Train):
     evaluate = Eval(batch_size=32)
 
     before = evaluate(model, loss, dset)
-    *_, after = FitIter(
-        model, optimizer, loss, dset, dset, train=train, eval=evaluate, epochs=5
-    )
+    *_, after = Fit(train, evaluate, epochs=5)(model, optimizer, loss, dset, dset)
 
     assert after < before
