@@ -7,6 +7,7 @@ from collections import abc as cabc
 
 import torch
 
+from aioway.ops import Op
 from aioway.t import (
     Domain,
     TupleDomain,
@@ -16,10 +17,7 @@ from aioway.t import (
     tuple_domain,
 )
 
-# `aioway.io` imports `aioway.ops`.
-lazy from aioway.ml import Idx
-
-from .ops import Op
+from .idxs import Idx
 
 __all__ = ["SearchOp"]
 

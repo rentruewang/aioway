@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from aioway.ml import FaissIdx, HnswlibIdx
-from aioway.ops import SearchOp, TensorOp
+from aioway.ml import FaissIdx, HnswlibIdx, SearchOp
+from aioway.ops import TensorOp
 from aioway.t import (
     InvalidValueForDomain,
     float_tensor_domain,
