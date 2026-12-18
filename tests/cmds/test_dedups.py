@@ -5,7 +5,7 @@ import tensordict as td
 import torch
 from torch import testing as tt
 
-from aioway.cc import Dedup
+from aioway.cmds import Dedup
 from aioway.io import IdxDset
 from aioway.t import NotNullDomain
 

@@ -2,4 +2,5 @@
 
 from .cc import *
 from .cmds import *
+from .dedups import *
 from .ml import *

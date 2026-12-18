@@ -1,7 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Core compiler: emitters, rewrites and plain operators."
+"Core compiler: emitters and rewrites."
 
-from .dedups import *
 from .nets import *
 from .rewrites import *

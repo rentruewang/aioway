@@ -4,14 +4,14 @@
 
 from collections import abc as cabc
 
-from aioway.cc import Dedup, Rewrite, emit
-from aioway.io import IdxDset, OpDset
+from aioway.cc import Rewrite, emit
+from aioway.io import OpDset
 from aioway.ops import OpFunc
 from aioway.t import Domain
 
-from .cmds import func_cmd, iter_cmd
+from .cmds import func_cmd
 
-__all__ = ["op_cmd", "emit_one", "rewrite", "dedup"]
+__all__ = ["op_cmd", "emit_one", "rewrite"]
 
 
 @func_cmd()
@@ -55,10 +55,3 @@ def rewrite(model: OpFunc, /, *, using: Rewrite) -> OpFunc:
         raise LookupError(f"{using} applies nowhere.")
 
     return OpFunc(output, model.__name__)
-
-
-@iter_cmd()
-def dedup(dset: IdxDset, /, *, batch_size: int) -> Dedup:
-    "`dset`'s batches without the rows seen before, see `Dedup`."
-
-    return Dedup(dset, batch_size=batch_size)

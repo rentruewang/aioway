@@ -7,9 +7,9 @@ from collections import abc as cabc
 
 from torch import nn, optim
 
-from aioway.ml.metrics import Metric
 from aioway.io import Dset
 from aioway.io.weights import WeightStore
+from aioway.ml.metrics import Metric
 
 from .loops import Eval, Train
 
