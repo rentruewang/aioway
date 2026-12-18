@@ -45,20 +45,20 @@ def test_eq_hash(case: Case):
     assert (hash(case.left) == hash(case.right)) is case.same
 
 
-def test_shallow_dep():
+def test_content_dep():
     left, right = ValueOp(TensorOp(_T)), ValueOp(TensorOp(_T.clone()))
     assert left != right
-    assert left.shallow == right.shallow
+    assert left.content == right.content
 
 
-def test_shallow_diff():
-    assert ValueOp(1).shallow == ValueOp(1).shallow
-    assert ValueOp(1).shallow != ValueOp(2).shallow
-    assert ValueOp(_T).shallow != TensorOp(_T).shallow
+def test_content_diff():
+    assert ValueOp(1).content == ValueOp(1).content
+    assert ValueOp(1).content != ValueOp(2).content
+    assert ValueOp(_T).content != TensorOp(_T).content
 
 
-def test_shallow_new_tensor():
+def test_content_new_tensor():
     with fake_mode():
         a, b = torch.zeros(3), torch.zeros(3)
-    assert TensorOp(a).shallow == TensorOp(a).shallow
-    assert TensorOp(a).shallow != TensorOp(b).shallow
+    assert TensorOp(a).content == TensorOp(a).content
+    assert TensorOp(a).content != TensorOp(b).content

@@ -10,7 +10,7 @@ from collections import abc as cabc
 import torch
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
-from aioway._utils import UnhashableKey
+from aioway._utils import LazyKey, UnhashableKey
 from aioway.t import Domain, is_tensor_container
 
 lazy from .execs import executor
@@ -92,12 +92,11 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         if not isinstance(other, Op):
             return NotImplemented
 
-        # Compare by type, then the spec then the fields.
-        return all(s == o for s, o in zip(self._cmp_keys(), other._cmp_keys()))
+        return self.key() == other.key()
 
     def __hash__(self) -> int:
         "Use the key in op for comparison + the types."
-        return hash(tuple(self._cmp_keys()))
+        return hash(self.key())
 
     @functools.cached_property
     def __domain__(self) -> Domain:
@@ -186,32 +185,31 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    def _flat_key(self):
-        """
-        Compared fields, flattened; tensors by identity.
-
-        Note that tensor containers would not exist in the flatten
-        because they are decomposed into tensors.
-        """
-
-        fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
-        leaves, spec = tree_flatten(fields)
-        return spec, tuple(map(_leaf_key, leaves))
-
-    def _cmp_keys(self):
-        "The keys used for comparisons, in order. `type` first because it's cheap."
-        yield type(self)
-        yield from self._flat_key()
-
     @property
-    def shallow(self):
-        "Like `_cmp_keys`, but nested `Op`s are masked, comparing only this node."
+    def content(self) -> LazyKey:
+        "`key` of this node only, nested `Op`s masked."
+
+        return self.key(shallow=True)
+
+    def key(self, shallow: bool = False) -> LazyKey:
+        "The keys used for comparisons, lazy. `shallow` masks nested `Op`s with `NotImplemented`."
+
+        return LazyKey(self._key(shallow))
+
+    def _key(self, shallow: bool):
+        # `type` first because it's cheap. Tensors by identity.
+        yield type(self)
 
         fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
-        is_op = lambda obj: isinstance(obj, Op)
-        masked = tree_map_only(Op, lambda _: _DEP, fields, is_leaf=is_op)
-        leaves, spec = tree_flatten(masked)
-        return type(self), spec, tuple(map(_leaf_key, leaves))
+
+        # If shallow, remove children `Op`s by replacing them with `NotImplemented`
+        if shallow:
+            is_op = lambda obj: isinstance(obj, Op)
+            fields = tree_map_only(Op, lambda _: NotImplemented, fields, is_leaf=is_op)
+
+        leaves, spec = tree_flatten(fields)
+        yield spec
+        yield from map(_leaf_key, leaves)
 
     def replace(self, replacement: cabc.Mapping[Op, Op], /) -> Op:
         return OpReplacer(mapping=replacement)(self)
@@ -306,10 +304,6 @@ class _FieldOps:
                     yield leaf
 
         return list(leaves())
-
-
-_DEP = object()
-"Placeholder for a nested `Op` in `Op.shallow`."
 
 
 def _leaf_key(leaf: typing.Any) -> typing.Any:
