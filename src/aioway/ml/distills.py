@@ -7,28 +7,13 @@ from collections import abc as cabc
 import torch
 from torch import nn, optim
 
-from aioway.cmds.cmds import CmdIter, iter_cmd
-
-__all__ = ["distill"]
-
-
-@iter_cmd()
-def distill(
-    batches: cabc.Iterator,
-    teacher: nn.Module,
-    student: nn.Module,
-    loss_fn: nn.Module,
-    optimizer: optim.Optimizer,
-) -> CmdIter[float]:
-    """
-    Knowledge distillation: train `student` to match `teacher` on `batches`. Yields the loss per batch.
-    """
-
-    return _DistillIter(batches, teacher, student, loss_fn, optimizer)
+__all__ = ["DistillIter"]
 
 
 @dcls.dataclass(eq=False)
-class _DistillIter:
+class DistillIter:
+    "Train `student` to match `teacher`, one batch per step. Yields the loss."
+
     batches: cabc.Iterator
     teacher: nn.Module
     student: nn.Module

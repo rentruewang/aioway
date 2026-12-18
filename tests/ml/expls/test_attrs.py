@@ -5,15 +5,14 @@ import torch
 from torch import nn
 from torch.utils import data as du
 
-from aioway.cmds import (
+from aioway.cmds import explain_attr, list_cmds
+from aioway.ml import (
     BuildDeepLift,
     BuildFeatureAblation,
     BuildIntegratedGradients,
     BuildKernelShap,
     BuildSaliency,
     CaptumAttrTask,
-    explain_attr,
-    list_cmds,
 )
 
 

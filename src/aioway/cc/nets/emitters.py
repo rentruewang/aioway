@@ -7,14 +7,12 @@ import typing
 from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
-from aioway.cmds.cmds import func_cmd
 from aioway.ops import OpFunc
 from aioway.t import Domain, InexactShape, strip_refine
 
 __all__ = [
     "EmitKey",
     "Emit",
-    "emit_one",
     "emit",
     "emitter_function",
 ]
@@ -23,18 +21,6 @@ _EMITTERS: dict[EmitKey, AnySet[Emit]] = {}
 "The emitters that are considered, by key."
 
 type _EmitOpFunc[O, A] = cabc.Callable[[O, A], OpFunc]
-
-
-@func_cmd()
-def emit_one(observ: Domain, action: Domain) -> OpFunc:
-    """
-    A convenient wrapper to only emit the first target found.
-    """
-
-    for func in emit(observ, action):
-        return func
-
-    raise ValueError(f"No candidate found for {observ=} and {action=}.")
 
 
 def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:

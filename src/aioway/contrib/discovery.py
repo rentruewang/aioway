@@ -8,7 +8,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.cmds.nets import float_list_domain, int_list_domain
+from aioway.cc.nets import float_list_domain, int_list_domain
 from aioway.t import (
     Domain,
     float_tensor_domain,

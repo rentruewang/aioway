@@ -8,14 +8,12 @@ import typing
 import numpy as np
 
 from aioway._pytrees import tree_map
-from aioway.cmds.cmds import iter_cmd
 from aioway.io import IdxDset
 from aioway.t import TKey
 
 __all__ = ["Dedup"]
 
 
-@iter_cmd()
 @dcls.dataclass(eq=False)
 class Dedup:
     """

@@ -6,8 +6,8 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway.cmds import Eval, FitIter, Train
-from aioway.cmds.nets import float_list_domain
+from aioway.cc.nets import float_list_domain
+from aioway.ml import Eval, FitIter, Train
 from aioway.io import InputTarget, InputTargetLikeDset
 
 

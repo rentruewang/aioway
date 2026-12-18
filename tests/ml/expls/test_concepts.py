@@ -5,7 +5,8 @@ import torch
 from torch import nn
 from torch.utils import data as du
 
-from aioway.cmds import BuildTCAV, CaptumConceptTask, explain_concept, list_cmds
+from aioway.cmds import explain_concept, list_cmds
+from aioway.ml import BuildTCAV, CaptumConceptTask
 
 
 class _Dataset(du.Dataset):

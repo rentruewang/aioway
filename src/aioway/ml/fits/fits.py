@@ -7,8 +7,7 @@ from collections import abc as cabc
 
 from torch import nn, optim
 
-from aioway.cmds.cmds import iter_cmd
-from aioway.cmds.metrics import Metric
+from aioway.ml.metrics import Metric
 from aioway.io import Dset
 from aioway.io.weights import WeightStore
 
@@ -17,7 +16,6 @@ from .loops import Eval, Train
 __all__ = ["FitIter"]
 
 
-@iter_cmd()
 @dcls.dataclass(eq=False)
 class FitIter:
     """

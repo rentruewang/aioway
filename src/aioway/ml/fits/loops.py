@@ -8,7 +8,7 @@ from rich import progress
 from torch import nn, optim
 
 from aioway._signs import call_param
-from aioway.cmds.metrics import Metric
+from aioway.ml.metrics import Metric
 from aioway.io import Dset
 from aioway.ops import (
     BackwardOp,

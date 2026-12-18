@@ -8,7 +8,7 @@ import torch
 from torch import testing as tt
 from torch.nn import functional as F
 
-from aioway.cmds import (
+from aioway.ml import (
     Accuracy,
     ColStatMetric,
     ConfusionMatrix,
@@ -25,7 +25,7 @@ from aioway.cmds import (
     SumMetric,
     VarMetric,
 )
-from aioway.cmds.metrics._utils import as_buffer
+from aioway.ml.metrics._utils import as_buffer
 from aioway.t import (
     Domain,
     InvalidValueForDomain,

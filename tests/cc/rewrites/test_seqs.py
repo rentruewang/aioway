@@ -6,7 +6,8 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.cmds import NetMorphLinearOpDeeper, rewrite, unroll_sequential
+from aioway.cc import NetMorphLinearOpDeeper, unroll_sequential
+from aioway.cmds import rewrite
 from aioway.ops import ModuleOp, Op
 
 

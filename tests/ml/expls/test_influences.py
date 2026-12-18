@@ -5,13 +5,12 @@ import torch
 from torch import nn
 from torch.utils import data as du
 
-from aioway.cmds import (
+from aioway.cmds import explain_influence, list_cmds
+from aioway.ml import (
     BuildNaiveInfluenceFunction,
     BuildTracInCP,
     BuildTracInCPFast,
     CaptumInfluenceTask,
-    explain_influence,
-    list_cmds,
 )
 
 
