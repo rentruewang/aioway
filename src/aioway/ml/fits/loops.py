@@ -29,7 +29,7 @@ from .callbacks import Callback, State
 __all__ = ["Train", "Eval"]
 
 
-# train ====
+# Train ====
 
 
 @dcls.dataclass(frozen=True)
@@ -83,7 +83,7 @@ class Train:
         return OpFunc(GatherOp((step, value)), "train_step")
 
 
-# eval ====
+# Eval ====
 
 
 @dcls.dataclass(frozen=True)

@@ -1,39 +1,28 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import dataclasses as dcls
-import operator
 from collections import abc as cabc
 
 import torch
 from torch import nn, optim
 
-__all__ = ["DistillIter"]
+__all__ = ["distill"]
 
 
-@dcls.dataclass(eq=False)
-class DistillIter:
+def distill(
+    batches: cabc.Iterable,
+    teacher: nn.Module,
+    student: nn.Module,
+    loss_fn: nn.Module,
+    optimizer: optim.Optimizer,
+) -> cabc.Generator[float]:
     "Train `student` to match `teacher`, one batch per step. Yields the loss."
 
-    batches: cabc.Iterator
-    teacher: nn.Module
-    student: nn.Module
-    loss_fn: nn.Module
-    optimizer: optim.Optimizer
-
-    def __iter__(self):
-        return self
-
-    def __next__(self) -> float:
-        batch = next(self.batches)
-
+    for batch in batches:
         with torch.no_grad():
-            expected = self.teacher(batch)
+            expected = teacher(batch)
 
-        loss = self.loss_fn(self.student(batch), expected)
-        self.optimizer.zero_grad()
+        loss = loss_fn(student(batch), expected)
+        optimizer.zero_grad()
         loss.backward()
-        self.optimizer.step()
-        return loss.item()
-
-    def __length_hint__(self) -> int:
-        return operator.length_hint(self.batches)
+        optimizer.step()
+        yield loss.item()

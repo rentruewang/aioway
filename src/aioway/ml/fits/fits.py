@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`FitIter`: the epoch loop, train, eval, then checkpoint."
+"`Fit`: the epoch loop, train, eval, then checkpoint."
 
 import dataclasses as dcls
 from collections import abc as cabc
@@ -13,48 +13,39 @@ from aioway.ml.metrics import Metric
 
 from .loops import Eval, Train
 
-__all__ = ["FitIter"]
+__all__ = ["Fit"]
 
 
-@dcls.dataclass(eq=False)
-class FitIter:
+@dcls.dataclass(frozen=True)
+class Fit:
     """
     Per epoch: `train`, then `eval`, then save a version to `store`. Yields the eval loss.
 
-    The optimizer is used as is, nothing is rebuilt in the loop.
-    `metric` is stateful, so it accumulates over epochs.
+    Like a lightning `Trainer`: the settings are fields, the model and data are call arguments.
     """
 
-    model: nn.Module
-    optimizer: optim.Optimizer
-    loss: cabc.Callable
-    train_dset: Dset
-    eval_dset: Dset
-    metric: Metric | None = None
-    _: dcls.KW_ONLY
     train: Train
     eval: Eval
     epochs: int
     store: WeightStore | None = None
     "Where to save a version each epoch, `None` for no checkpoints."
-    done: int = dcls.field(default=0, init=False)
-    "Epochs run so far."
 
-    def __iter__(self):
-        return self
+    def __call__(
+        self,
+        model: nn.Module,
+        optimizer: optim.Optimizer,
+        loss: cabc.Callable,
+        train_dset: Dset,
+        eval_dset: Dset,
+        metric: Metric | None = None,
+    ) -> cabc.Generator[float]:
+        "The optimizer is used as is. `metric` is stateful, so it accumulates over epochs."
 
-    def __next__(self) -> float:
-        if self.done >= self.epochs:
-            raise StopIteration
+        for _ in range(self.epochs):
+            self.train(model, optimizer, loss, train_dset)
+            value = self.eval(model, loss, eval_dset, metric)
 
-        self.train(self.model, self.optimizer, self.loss, self.train_dset)
-        value = self.eval(self.model, self.loss, self.eval_dset, self.metric)
+            if self.store is not None:
+                self.store.append(model)
 
-        if self.store is not None:
-            self.store.append(self.model)
-
-        self.done += 1
-        return value
-
-    def __length_hint__(self) -> int:
-        return self.epochs - self.done
+            yield value
