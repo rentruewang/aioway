@@ -2,4 +2,8 @@
 
 Like SQL, `Cmd`s are sequentially executed.
 
-The API only: thin wrappers over `aioway.cc` (core compiler) and `aioway.ml` (machine learning).
+The API: thin wrappers over the implementations.
+
+- Plain SQL-like operators (e.g. `Dedup`) go directly here.
+- Compiler (emit, rewrite, diff) goes to `aioway.cc`.
+- Machine learning (fit, distill, explain) goes to `aioway.ml`.
