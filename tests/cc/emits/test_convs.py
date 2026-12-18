@@ -2,7 +2,7 @@
 
 import torch
 
-from aioway.cc.nets import (
+from aioway.cc.emits import (
     ImageRegressorEmitter,
     float_list_domain,
     float_range_list_domain,

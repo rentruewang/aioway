@@ -6,7 +6,7 @@ import tensordict as td
 from torchvision import datasets as tvdsets
 from torchvision.transforms import v2 as tvt
 
-from aioway.cc.nets import float_range_list_domain, int_range_item_domain
+from aioway.cc.emits import float_range_list_domain, int_range_item_domain
 from aioway.io import InputTarget, InputTargetLikeDset
 from aioway.t import ItemDomain, SeqDomain
 

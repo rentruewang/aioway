@@ -4,7 +4,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.cc.nets import float_list_domain, int_list_domain
+from aioway.cc.emits import float_list_domain, int_list_domain
 from aioway.contrib.discovery import batch_domain, iter_domain
 from aioway.t import float_tensor_domain, int_tensor_domain, sized_domain, tdict_domain
 

@@ -2,5 +2,5 @@
 
 "Core compiler: emitters and rewrites."
 
-from .nets import *
+from .emits import *
 from .rewrites import *
