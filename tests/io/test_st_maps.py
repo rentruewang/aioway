@@ -7,7 +7,7 @@ import torch
 from safetensors import torch as st_torch
 from torch import nn
 
-from aioway.ops import MapInit, ModuleRebuilder, SafetensorsMap
+from aioway.io import MapInit, ModuleRebuilder, SafetensorsMap
 
 
 def _build():

@@ -45,10 +45,7 @@ from aioway.t import (
     tensor_domain,
 )
 
-from .funcs import FuncInputOp, OpFunc
-from .ops import Op
-from .thunks import CallOp, ModuleThunkOp
-from .vars import TensorOp
+from aioway.ops import CallOp, FuncInputOp, ModuleThunkOp, Op, OpFunc, TensorOp
 
 __all__ = [
     "OpHist",

@@ -8,7 +8,7 @@ import pathlib
 import tensordict as td
 from torch import nn
 
-from aioway.ops import MemmapInit, NoInit
+from .rebuilds import MemmapInit, NoInit
 
 __all__ = ["WeightStore"]
 

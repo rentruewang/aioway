@@ -5,7 +5,7 @@ import tensordict as td
 import torch
 from torch import nn
 
-from aioway.ops import InitError, MapInit, ModuleRebuilder, NnInit, TDictInit
+from aioway.io import InitError, MapInit, ModuleRebuilder, NnInit, TDictInit
 
 
 @pytest.fixture

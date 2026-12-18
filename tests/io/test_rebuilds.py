@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode, is_fake
 
-from aioway.ops import InitError, ModuleRebuilder, NnInit, NoInit
+from aioway.io import InitError, ModuleRebuilder, NnInit, NoInit
 
 
 class Tied(nn.Module):

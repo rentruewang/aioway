@@ -7,13 +7,8 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import (
-    TensorOp,
-    TorchFuncOpDag,
-    ValueOp,
-    fake_aten_op_dag,
-    track_module_ops,
-)
+from aioway.cc import TorchFuncOpDag, fake_aten_op_dag, track_module_ops
+from aioway.ops import TensorOp, ValueOp
 from aioway.ops._utils import exec_nested_ops
 from aioway.t import fake_mode, is_aten_op
 
