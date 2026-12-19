@@ -9,7 +9,7 @@ import torch
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import Domain, NotNullDomain, t_map_leaves
+from aioway.t import NotNullTSpec, TSpec, t_map_leaves
 
 from .dsets import IdxDset, SinkDset
 
@@ -27,9 +27,9 @@ class ChunkDset(IdxDset, SinkDset):
     but a chunk here is a pytree of them.
     """
 
-    def __init__(self, chunks: list, domain: Domain) -> None:
+    def __init__(self, chunks: list, tspec: TSpec) -> None:
         self._chunks = chunks
-        self._domain = domain
+        self._tspec = tspec
         self._ends = np.cumsum([_cont_len(c) for c in chunks])
 
     def __len__(self) -> int:
@@ -49,8 +49,8 @@ class ChunkDset(IdxDset, SinkDset):
         return DEFAULT_COLLATE([self[int(i)] for i in index])
 
     @property
-    def __domain__(self) -> Domain:
-        return self._domain
+    def __tspec__(self) -> TSpec:
+        return self._tspec
 
     def extend(self, batch, /) -> None:
         self._chunks.append(batch)
@@ -98,16 +98,16 @@ class OpDset(IdxDset):
             return self.func.output()
 
     @property
-    def __domain__(self) -> Domain:
-        domain = self.func.output.__domain__
-        assert domain.is_sub(NotNullDomain())
-        return domain
+    def __tspec__(self) -> TSpec:
+        tspec = self.func.output.__tspec__
+        assert tspec.is_sub(NotNullTSpec())
+        return tspec
 
     def materialize(self, batch_size: int) -> IdxDset:
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        sink = ChunkDset([], self.__domain__)
+        sink = ChunkDset([], self.__tspec__)
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
             # On cpu to prevent oom.

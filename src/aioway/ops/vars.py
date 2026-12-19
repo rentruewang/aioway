@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 import torch
 
-from aioway.t import Domain, ItemDomain, NotNullDomain, tensor_domain
+from aioway.t import ItemTSpec, NotNullTSpec, TSpec, tensor_tspec
 
 from .ops import Op
 
@@ -22,12 +22,12 @@ class ValueOp[T](Op[T]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return NotNullDomain()
+    def _infer_tspec(self) -> TSpec:
+        return NotNullTSpec()
 
     @typing.override
     def execute(self) -> T:
@@ -51,12 +51,12 @@ class TensorOp(Op[torch.Tensor]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> ItemDomain:
-        return tensor_domain()
+    def _infer_tspec(self) -> ItemTSpec:
+        return tensor_tspec()
 
     @typing.override
     def execute(self) -> torch.Tensor:

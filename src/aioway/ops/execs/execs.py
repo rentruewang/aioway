@@ -9,15 +9,15 @@ from collections import abc as cabc
 
 from aioway.ops.ops import Op
 
-from .reqs import DomainReqs
+from .reqs import TSpecReqs
 
 __all__ = [
     "OpExec",
     "executor",
     "set_executor",
     "direct_op_exec",
-    "disable_domain_checks",
-    "DomainCheckOpExec",
+    "disable_tspec_checks",
+    "TSpecCheckOpExec",
 ]
 
 
@@ -57,17 +57,17 @@ def direct_op_exec(op: Op) -> typing.Any:
 
 
 @ctxl.contextmanager
-def disable_domain_checks() -> cabc.Generator[None]:
-    "Temporarily execute with `direct_op_exec`, without the run time domain checks."
+def disable_tspec_checks() -> cabc.Generator[None]:
+    "Temporarily execute with `direct_op_exec`, without the run time tspec checks."
 
     with set_executor(direct_op_exec):
         yield
 
 
 @dcls.dataclass
-class DomainCheckOpExec(OpExec):
+class TSpecCheckOpExec(OpExec):
     """
-    Checks each result against its domain, and what its consumers require of it.
+    Checks each result against its tspec, and what its consumers require of it.
 
     The requirements are collected on the outermost call, and reused by the nested ones.
     """
@@ -75,7 +75,7 @@ class DomainCheckOpExec(OpExec):
     fallback: OpExec = dcls.field(default_factory=executor)
     "Executes the `Op`s."
 
-    reqs: DomainReqs = dcls.field(default_factory=DomainReqs, init=False, repr=False)
+    reqs: TSpecReqs = dcls.field(default_factory=TSpecReqs, init=False, repr=False)
     "The requirements during an evaluation."
 
     def __call__(self, op: Op) -> typing.Any:
@@ -87,11 +87,11 @@ class DomainCheckOpExec(OpExec):
 
     @ctxl.contextmanager
     def collect_reqs(self, op: Op):
-        self.reqs = DomainReqs.collect(op)
+        self.reqs = TSpecReqs.collect(op)
         try:
             yield
         finally:
-            self.reqs = DomainReqs()
+            self.reqs = TSpecReqs()
 
     def _checked(self, op: Op) -> typing.Any:
         result = self.fallback(op)
@@ -99,4 +99,4 @@ class DomainCheckOpExec(OpExec):
         return result
 
 
-_op_exec: OpExec = DomainCheckOpExec(fallback=direct_op_exec)
+_op_exec: OpExec = TSpecCheckOpExec(fallback=direct_op_exec)

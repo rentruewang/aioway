@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`Extends`: the base of every covariantly compared domain field. Only `is_sub`."
+"`Extends`: the base of every covariantly compared tspec field. Only `is_sub`."
 
 import abc
 import dataclasses as dcls
@@ -8,7 +8,7 @@ import enum
 import typing
 from collections import abc as cabc
 
-lazy from .domains import Domain
+lazy from .tspecs import TSpec
 
 __all__ = [
     "ABCEnumMeta",
@@ -57,17 +57,17 @@ class SearchExtends(Extends, metaclass=abc.ABCMeta):
 class ComposedSearchExtends(SearchExtends):
     "Different type: `SearchExtends`. Same type: field by field."
 
-    def _is_sub(self, domain: typing.Any, /) -> bool:
+    def _is_sub(self, tspec: typing.Any, /) -> bool:
         # If type is not equal, must be a super type.
-        if type(self) is not type(domain):
-            return super()._is_sub(domain)
+        if type(self) is not type(tspec):
+            return super()._is_sub(tspec)
 
         # Type is equal. E.g. `list[Image] <= list[Any]`.
         # Drop the container, compare if `Image <= Any`.
         # Same keys, every field is an `Extends`, compared with `is_sub`.
-        assert isinstance(self, Domain), "Mix into a `Domain`."
-        ours = self.__domain_fields__
-        theirs = domain.__domain_fields__
+        assert isinstance(self, TSpec), "Mix into a `TSpec`."
+        ours = self.__tspec_fields__
+        theirs = tspec.__tspec_fields__
 
         if ours.keys() != theirs.keys():
             return False
@@ -75,9 +75,9 @@ class ComposedSearchExtends(SearchExtends):
         return all(val.is_sub(theirs[key]) for key, val in ours.items())
 
     @typing.override
-    def _extends_bases(self) -> cabc.Sequence[Domain]:
+    def _extends_bases(self) -> cabc.Sequence[TSpec]:
         """
-        The immediate base types that this base `Domain` extends.
+        The immediate base types that this base `TSpec` extends.
 
         For example, an `Image` is a `Grid`.
         """
@@ -91,7 +91,7 @@ class ABCEnumMeta(abc.ABCMeta, enum.EnumType):
 
 @dcls.dataclass(frozen=True)
 class TypeReq(Extends):
-    "A Python class as a domain field: under = `issubclass`."
+    "A Python class as a tspec field: under = `issubclass`."
 
     cls: type
 
@@ -115,13 +115,13 @@ class _RefineDclsMixin:
 
 class Refine(Extends, _RefineDclsMixin):
     """
-    Value facts that narrow a domain, e.g. `AudioRefine(sample_rate=16000)`, a dtype, a range.
-    This is the value part of a dependent type (which `Domain`s are).
+    Value facts that narrow a tspec, e.g. `AudioRefine(sample_rate=16000)`, a dtype, a range.
+    This is the value part of a dependent type (which `TSpec`s are).
 
     Refine uses `==` as `is_sub`.
 
     Named after refinement types (`{x: T | P(x)}`: a base type plus a predicate on its values),
-    as the domain is the base type and this is the predicate. Alternatives rejected:
+    as the tspec is the base type and this is the predicate. Alternatives rejected:
     `Meta` (vague), `Param` (clashes with torch `nn.Parameter`), `Tag` / `Label` (read as
     descriptive, ignored by compare), `Ref` (reads as reference), `Index` (jargon).
     """
@@ -142,7 +142,7 @@ class Refine(Extends, _RefineDclsMixin):
 
 @dcls.dataclass(frozen=True)
 class Refines(Extends):
-    "A domain's refines, at most one per type. Under `other` if it has all of `other`'s."
+    "A tspec's refines, at most one per type. Under `other` if it has all of `other`'s."
 
     items: frozendict[type[Refine], Refine] = frozendict()
 

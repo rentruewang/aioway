@@ -14,15 +14,15 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
-from .domains import (
-    AnyDomain,
-    Domain,
-    InvalidValueForDomain,
-    KindDomain,
+from .tspecs import (
+    AnyTSpec,
+    TSpec,
+    InvalidValueForTSpec,
+    KindTSpec,
 )
 from .extends import ABCEnumMeta, Refine, SearchExtends
 
-__all__ = ["AxisOrdering", "LengthRefine", "ListKindDomain", "SeqDomain"]
+__all__ = ["AxisOrdering", "LengthRefine", "ListKindTSpec", "SeqTSpec"]
 
 
 class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
@@ -56,14 +56,14 @@ class LengthRefine(Refine):
     length: int
 
 
-class ListKindDomain(KindDomain):
+class ListKindTSpec(KindTSpec):
     """
     Shared by seq and set: `inner[length]`, one list dim at `-ndim`. Length from `LengthRefine`, else any.
     Checks dim `-ndim`, then `inner` on one element (dim removed, batch kept): recursive from the end.
     """
 
-    inner: Domain = AnyDomain()
-    "The domain of each element. `AnyDomain` = any element."
+    inner: TSpec = AnyTSpec()
+    "The tspec of each element. `AnyTSpec` = any element."
 
     @property
     def length(self) -> int:
@@ -75,16 +75,16 @@ class ListKindDomain(KindDomain):
     @property
     def shape_glob(self) -> ShapeGlob:
         inner_dims = (
-            self.inner.shape_glob.dims if isinstance(self.inner, KindDomain) else ()
+            self.inner.shape_glob.dims if isinstance(self.inner, KindTSpec) else ()
         )
         return ShapeGlob((self.length, *inner_dims))
 
-    def _peel(self) -> KindDomain | None:
-        return self.inner if isinstance(self.inner, KindDomain) else None
+    def _peel(self) -> KindTSpec | None:
+        return self.inner if isinstance(self.inner, KindTSpec) else None
 
     def check_type(self, obj, /) -> None:
         if not isinstance(obj, torch.Tensor) and not td.is_tensor_collection(obj):
-            raise InvalidValueForDomain(
+            raise InvalidValueForTSpec(
                 f"expected a tensor or tensordict, got {type(obj)=}"
             )
 
@@ -92,7 +92,7 @@ class ListKindDomain(KindDomain):
         ndim = self.ndim
 
         if len(dims) < ndim:
-            raise InvalidValueForDomain(f"needs {ndim} dims, got {dims}")
+            raise InvalidValueForTSpec(f"needs {ndim} dims, got {dims}")
 
         self._check_length(dims[-ndim])
 
@@ -107,10 +107,10 @@ class ListKindDomain(KindDomain):
 
     def _check_length(self, length: int) -> None:
         if self.length != -1 and length != self.length:
-            raise InvalidValueForDomain(f"length {length}, expected {self.length}")
+            raise InvalidValueForTSpec(f"length {length}, expected {self.length}")
 
 
-class SeqDomain(ListKindDomain):
+class SeqTSpec(ListKindTSpec):
     "Ordered `inner[length]`."
 
     ordering: AxisOrdering = dcls.field(default=AxisOrdering.PLAIN, kw_only=True)

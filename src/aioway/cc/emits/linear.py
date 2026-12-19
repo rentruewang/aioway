@@ -3,11 +3,11 @@
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import ItemDomain, SeqDomain, sized_domain, strip_refine
+from aioway.t import ItemTSpec, SeqTSpec, sized_tspec, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
-from .domains import family_of, range_of
 from .emitters import Emit, EmitKey, emitter_function
+from .tspecs import family_of, range_of
 
 __all__ = [
     "linear_regression",
@@ -16,10 +16,8 @@ __all__ = [
 ]
 
 
-@emitter_function(
-    EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
-)
-def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
+@emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
+def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> OpFunc:
     """
     `Linear` from float to float.
     """
@@ -31,7 +29,7 @@ def linear_regression(observ: SeqDomain, action: SeqDomain) -> OpFunc:
     return OpFunc(linear_tree(observ_op(), in_shape, out_shape))
 
 
-class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
+class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
     "Emits a classification head."
 
     emitter: Emit
@@ -39,9 +37,9 @@ class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey(strip_refine(sized_domain(-1)), strip_refine(ItemDomain()))
+        return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(ItemTSpec()))
 
-    def emit(self, observ: SeqDomain, action: ItemDomain, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: ItemTSpec, /) -> OpFunc:
         rng = range_of(action)
 
         if family_of(action) != "int" or rng is None:
@@ -59,7 +57,7 @@ class ClfLogitHead(Emit[SeqDomain, ItemDomain]):
         return OpFunc(wrap_nn_op(nn.Linear(in_features, action_count), flat))
 
 
-class _MlpEmitter(Emit[SeqDomain, SeqDomain]):
+class _MlpEmitter(Emit[SeqTSpec, SeqTSpec]):
     """
     Emits an MLP.
     """
@@ -82,9 +80,9 @@ class MlpEmitter(_MlpEmitter):
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
+        return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1)))
 
-    def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
         if family_of(observ) != "float" or family_of(action) != "float":
             return NotImplemented
 

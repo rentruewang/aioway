@@ -9,16 +9,16 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain, fake_mode, sized_domain, strip_refine
+from aioway.t import SeqTSpec, fake_mode, sized_tspec, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
-from .domains import family_of, range_of
 from .emitters import Emit, EmitKey
+from .tspecs import family_of, range_of
 
 __all__ = ["ImageRegressorEmitter"]
 
 
-class ImageRegressorEmitter(Emit[SeqDomain, SeqDomain]):
+class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
     """
     The emitter for images -> regression.
     """
@@ -44,10 +44,10 @@ class ImageRegressorEmitter(Emit[SeqDomain, SeqDomain]):
     @property
     def key(self) -> EmitKey:
         return EmitKey(
-            strip_refine(sized_domain(-1, -1, -1)), strip_refine(sized_domain(-1))
+            strip_refine(sized_tspec(-1, -1, -1)), strip_refine(sized_tspec(-1))
         )
 
-    def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
         if family_of(observ) != "float" or range_of(observ) is None:
             return NotImplemented
 

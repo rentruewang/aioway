@@ -59,7 +59,7 @@ def is_tensor_container(obj: object) -> bool:
 def is_tensor_or_none_container(obj: object) -> bool:
     """
     If `obj` is a tensor container, or a pytree whose leaves are tensors or `None`.
-    `None` itself is not, it belongs to `UnitDomain`.
+    `None` itself is not, it belongs to `UnitTSpec`.
     """
 
     if obj is None:

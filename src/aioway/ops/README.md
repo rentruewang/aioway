@@ -1,7 +1,7 @@
 # `Op`s
 
 `aioway.ops` are first order operations on tensors (`aioway.t`).
-Domains (`aioway.t.domains`) are the types / signatures of `Op`s.
+TSpecs (`aioway.t.tspecs`) are the types / signatures of `Op`s.
 
 Like SQL, `Op`s are trees that only exist on RHS.
 
@@ -26,22 +26,22 @@ but since there is no way we know statically if this is the first call without a
 as the graph can be reassembled quickly and not all the executors use schedulers,
 it's best to keep a signle entry point `__call__` and keep the lookup part dynamic.
 
-# Domain checks
+# TSpec checks
 
-Each `Op` declares `__required_domains__`, the `Domain` it requires of each of `__deps__`.
+Each `Op` declares `__required_tspecs__`, the `TSpec` it requires of each of `__deps__`.
 
-On creation, `_static_check_domain` compares each dependency's `__domain__` to the requirement:
+On creation, `_static_check_tspec` compares each dependency's `__tspec__` to the requirement:
 
-1. A sub domain (`<=`) is valid.
-2. A super domain (`>`) may be valid, so it's checked on run time.
-3. Otherwise, `OpDomainMismatch` is raised.
+1. A sub tspec (`<=`) is valid.
+2. A super tspec (`>`) may be valid, so it's checked on run time.
+3. Otherwise, `OpTSpecMismatch` is raised.
 
 Case 2 is checked on run time, in 2 passes:
 
-1. `DomainReqs.collect` collects, for each producer `Op`,
+1. `TSpecReqs.collect` collects, for each producer `Op`,
    what its consumers require of it (case 2 only).
-2. `DomainReqs.check` checks a producer's result against its own `__domain__`,
+2. `TSpecReqs.check` checks a producer's result against its own `__tspec__`,
    and every requirement collected for it, right after it's executed.
 
-`DomainCheckOpExec` does both, and is the default executor.
-Use `disable_domain_checks` to execute without them.
+`TSpecCheckOpExec` does both, and is the default executor.
+Use `disable_tspec_checks` to execute without them.

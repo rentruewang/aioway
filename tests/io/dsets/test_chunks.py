@@ -7,7 +7,7 @@ import torch
 from torch import testing as tt
 
 from aioway.io import ChunkDset
-from aioway.t import NotNullDomain
+from aioway.t import NotNullTSpec
 
 
 def _chunks() -> list[torch.Tensor]:
@@ -17,7 +17,7 @@ def _chunks() -> list[torch.Tensor]:
 
 @pytest.fixture
 def dset() -> ChunkDset:
-    return ChunkDset(_chunks(), NotNullDomain())
+    return ChunkDset(_chunks(), NotNullTSpec())
 
 
 def test_len(dset: ChunkDset):
@@ -42,7 +42,7 @@ def test_getitems_across_chunks(dset: ChunkDset):
 
 def test_tuple_container():
     chunks = [(c, c * 10) for c in _chunks()]
-    dset = ChunkDset(chunks, NotNullDomain())
+    dset = ChunkDset(chunks, NotNullTSpec())
     out = dset.__getitems__(np.array([1, 5]))
     assert isinstance(out, tuple)
     tt.assert_close(out, (torch.tensor([1.0, 5.0]), torch.tensor([10.0, 50.0])))
@@ -50,7 +50,7 @@ def test_tuple_container():
 
 def test_tensordict_container():
     chunks = [td.TensorDict(a=c, batch_size=[len(c)]) for c in _chunks()]
-    dset = ChunkDset(chunks, NotNullDomain())
+    dset = ChunkDset(chunks, NotNullTSpec())
     out = dset.__getitems__(np.array([6, 1, 4]))
 
     # Batch size works.
@@ -58,5 +58,5 @@ def test_tensordict_container():
     tt.assert_close(out["a"], torch.tensor([6.0, 1.0, 4.0]))
 
 
-def test_domain(dset: ChunkDset):
-    assert dset.__domain__ == NotNullDomain()
+def test_tspec(dset: ChunkDset):
+    assert dset.__tspec__ == NotNullTSpec()

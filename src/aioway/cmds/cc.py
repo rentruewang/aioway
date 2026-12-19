@@ -7,7 +7,7 @@ from collections import abc as cabc
 from aioway.cc import Rewrite, emit
 from aioway.io import OpDset
 from aioway.ops import OpFunc
-from aioway.t import Domain
+from aioway.t import TSpec
 
 from .cmds import func_cmd
 
@@ -32,7 +32,7 @@ def op_cmd(func: OpFunc) -> cabc.Callable[..., OpDset]:
 
 
 @func_cmd()
-def emit_one(observ: Domain, action: Domain) -> OpFunc:
+def emit_one(observ: TSpec, action: TSpec) -> OpFunc:
     """
     A convenient wrapper to only emit the first target found.
     """

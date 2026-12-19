@@ -7,7 +7,7 @@ from torch import testing as tt
 
 from aioway.cmds import dedup
 from aioway.io import IdxDset
-from aioway.t import NotNullDomain
+from aioway.t import NotNullTSpec
 
 
 class _Rows(IdxDset):
@@ -26,8 +26,8 @@ class _Rows(IdxDset):
         return self.data[torch.as_tensor(idx)]
 
     @property
-    def __domain__(self):
-        return NotNullDomain()
+    def __tspec__(self):
+        return NotNullTSpec()
 
 
 @pytest.fixture

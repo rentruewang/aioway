@@ -9,12 +9,12 @@ import torch
 
 from aioway.ops import Op
 from aioway.t import (
-    Domain,
-    TupleDomain,
-    float_tensor_domain,
-    int_tensor_domain,
-    sized_domain,
-    tuple_domain,
+    TSpec,
+    TupleTSpec,
+    float_tensor_tspec,
+    int_tensor_tspec,
+    sized_tspec,
+    tuple_tspec,
 )
 
 from .idxs import Idx
@@ -39,14 +39,14 @@ class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [sized_domain(self.idx.dim, inner=float_tensor_domain())]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [sized_tspec(self.idx.dim, inner=float_tensor_tspec())]
 
     @typing.override
-    def _infer_domain(self) -> TupleDomain:
-        return tuple_domain(
-            sized_domain(self.k, inner=float_tensor_domain()),
-            sized_domain(self.k, inner=int_tensor_domain()),
+    def _infer_tspec(self) -> TupleTSpec:
+        return tuple_tspec(
+            sized_tspec(self.k, inner=float_tensor_tspec()),
+            sized_tspec(self.k, inner=int_tensor_tspec()),
         )
 
     @typing.override

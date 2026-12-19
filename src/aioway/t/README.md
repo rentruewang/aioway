@@ -7,9 +7,9 @@ This package contains utilities for anything related to a single batch of volati
 ## `T` prefix = homogeneous tensor container
 
 - **`T*`**: decomposes to only tensors, stored homogeneously: items share batch dims, can be batched / stacked.
-  E.g. `TensorDictBase`, `TensorClass`, `TSet`, `TNode`, `TDictList`, `TCat`; domains `TDictDomain`, `TClassDomain`.
+  E.g. `TensorDictBase`, `TensorClass`, `TSet`, `TNode`, `TDictList`, `TCat`; tspecs `TDictTSpec`, `TClassTSpec`.
 - **No `T`**: loose collection, a plain tuple / dict of tensors. NOT homogeneous, not even the same batch.
-  Domains `TupleDomain`, `DictDomain` (under `CollectionDomain`).
+  TSpecs `TupleTSpec`, `DictTSpec` (under `CollectionTSpec`).
 
 ## `TCat`
 

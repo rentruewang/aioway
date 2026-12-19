@@ -6,9 +6,9 @@ import functools as ft
 from collections import abc as cabc
 
 from aioway._pytrees import tree_map_only
-from aioway.t import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
+from aioway.t import TSpec, float_tensor_tspec, int_tensor_tspec, tensor_tspec
 
-from .ops import Op, OpDomainMismatch
+from .ops import Op, OpTSpecMismatch
 
 __all__ = [
     "require_op",
@@ -20,39 +20,39 @@ __all__ = [
 
 
 def require_op(
-    op: Op, domain: Domain, check: cabc.Callable[[Op], None] = lambda _: None
+    op: Op, tspec: TSpec, check: cabc.Callable[[Op], None] = lambda _: None
 ) -> None:
     """
-    Check `op`'s domain against `domain`.
+    Check `op`'s tspec against `tspec`.
 
-    A sub domain is a match, `check` is then performed on `op`.
-    A super domain (e.g. `ANY`) may match, not known yet, so nothing is done.
+    A sub tspec is a match, `check` is then performed on `op`.
+    A super tspec (e.g. `ANY`) may match, not known yet, so nothing is done.
 
     Raises:
-        OpDomainMismatch: if neither a sub domain nor a super domain.
+        OpTSpecMismatch: if neither a sub tspec nor a super tspec.
     """
 
-    actual = op.__domain__
+    actual = op.__tspec__
 
-    # Checks are run if the domain is what we wanted.
-    if actual.is_sub(domain):
+    # Checks are run if the tspec is what we wanted.
+    if actual.is_sub(tspec):
         check(op)
         return
 
     # Super type is broader, give it a pass.
-    if domain.is_sub(actual):
+    if tspec.is_sub(actual):
         return
 
-    raise OpDomainMismatch(f"expected {domain}, got {actual}")
+    raise OpTSpecMismatch(f"expected {tspec}, got {actual}")
 
 
-require_tensor_op = ft.partial(require_op, domain=tensor_domain())
+require_tensor_op = ft.partial(require_op, tspec=tensor_tspec())
 "Any tensor."
 
-require_float_op = ft.partial(require_op, domain=float_tensor_domain())
+require_float_op = ft.partial(require_op, tspec=float_tensor_tspec())
 "A float tensor."
 
-require_int_op = ft.partial(require_op, domain=int_tensor_domain())
+require_int_op = ft.partial(require_op, tspec=int_tensor_tspec())
 "An int tensor."
 
 

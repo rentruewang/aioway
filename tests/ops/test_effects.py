@@ -6,7 +6,7 @@ from torch import nn, optim
 from torch import testing as tt
 
 from aioway.ops import BackwardOp, CallOp, StepOp, TensorOp, TrainStepOp
-from aioway.t import UnitDomain
+from aioway.t import UnitTSpec
 
 
 @pytest.fixture
@@ -67,6 +67,6 @@ def test_effects_are_unit(model):
     opt = optim.SGD(model.parameters(), lr=0.1)
     backward = BackwardOp(loss_of(model), model)
 
-    assert backward.__domain__ == UnitDomain()
-    assert StepOp(backward, opt).__domain__ == UnitDomain()
-    assert TrainStepOp(loss_of(model), model, opt).__domain__ == UnitDomain()
+    assert backward.__tspec__ == UnitTSpec()
+    assert StepOp(backward, opt).__tspec__ == UnitTSpec()
+    assert TrainStepOp(loss_of(model), model, opt).__tspec__ == UnitTSpec()

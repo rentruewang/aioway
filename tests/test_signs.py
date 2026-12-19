@@ -25,9 +25,9 @@ from aioway._signs import (
     call_sign_from_callable,
     call_sign_from_names,
 )
-from aioway._signs.domains import DomainBoundArgs, domain_param, domain_sign
+from aioway._signs.tspecs import TSpecBoundArgs, tspec_param, tspec_sign
 from aioway.ops import nn_forward_sign
-from aioway.t import AnyDomain, tensor_domain
+from aioway.t import AnyTSpec, tensor_tspec
 
 
 def _add_i(a: int, b: int) -> int:
@@ -414,29 +414,29 @@ class TestParam:
 
 def test_kinds():
     # `Any`: the wrong kinds are caught by the type check, here by the run time check.
-    dom: typing.Any = AnyDomain()
+    dom: typing.Any = AnyTSpec()
     typ: typing.Any = int
 
     assert call_param("x", annotation=typ).annotation is int
-    assert domain_param("x", annotation=dom).annotation is dom
+    assert tspec_param("x", annotation=dom).annotation is dom
 
     with pytest.raises(TypeError):
         call_param("x", annotation=dom)
 
     with pytest.raises(TypeError):
-        domain_param("x", annotation=typ)
+        tspec_param("x", annotation=typ)
 
-    assert isinstance(domain_sign().bind(), DomainBoundArgs)
+    assert isinstance(tspec_sign().bind(), TSpecBoundArgs)
 
 
-def test_domain_inspect():
-    any_, tensor = AnyDomain(), tensor_domain()
+def test_tspec_inspect():
+    any_, tensor = AnyTSpec(), tensor_tspec()
 
-    param = domain_param("x", annotation=any_)
+    param = tspec_param("x", annotation=any_)
     assert param.to_inspect().annotation is inspect.Parameter.empty
-    assert param != domain_param("x", annotation=tensor)
+    assert param != tspec_param("x", annotation=tensor)
 
-    sign = domain_sign([param], return_annotation=any_)
+    sign = tspec_sign([param], return_annotation=any_)
     assert sign.to_inspect().return_annotation is inspect.Signature.empty
-    assert sign != domain_sign([param], return_annotation=tensor)
-    assert sign != domain_sign([domain_param("x", annotation=tensor)])
+    assert sign != tspec_sign([param], return_annotation=tensor)
+    assert sign != tspec_sign([tspec_param("x", annotation=tensor)])

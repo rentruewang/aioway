@@ -8,7 +8,7 @@ from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
 from aioway.ops import OpFunc
-from aioway.t import Domain, InexactShape, strip_refine
+from aioway.t import InexactShape, TSpec, strip_refine
 
 __all__ = [
     "EmitKey",
@@ -23,7 +23,7 @@ _EMITTERS: dict[EmitKey, AnySet[Emit]] = {}
 type _EmitOpFunc[O, A] = cabc.Callable[[O, A], OpFunc]
 
 
-def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
+def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[OpFunc]:
     """
     Emit some candidates based on the given spaces.
     """
@@ -39,8 +39,8 @@ def emit(observ: Domain, action: Domain, /) -> cabc.Generator[OpFunc]:
 class EmitKey:
     "`(observ, action)` without values (`strip_value`)."
 
-    observ: Domain
-    action: Domain
+    observ: TSpec
+    action: TSpec
 
     def __post_init__(self) -> None:
         if self.observ != strip_refine(self.observ):
@@ -61,12 +61,12 @@ class _EmitterDclsMixin:
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
+class Emit[O: TSpec, A: TSpec](_EmitterDclsMixin, abc.ABC):
     """
     The base class for `Emit`s.
 
-    `key` is the domains it takes,
-    other domains get `NotImplemented` without calling `emit`.
+    `key` is the tspecs it takes,
+    other tspecs get `NotImplemented` without calling `emit`.
     """
 
     @typing.final
@@ -74,7 +74,7 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
         self._validate()
 
     @typing.final
-    def __call__(self, observ: Domain, action: Domain, /) -> OpFunc:
+    def __call__(self, observ: TSpec, action: TSpec, /) -> OpFunc:
         if EmitKey(strip_refine(observ), strip_refine(action)) != self.key:
             return NotImplemented
 
@@ -87,14 +87,14 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
     @property
     @abc.abstractmethod
     def key(self) -> EmitKey:
-        "The domains taken, without values."
+        "The tspecs taken, without values."
 
         raise NotImplementedError
 
     @abc.abstractmethod
     def emit(self, observ: O, action: A, /) -> OpFunc:
         """
-        Emit for the domains in the annotations.
+        Emit for the tspecs in the annotations.
         Return `NotImplemented` if they are still not supported.
         """
 
@@ -119,12 +119,12 @@ class Emit[O: Domain, A: Domain](_EmitterDclsMixin, abc.ABC):
             emitters.discard(self)
 
 
-class _FuncEmitter[O: Domain, A: Domain](Emit[O, A]):
+class _FuncEmitter[O: TSpec, A: TSpec](Emit[O, A]):
     "The emitter function."
 
     function: _EmitOpFunc[O, A]
     """
-    The function to wrap, its annotations are the domains taken.
+    The function to wrap, its annotations are the tspecs taken.
     """
 
     function_key: EmitKey
@@ -138,7 +138,7 @@ class _FuncEmitter[O: Domain, A: Domain](Emit[O, A]):
         return self.function(observ, action)
 
 
-def emitter_function[O: Domain, A: Domain](
+def emitter_function[O: TSpec, A: TSpec](
     key: EmitKey, /
 ) -> cabc.Callable[[_EmitOpFunc[O, A]], Emit[O, A]]:
     "The decorator function to wrap a function as an `Emit` under `key`."

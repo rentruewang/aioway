@@ -19,7 +19,7 @@ __all__ = ["dedup"]
 def dedup(dset: IdxDset, /, *, batch_size: int) -> cabc.Generator[typing.Any]:
     """
     Yields `dset`'s batches without the rows seen before, the first one wins.
-    Same `__domain__` as `dset`. One step is one source batch, maybe empty.
+    Same `__tspec__` as `dset`. One step is one source batch, maybe empty.
 
     Only the hashes and indices are kept, on a hash hit the earlier rows are fetched again.
     """

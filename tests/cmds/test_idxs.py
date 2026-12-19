@@ -7,7 +7,7 @@ from torch.utils import data as du
 from aioway.cmds import create_idx
 from aioway.io import DatasetIdxDset
 from aioway.ml import FaissIdx, HnswlibIdx
-from aioway.t import float_tensor_domain
+from aioway.t import float_tensor_tspec
 
 
 class _Rows(du.Dataset):
@@ -35,7 +35,7 @@ def cls(request):
 
 def test_create(cls):
     x = torch.randn(10, 4)
-    dset = DatasetIdxDset(_Rows(x), float_tensor_domain(), collate_fn=lambda b: b)
+    dset = DatasetIdxDset(_Rows(x), float_tensor_tspec(), collate_fn=lambda b: b)
     idx = create_idx(cls(4), dset, batch_size=3)
     assert len(idx) == 10
     _, i = idx.search(x, 1)

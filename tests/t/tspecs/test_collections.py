@@ -8,21 +8,21 @@ import torch
 
 from aioway.ops import GatherOp, Op, TensorOp
 from aioway.t import (
-    NotNullDomain,
-    TupleDomain,
-    UnitDomain,
-    dict_domain,
-    float_tensor_domain,
-    int_range_domain,
-    int_tensor_domain,
-    tuple_domain,
+    NotNullTSpec,
+    TupleTSpec,
+    UnitTSpec,
+    dict_tspec,
+    float_tensor_tspec,
+    int_range_tspec,
+    int_tensor_tspec,
+    tuple_tspec,
 )
 
-F, I = float_tensor_domain(), int_tensor_domain()
+F, I = float_tensor_tspec(), int_tensor_tspec()
 
 
 def test_tuple_ok():
-    assert (torch.rand(2), torch.arange(3)) in tuple_domain(F, I)
+    assert (torch.rand(2), torch.arange(3)) in tuple_tspec(F, I)
 
 
 @pytest.mark.parametrize(
@@ -34,7 +34,7 @@ def test_tuple_ok():
     ],
 )
 def test_tuple_bad(obj):
-    assert obj not in tuple_domain(F, I)
+    assert obj not in tuple_tspec(F, I)
 
 
 @pytest.mark.parametrize(
@@ -46,7 +46,7 @@ def test_tuple_bad(obj):
     ],
 )
 def test_dict_ok(obj):
-    assert obj in dict_domain({"a": F}, optional={"b": I})
+    assert obj in dict_tspec({"a": F}, optional={"b": I})
 
 
 @pytest.mark.parametrize(
@@ -58,26 +58,26 @@ def test_dict_ok(obj):
     ],
 )
 def test_dict_bad(obj):
-    assert obj not in dict_domain({"a": F}, optional={"b": I})
+    assert obj not in dict_tspec({"a": F}, optional={"b": I})
 
 
 def test_sub():
-    assert tuple_domain(int_range_domain(0, 9)).is_sub(tuple_domain(I))
-    assert tuple_domain(I).is_sub(NotNullDomain())
-    assert not tuple_domain(I).is_sub(tuple_domain(I, I))
-    assert not dict_domain({"a": F}).is_sub(dict_domain({"b": F}))
+    assert tuple_tspec(int_range_tspec(0, 9)).is_sub(tuple_tspec(I))
+    assert tuple_tspec(I).is_sub(NotNullTSpec())
+    assert not tuple_tspec(I).is_sub(tuple_tspec(I, I))
+    assert not dict_tspec({"a": F}).is_sub(dict_tspec({"b": F}))
 
 
 class Noop(Op):
     @property
-    def __required_domains__(self) -> cabc.Sequence[typing.Any]:
+    def __required_tspecs__(self) -> cabc.Sequence[typing.Any]:
         return []
 
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         return ()
 
-    def _infer_domain(self) -> UnitDomain:
-        return UnitDomain()
+    def _infer_tspec(self) -> UnitTSpec:
+        return UnitTSpec()
 
     def execute(self) -> None:
         return None
@@ -85,6 +85,6 @@ class Noop(Op):
 
 def test_gather():
     pure = TensorOp(torch.rand(2))
-    assert isinstance(GatherOp((pure, pure)).__domain__, TupleDomain)
+    assert isinstance(GatherOp((pure, pure)).__tspec__, TupleTSpec)
     assert GatherOp((pure, pure)).__pure__
     assert not GatherOp((pure, Noop())).__pure__

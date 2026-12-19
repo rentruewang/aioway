@@ -1,9 +1,9 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"All domain classes: bases, the 4 kinds (item, seq, set, tree), loose collections, logic (and / or / not). Outside core: utility functions."
+"All tspec classes: bases, the 4 kinds (item, seq, set, tree), loose collections, logic (and / or / not). Outside core: utility functions."
 
 from .collections import *
-from .domains import *
+from .tspecs import *
 from .extends import *
 from .items import *
 from .logics import *

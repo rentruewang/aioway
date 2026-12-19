@@ -4,16 +4,16 @@ import dataclasses as dcls
 import typing
 
 from aioway.ops.ops import Op, check_sub
-from aioway.t import Domain
+from aioway.t import TSpec
 
-__all__ = ["DomainReqs"]
+__all__ = ["TSpecReqs"]
 
 
 @dcls.dataclass(frozen=True)
-class DomainReqs:
+class TSpecReqs:
     "Producer -> what its consumers require of it, where only a run time check can tell."
 
-    reqs: dict[Op, list[Domain]] = dcls.field(default_factory=dict)
+    reqs: dict[Op, list[TSpec]] = dcls.field(default_factory=dict)
     "The requirements of each producer `Op`."
 
     def __bool__(self) -> bool:
@@ -23,7 +23,7 @@ class DomainReqs:
     def collect(cls, root: Op) -> typing.Self:
         "Collect the requirements of every producer under `root`."
 
-        reqs: dict[Op, list[Domain]] = {}
+        reqs: dict[Op, list[TSpec]] = {}
         seen_consumers: set[Op] = set()
 
         for consumer in root.post_order():
@@ -31,17 +31,17 @@ class DomainReqs:
             if consumer in seen_consumers:
                 continue
 
-            # If built in strict mode: every dep is a sub domain,
+            # If built in strict mode: every dep is a sub tspec,
             # so the value is already checked by self, no need to check again by req.
-            if consumer.__strict_domain__:
+            if consumer.__strict_tspec__:
                 continue
 
             seen_consumers.add(consumer)
 
-            for producer, req in zip(consumer.__deps__, consumer.__required_domains__):
-                # When in loose mode, if the output domain is already a sub type of requirement,
+            for producer, req in zip(consumer.__deps__, consumer.__required_tspecs__):
+                # When in loose mode, if the output tspec is already a sub type of requirement,
                 # no need to perform checks (because it would also satisfy strict mode).
-                if check_sub(producer.__domain__, req, strict=False):
+                if check_sub(producer.__tspec__, req, strict=False):
                     continue
 
                 if producer not in reqs:
@@ -52,9 +52,9 @@ class DomainReqs:
         return cls(reqs)
 
     def check(self, op: Op, result) -> None:
-        "Check `result` of `op` against its domain, and what its consumers require of it."
+        "Check `result` of `op` against its tspec, and what its consumers require of it."
 
-        op.__domain__.check(result)
+        op.__tspec__.check(result)
 
         if op not in self.reqs:
             return

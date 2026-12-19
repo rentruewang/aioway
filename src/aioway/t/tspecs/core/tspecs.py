@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Domain are a set of common 'type's we support."
+"TSpec are a set of common 'type's we support."
 
 import abc
 import dataclasses as dcls
@@ -12,67 +12,67 @@ from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 from aioway.t.overrides import has_real
 
 from .extends import ComposedSearchExtends, Extends, Refines
-lazy from .logics import AndDomain, NotDomain, OrDomain
+lazy from .logics import AndTSpec, NotTSpec, OrTSpec
 
 __all__ = [
-    "Domain",
-    "InvalidValueForDomain",
-    "NotNullDomain",
+    "TSpec",
+    "InvalidValueForTSpec",
+    "NotNullTSpec",
     "ShapeMixin",
-    "KindDomain",
-    "UnitDomain",
-    "AnyDomain",
+    "KindTSpec",
+    "UnitTSpec",
+    "AnyTSpec",
 ]
 
 
-class InvalidValueForDomain(ValueError):
+class InvalidValueForTSpec(ValueError):
     """
     This error is raised if the value is not accepted.
     """
 
 
 @typing.dataclass_transform(frozen_default=True, field_specifiers=(dcls.field,))
-class _DomainDclsMixin:
+class _TSpecDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
+class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
     """
-    The base type for `Domain`s.
+    The base type for `TSpec`s.
 
-    A `Domain` in `aioway` reprsents a batch of data,
+    A `TSpec` in `aioway` reprsents a batch of data,
     describing how it behaves and how we can interact with it.
 
     For instance, images, videos, texts, trees etc.
     """
 
-    def __and__(self, other: Domain, /) -> Domain:
-        "Valid for both, see `AndDomain`."
+    def __and__(self, other: TSpec, /) -> TSpec:
+        "Valid for both, see `AndTSpec`."
 
-        return AndDomain(_flatten(AndDomain, self) + _flatten(AndDomain, other))
+        return AndTSpec(_flatten(AndTSpec, self) + _flatten(AndTSpec, other))
 
-    def __or__(self, other: Domain, /) -> Domain:
-        "Valid for either, see `OrDomain`."
+    def __or__(self, other: TSpec, /) -> TSpec:
+        "Valid for either, see `OrTSpec`."
 
-        return OrDomain(_flatten(OrDomain, self) + _flatten(OrDomain, other))
+        return OrTSpec(_flatten(OrTSpec, self) + _flatten(OrTSpec, other))
 
-    def __invert__(self) -> Domain:
-        "Valid if this rejects it, see `NotDomain`."
+    def __invert__(self) -> TSpec:
+        "Valid if this rejects it, see `NotTSpec`."
 
-        return NotDomain(self)
+        return NotTSpec(self)
 
     def __contains__(self, value: T) -> bool:
         try:
             self.check(value)
-        except InvalidValueForDomain:
+        except InvalidValueForTSpec:
             return False
         else:
             return True
 
     @property
-    def __domain_fields__(self) -> cabc.Mapping[str, typing.Any]:
+    def __tspec_fields__(self) -> cabc.Mapping[str, typing.Any]:
         """
         The fields used for covariance comparison (type args).
 
@@ -81,17 +81,17 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
         return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
 
-    def _is_sub(self, domain: typing.Any, /) -> bool:
-        "Strict sub domain. Default: only under `AnyDomain`, the top."
+    def _is_sub(self, tspec: typing.Any, /) -> bool:
+        "Strict sub tspec. Default: only under `AnyTSpec`, the top."
 
-        return isinstance(domain, AnyDomain)
+        return isinstance(tspec, AnyTSpec)
 
     @typing.final
     def check(self, obj: T, /) -> None:
         """
         Check if `obj` is valid: `check_type`, then `check_data` if `obj` has real values.
 
-        Raises `InvalidValueForDomain` if not. Override `check_type` / `check_data`, not this.
+        Raises `InvalidValueForTSpec` if not. Override `check_type` / `check_data`, not this.
         """
 
         self.check_type(obj)
@@ -105,7 +105,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
         """
 
         if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForDomain(
+            raise InvalidValueForTSpec(
                 f"Not a tensor or none container: {type(obj)=}."
             )
 
@@ -116,7 +116,7 @@ class Domain[T = typing.Any](Extends, _DomainDclsMixin, abc.ABC):
 
 
 class ShapeMixin:
-    "Shape related methods of a `Domain`, for tensor containers. E.g. `UnitDomain` has no shape."
+    "Shape related methods of a `TSpec`, for tensor containers. E.g. `UnitTSpec` has no shape."
 
     @property
     def shape_glob(self) -> ShapeGlob:
@@ -160,7 +160,7 @@ class ShapeMixin:
         raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
 
 
-class NotNullDomain(ShapeMixin, Domain):
+class NotNullTSpec(ShapeMixin, TSpec):
     "Any tensor container (no `None`s)."
 
     def __str__(self) -> str:
@@ -170,7 +170,7 @@ class NotNullDomain(ShapeMixin, Domain):
         _check_tensors(obj)
 
 
-class KindDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T]):
+class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
     """
     The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
     Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
@@ -188,22 +188,22 @@ class KindDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T]):
     def check_type(self, obj: T, /) -> None:
         _check_tensors(obj)
 
-    def _peel(self) -> KindDomain | None:
+    def _peel(self) -> KindTSpec | None:
         "The level inside, if this level can leak into the batch (seq / set)."
 
         return None
 
-    def _is_sub(self, domain: typing.Any, /) -> bool:
-        if isinstance(domain, AnyDomain) or type(domain) is NotNullDomain:
+    def _is_sub(self, tspec: typing.Any, /) -> bool:
+        if isinstance(tspec, AnyTSpec) or type(tspec) is NotNullTSpec:
             return True
 
-        if not isinstance(domain, KindDomain):
+        if not isinstance(tspec, KindTSpec):
             return False
 
         # Don't compare the first few dimensions.
         # It's treated as batch in this check.
-        ours: KindDomain | None = self
-        while ours is not None and ours.ndim > domain.ndim:
+        ours: KindTSpec | None = self
+        while ours is not None and ours.ndim > tspec.ndim:
             ours = ours._peel()
 
         # Fewer dims, cannot be sub.
@@ -211,7 +211,7 @@ class KindDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T]):
             return False
 
         # More dims, compare inner / fields.
-        return ours == domain or super()._is_sub(domain)
+        return ours == tspec or super()._is_sub(tspec)
 
     def check_type(self, obj: T, /) -> None:
         super().check_type(obj)
@@ -222,9 +222,9 @@ class KindDomain[T = typing.Any](ComposedSearchExtends, ShapeMixin, Domain[T]):
         self.refine.check_data(obj)
 
 
-class UnitDomain(Domain[None]):
+class UnitTSpec(TSpec[None]):
     """
-    Only `None`. The domain of effect `Op`s, which only have effects.
+    Only `None`. The tspec of effect `Op`s, which only have effects.
     """
 
     def __str__(self) -> str:
@@ -232,15 +232,15 @@ class UnitDomain(Domain[None]):
 
     def check_type(self, obj: None, /) -> None:
         if obj is not None:
-            raise InvalidValueForDomain(f"Expected None, got {type(obj)=}.")
+            raise InvalidValueForTSpec(f"Expected None, got {type(obj)=}.")
 
 
-# Some other domain implementations ====
+# Some other tspec implementations ====
 
 
-class AnyDomain(Domain):
+class AnyTSpec(TSpec):
     """
-    Accepts any value. The top of the `Domain` hierarchy.
+    Accepts any value. The top of the `TSpec` hierarchy.
     """
 
     def __str__(self) -> str:
@@ -249,14 +249,14 @@ class AnyDomain(Domain):
 
 def _check_tensors(obj: typing.Any) -> None:
     if not is_tensor_container(obj):
-        raise InvalidValueForDomain(f"Not a tensor container: {type(obj)=}.")
+        raise InvalidValueForTSpec(f"Not a tensor container: {type(obj)=}.")
 
 
-def _flatten(cls: type[AndDomain | OrDomain], domain: typing.Any) -> tuple[Domain, ...]:
+def _flatten(cls: type[AndTSpec | OrTSpec], tspec: typing.Any) -> tuple[TSpec, ...]:
     "`(a & b) & c` -> parts `(a, b, c)`, same for `|`, at any depth."
 
-    if type(domain) is not cls:
-        assert isinstance(domain, Domain)
-        return (domain,)
+    if type(tspec) is not cls:
+        assert isinstance(tspec, TSpec)
+        return (tspec,)
 
-    return tuple(part for d in domain.domains for part in _flatten(cls, d))
+    return tuple(part for d in tspec.tspecs for part in _flatten(cls, d))
