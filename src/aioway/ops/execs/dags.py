@@ -106,7 +106,7 @@ class LazyCacheOpExec(OpExec):
 
 class DagSchedule(typing.Protocol):
     """
-    Orders the `Thunk`s under an `Thunk` (inclusive) for `DagOpExec`.
+    Orders the `Thunk`s under a `Thunk` (inclusive) for `DagOpExec`.
 
     Each `Thunk` appears once, after all of its dependencies.
     """
@@ -147,7 +147,7 @@ def _topo_sort(op: Thunk) -> list[Thunk]:
 @dcls.dataclass
 class DagOpExec(OpExec):
     """
-    Executes the DAG under an `Thunk` in the order given by `schedule`.
+    Executes the DAG under a `Thunk` in the order given by `schedule`.
 
     Each `Thunk.execute` is called exactly once, in order.
 

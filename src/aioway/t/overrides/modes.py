@@ -46,7 +46,7 @@ def dispatches() -> ModeStack[TorchDispMode]:
 
 class ModeCall[**P = ..., T = typing.Any]:
     """
-    `ModeCall` is a basic `Thunk` used by the modes to store a function call,
+    `ModeCall` is a captured function call (func, args, kwargs) used by the modes,
     s.t. overriding can have more elegant function signature.
     """
 
@@ -173,10 +173,10 @@ class Mode[T: ModeCall = ModeCall, V = object](abc.ABC):
             yield self
 
     @abc.abstractmethod
-    def run(self, thunk: T, /) -> V:
+    def run(self, call: T, /) -> V:
         """
-        The overriding function that customizes `thunk()`.
-        Calling `thunk()` should run the next `Mode.run` until the `STACK` is exhausted,
+        The overriding function that customizes `call()`.
+        Calling `call()` should run the next `Mode.run` until the `STACK` is exhausted,
         """
 
         raise NotImplementedError
@@ -247,7 +247,7 @@ class ModeStack[T: Mode[typing.Any, typing.Any]](Stack[T]):
 @typing.final
 class TorchFuncCall[**P = ...](ModeCall):
     """
-    `TorchFuncCall` is the thunk capturing the function calls initiated by `torch`.
+    `TorchFuncCall` is the call capturing the function calls initiated by `torch`.
 
     The `func` here are `torch.*` or `torch.Tensor` operators.
     """
@@ -287,7 +287,7 @@ class TorchFuncCall[**P = ...](ModeCall):
 @typing.final
 class TorchDispCall(ModeCall):
     """
-    `TorchDispCall` is the thunk capturing the function calls initiated by `torch`.
+    `TorchDispCall` is the call capturing the function calls initiated by `torch`.
     This is by default what a null-op `__torch_dispatch__` would call.
 
     The `func` here are `torch.ops.aten.*` operators.
@@ -329,8 +329,8 @@ class _TorchFuncModeCtx(ModeCtx[TorchFuncCall], overrides.TorchFunctionMode):
 
     @typing.override
     def _impl(self, func, types, args, kwargs) -> object:
-        thunk = TorchFuncCall(func, types, *args, **kwargs)
-        return self.mode.run(thunk)
+        call = TorchFuncCall(func, types, *args, **kwargs)
+        return self.mode.run(call)
 
 
 @typing.final
@@ -350,8 +350,8 @@ class _TorchDispModeCtx(ModeCtx[TorchDispCall], pyd.TorchDispatchMode):
     @typing.override
     def _impl(self, func, types, args, kwargs) -> object:
         _ = types
-        thunk = TorchDispCall(func, *args, **kwargs)
-        return self.mode.run(thunk)
+        call = TorchDispCall(func, *args, **kwargs)
+        return self.mode.run(call)
 
 
 @dcls.dataclass

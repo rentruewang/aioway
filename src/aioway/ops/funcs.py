@@ -83,7 +83,7 @@ class OpFunc:
         Apply the function onto some `Thunk`s, merging into a bigger expression tree.
 
         Accepts the same signature as the `__call__` method, with `Thunk`s or values.
-        An `Thunk` is checked statically (`check_sub`), a value is checked and wrapped in `ValueThunk`.
+        A `Thunk` is checked statically (`check_sub`), a value is checked and wrapped in `ValueThunk`.
         """
 
         bound = self.signature.bind(*args, **kwargs)

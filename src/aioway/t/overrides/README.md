@@ -26,7 +26,7 @@ Due to the way it's implemented (a stack that gets "borrowed from" every recursi
 a `Mode` is meant to be used cooperatively.
 
 If you are done with your customization in the mode's `run` function,
-you should call the default implementation (`thunk()`).
+you should call the default implementation (`call()`).
 This way, it gives the next mode a chance to do its own customization.
 
 A `Mode` works cooperatively, when active, all the `Mode`s in the active stack should be executed,

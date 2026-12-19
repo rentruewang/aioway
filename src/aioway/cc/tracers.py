@@ -1,7 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 """
-Tracers that record torch calls as an `Thunk` graph.
+Tracers that record torch calls as a `Thunk` graph.
 
 Each recorded call becomes a `CallThunk` / `ModuleCallThunk`,
 whose tensor arguments are replaced by the `Thunk`s that produced them.
@@ -69,7 +69,7 @@ __all__ = [
 @dcls.dataclass
 class OpHist:
     """
-    The history of calls, linked by tensors into an `Thunk` graph.
+    The history of calls, linked by tensors into a `Thunk` graph.
 
     Shared by the torch call tracers and the module tracer.
     """
@@ -191,18 +191,18 @@ class OpHist:
 class _TorchCallOpDag(OpHist, abc.ABC):
     "The base class for torch functions or dispatches."
 
-    def run(self, thunk):
-        result = thunk()
+    def run(self, call):
+        result = call()
 
         # Only track the function if it is point of interest.
-        if self._track_thunk(thunk.func):
-            thunk_op = self.thunk(CallThunk, thunk.func, thunk.args, thunk.kwargs)
+        if self._track_call(call.func):
+            thunk_op = self.thunk(CallThunk, call.func, call.args, call.kwargs)
             self.append(thunk_op, result)
 
         return result
 
     @abc.abstractmethod
-    def _track_thunk(self, func) -> bool:
+    def _track_call(self, func) -> bool:
         raise NotImplementedError
 
 
@@ -213,7 +213,7 @@ class TorchFuncOpDag(_TorchCallOpDag, TorchFuncMode):
     The DAG for `__torch_function__` calls.
     """
 
-    def _track_thunk(self, func) -> bool:
+    def _track_call(self, func) -> bool:
         return is_torch_function(func) or is_tensor_method(func)
 
 
@@ -226,7 +226,7 @@ class _AtenOpDag(_TorchCallOpDag, TorchDispMode):
     Will only track `aten` ops, others are discarded.
     """
 
-    def _track_thunk(self, func) -> bool:
+    def _track_call(self, func) -> bool:
         return is_aten_op(func)
 
 

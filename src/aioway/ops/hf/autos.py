@@ -37,11 +37,11 @@ def hf_faten_rules() -> SeqRuleList[TorchDispCall, object]:
     return seq_rule_list((_is_bool_item, lambda _: next(alt)), *FATEN_RULES.rules())
 
 
-def _is_bool_item(thunk: TorchDispCall) -> bool:
-    if thunk.func is not torch.ops.aten._local_scalar_dense.default:
+def _is_bool_item(call: TorchDispCall) -> bool:
+    if call.func is not torch.ops.aten._local_scalar_dense.default:
         return False
 
-    (x,) = thunk.args
+    (x,) = call.args
     return x.dtype == torch.bool
 
 

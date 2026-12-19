@@ -75,7 +75,7 @@ class TestUnary:
 
 
 class _TypedTensorThunk(Thunk[torch.Tensor]):
-    "A tensor with a given tspec, standing in for an `Thunk` whose tspec is specific."
+    "A tensor with a given tspec, standing in for a `Thunk` whose tspec is specific."
 
     tensor: torch.Tensor
     tspec: ItemTSpec

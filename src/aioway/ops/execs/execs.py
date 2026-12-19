@@ -44,7 +44,7 @@ def set_executor[O: OpExec](executor: O) -> cabc.Generator[O]:
 
 class OpExec[T = typing.Any](typing.Protocol):
     """
-    This is the executor responsible for executing an `Thunk`.
+    This is the executor responsible for executing a `Thunk`.
     It does so by recursively executing its dependencies.
     """
 

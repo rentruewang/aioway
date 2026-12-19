@@ -17,7 +17,7 @@ __all__ = ["NetMorphLinearOpDeeper"]
 @dcls.dataclass(frozen=True)
 class NetMorphLinearOpDeeper(Rewrite):
     """
-    Deepens `Linear -> *middle -> Linear` in an `Thunk` tree into
+    Deepens `Linear -> *middle -> Linear` in a `Thunk` tree into
     `Linear -> *middle -> identity Linear -> *middle -> Linear`.
 
     Like `NetMorphLinearSeqDeeper`, but on `ModuleThunk`s.

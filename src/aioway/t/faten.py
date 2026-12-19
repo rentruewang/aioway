@@ -35,26 +35,26 @@ aten = torch.ops.aten
 # Rules ====
 
 FATEN_RULES: SeqRuleList[TorchDispCall, object] = seq_rule_list()
-"Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
+"Data dependent op -> data independent worst case. The first rule that `handles` the call wins."
 
 
-def _thunk_is_func(op: _ops.OpOverload) -> cabc.Callable[[TorchDispCall], bool]:
-    return lambda thunk: thunk.func is op
+def _call_is_func(op: _ops.OpOverload) -> cabc.Callable[[TorchDispCall], bool]:
+    return lambda call: call.func is op
 
 
-def _is_bool_index(thunk: TorchDispCall) -> bool:
-    if thunk.func is not aten.index.Tensor:
+def _is_bool_index(call: TorchDispCall) -> bool:
+    if call.func is not aten.index.Tensor:
         return False
 
-    _, indices = thunk.args
+    _, indices = call.args
     return any(i is not None and i.dtype == torch.bool for i in indices)
 
 
 @FATEN_RULES.register(_is_bool_index)
-def _index(thunk: TorchDispCall) -> torch.Tensor:
+def _index(call: TorchDispCall) -> torch.Tensor:
     # Boolean masks are data dependent. Worst case: every element is selected,
     # i.e. a `k` dim mask is `k` long indices, each of the mask's `numel`.
-    x, indices = thunk.args
+    x, indices = call.args
     out: list[torch.Tensor | None] = []
 
     for index in indices:
@@ -66,17 +66,17 @@ def _index(thunk: TorchDispCall) -> torch.Tensor:
     return aten.index.Tensor(x, out)
 
 
-@FATEN_RULES.register(_thunk_is_func(aten.nonzero.default))
-def _nonzero(thunk: TorchDispCall) -> torch.Tensor:
+@FATEN_RULES.register(_call_is_func(aten.nonzero.default))
+def _nonzero(call: TorchDispCall) -> torch.Tensor:
     # Data dependent. Worst case: every element is nonzero.
-    (x,) = thunk.args
+    (x,) = call.args
     return x.new_empty((x.numel(), x.ndim), dtype=torch.long)
 
 
-@FATEN_RULES.register(_thunk_is_func(aten._unique2.default))
-def _unique2(thunk: TorchDispCall) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+@FATEN_RULES.register(_call_is_func(aten._unique2.default))
+def _unique2(call: TorchDispCall) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     # Data dependent. Worst case: every element is distinct.
-    return _unique2_worst(*thunk.args, **thunk.kwargs)
+    return _unique2_worst(*call.args, **call.kwargs)
 
 
 def _unique2_worst(
@@ -90,25 +90,25 @@ def _unique2_worst(
     )
 
 
-def _is_repeat_interleave(thunk: TorchDispCall) -> bool:
+def _is_repeat_interleave(call: TorchDispCall) -> bool:
     # Data dependent only without `output_size`.
     return (
-        _thunk_is_func(aten.repeat_interleave.Tensor)(thunk)
-        and thunk.kwargs.get("output_size") is None
+        _call_is_func(aten.repeat_interleave.Tensor)(call)
+        and call.kwargs.get("output_size") is None
     )
 
 
 @FATEN_RULES.register(_is_repeat_interleave)
-def _repeat_interleave(thunk: TorchDispCall) -> torch.Tensor:
+def _repeat_interleave(call: TorchDispCall) -> torch.Tensor:
     # Data dependent. Placeholder: each repeated once, like `.item()`'s one.
-    [repeats] = thunk.args
+    [repeats] = call.args
     return repeats.new_empty(repeats.numel())
 
 
-@FATEN_RULES.register(_thunk_is_func(aten._local_scalar_dense.default))
-def _local_scalar_dense(thunk: TorchDispCall) -> bool | int | float | complex:
+@FATEN_RULES.register(_call_is_func(aten._local_scalar_dense.default))
+def _local_scalar_dense(call: TorchDispCall) -> bool | int | float | complex:
     # `.item()` is data dependent. Placeholder: one of the dtype (zero breaks division).
-    (x,) = thunk.args
+    (x,) = call.args
 
     if x.dtype == torch.bool:
         return True
@@ -141,15 +141,15 @@ class RouteFatenMode(TorchDispMode):
     "Default a copy of `FATEN_RULES`, s.t. modifying a mode's rules keeps the global."
 
     @typing.override
-    def run(self, thunk: TorchDispCall) -> object:
+    def run(self, call: TorchDispCall) -> object:
         try:
-            if (out := self.rules(thunk)) is not None:
+            if (out := self.rules(call)) is not None:
                 return out
 
-            return thunk()
+            return call()
         except Exception as e:
-            L.logger.error("{} raises an error.", thunk)
-            raise RuntimeError(f"{thunk!r}") from e
+            L.logger.error("{} raises an error.", call)
+            raise RuntimeError(f"{call!r}") from e
 
 
 @ctxl.contextmanager
