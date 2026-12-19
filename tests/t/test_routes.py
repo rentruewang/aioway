@@ -8,8 +8,8 @@ from torch import nn
 
 from aioway.t import (
     DecomposeAtenMode,
+    TorchDispCall,
     TorchDispMode,
-    TorchDispThunk,
     fake_mode,
     is_aten_op,
     is_core_aten_op,
@@ -26,7 +26,7 @@ class _NonCoreSpy(TorchDispMode):
         return len(self.seen)
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
+    def run(self, thunk: TorchDispCall) -> object:
         if is_aten_op(thunk.func) and not is_core_aten_op(thunk.func):
             self.seen.add(thunk.func)
         return thunk()

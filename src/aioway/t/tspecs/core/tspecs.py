@@ -222,7 +222,7 @@ class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
 
 class UnitTSpec(TSpec[None]):
     """
-    Only `None`. The tspec of effect `Op`s, which only have effects.
+    Only `None`. The tspec of effect `Thunk`s, which only have effects.
     """
 
     def __str__(self) -> str:

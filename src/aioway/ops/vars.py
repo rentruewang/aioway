@@ -7,14 +7,14 @@ import torch
 
 from aioway.t import ItemTSpec, NotNullTSpec, TSpec, tensor_tspec
 
-from .ops import Op
+from .ops import Thunk
 
-__all__ = ["ValueOp", "TensorOp"]
+__all__ = ["ValueThunk", "TensorThunk"]
 
 
-class ValueOp[T](Op[T]):
+class ValueThunk[T](Thunk[T]):
     """
-    The `Op` that wraps any value.
+    The `Thunk` that wraps any value.
     """
 
     value: T
@@ -39,14 +39,14 @@ class ValueOp[T](Op[T]):
         return ()
 
 
-class TensorOp(Op[torch.Tensor]):
+class TensorThunk(Thunk[torch.Tensor]):
     """
-    The `Op` that just holds a `torch.Tensor`.
+    The `Thunk` that just holds a `torch.Tensor`.
     """
 
     tensor: torch.Tensor
     """
-    The tensor that this `Op` holds.
+    The tensor that this `Thunk` holds.
     """
 
     @property

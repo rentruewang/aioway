@@ -6,7 +6,7 @@ from collections import abc as cabc
 import pytest
 import torch
 
-from aioway.ops import GatherOp, Op, TensorOp
+from aioway.ops import GatherThunk, TensorThunk, Thunk
 from aioway.t import (
     NotNullTSpec,
     TupleTSpec,
@@ -68,12 +68,12 @@ def test_sub():
     assert not dict_tspec({"a": F}).is_sub(dict_tspec({"b": F}))
 
 
-class Noop(Op):
+class Noop(Thunk):
     @property
     def __required_tspecs__(self) -> cabc.Sequence[typing.Any]:
         return []
 
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         return ()
 
     def _infer_tspec(self) -> UnitTSpec:
@@ -84,7 +84,7 @@ class Noop(Op):
 
 
 def test_gather():
-    pure = TensorOp(torch.rand(2))
-    assert isinstance(GatherOp((pure, pure)).__tspec__, TupleTSpec)
-    assert GatherOp((pure, pure)).__pure__
-    assert not GatherOp((pure, Noop())).__pure__
+    pure = TensorThunk(torch.rand(2))
+    assert isinstance(GatherThunk((pure, pure)).__tspec__, TupleTSpec)
+    assert GatherThunk((pure, pure)).__pure__
+    assert not GatherThunk((pure, Noop())).__pure__

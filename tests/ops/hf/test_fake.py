@@ -9,7 +9,14 @@ import torch
 import transformers as T
 from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
-from aioway.ops import HEAD_RULES, Autos, HfFwdOp, HfGenOp, ValueOp, hf_fake_mode
+from aioway.ops import (
+    HEAD_RULES,
+    Autos,
+    HfFwdThunk,
+    HfGenThunk,
+    ValueThunk,
+    hf_fake_mode,
+)
 from aioway.t import all_fake
 
 
@@ -67,7 +74,7 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
 
     with head.forward():
         ins = inputs(head.autos, model.config)
-        op = HfFwdOp(ValueOp(T.BatchFeature(ins)), model=model, head=head.auto)
+        op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=head.auto)
         out = op()
 
     op.__tspec__.check(out)
@@ -80,7 +87,7 @@ def test_fake_forward_detr(timm, inputs):
     with hf_fake_mode():
         model = auto.from_config(CONFIG_MAPPING["detr"]()).eval()
         ins = inputs(Autos(auto, T.AutoImageProcessor), model.config)
-        op = HfFwdOp(ValueOp(T.BatchFeature(ins)), model=model, head=auto)
+        op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=auto)
         out = op()
 
     op.__tspec__.check(out)
@@ -116,8 +123,11 @@ def test_fake_generate(gen, inputs):
         ins = inputs(gen.autos, model.config)
         ins = {k: v for k, v in ins.items() if not k.startswith("decoder_")}
         settings = {"max_new_tokens": 2, "pad_token_id": 0, "decoder_start_token_id": 0}
-        op = HfGenOp(
-            ValueOp(T.BatchFeature(ins)), model=model, head=gen.auto, settings=settings
+        op = HfGenThunk(
+            ValueThunk(T.BatchFeature(ins)),
+            model=model,
+            head=gen.auto,
+            settings=settings,
         )
         out = op()
 

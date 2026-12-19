@@ -8,22 +8,22 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    CallOp,
-    ModuleOp,
-    ModuleThunkOp,
-    Op,
+    CallThunk,
+    ModuleCallThunk,
+    ModuleThunk,
     OpFunc,
-    TensorOp,
+    TensorThunk,
+    Thunk,
     wrap_nn_op,
 )
 from aioway.t import fake_mode
 
 
-def x() -> TensorOp:
-    return TensorOp(torch.randn(2, 4))
+def x() -> TensorThunk:
+    return TensorThunk(torch.randn(2, 4))
 
 
-def block(input: Op, *middle: nn.Module) -> Op:
+def block(input: Thunk, *middle: nn.Module) -> Thunk:
     "Linear, a shape-preserving middle, Linear."
 
     h = wrap_nn_op(nn.Linear(4, 8), input)
@@ -34,15 +34,15 @@ def block(input: Op, *middle: nn.Module) -> Op:
     return wrap_nn_op(nn.Linear(8, 4), h)
 
 
-def add(left: Op, right: Op) -> CallOp:
-    return CallOp(func=torch.add, args=(left, right), kwargs={})
+def add(left: Thunk, right: Thunk) -> CallThunk:
+    return CallThunk(func=torch.add, args=(left, right), kwargs={})
 
 
-def types(op: Op) -> list[type[nn.Module]]:
-    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleOp)]
+def types(op: Thunk) -> list[type[nn.Module]]:
+    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleThunk)]
 
 
-def deeper(root: Op, *middle: type[nn.Module]) -> Op:
+def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
     rule = NetMorphLinearOpDeeper(middle=middle or (nn.ReLU,))
     return rewrite(OpFunc(root), using=rule).output
 
@@ -56,9 +56,9 @@ def test_rule_no_match():
 
 def test_rule_single_dep():
     # `join` reads both branches, so no chain runs through it.
-    first = ModuleThunkOp(func=nn.Linear(4, 4), args=(x(),), kwargs={})
-    join = ModuleThunkOp(func=nn.Bilinear(4, 4, 4), args=(first, x()), kwargs={})
-    root = ModuleThunkOp(func=nn.Linear(4, 4), args=(join,), kwargs={})
+    first = ModuleCallThunk(func=nn.Linear(4, 4), args=(x(),), kwargs={})
+    join = ModuleCallThunk(func=nn.Bilinear(4, 4, 4), args=(first, x()), kwargs={})
+    root = ModuleCallThunk(func=nn.Linear(4, 4), args=(join,), kwargs={})
 
     assert NetMorphLinearOpDeeper(middle=(nn.Bilinear,))(root) is NotImplemented
 
@@ -79,7 +79,7 @@ def test_rewrite_deepens():
 
 def test_rewrite_inside_chain():
     # A `Linear` before the block, a `Tanh` after it.
-    stem = wrap_nn_op(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)))
+    stem = wrap_nn_op(nn.Linear(3, 4), TensorThunk(torch.randn(2, 3)))
     root = wrap_nn_op(nn.Tanh(), block(stem))
 
     result = deeper(root)
@@ -94,7 +94,7 @@ def test_rewrite_inside_chain():
         nn.Tanh,
     ]
 
-    inserted = [o.net for o in result.post_order() if isinstance(o, ModuleOp)][3]
+    inserted = [o.net for o in result.post_order() if isinstance(o, ModuleThunk)][3]
     assert (inserted.in_features, inserted.out_features) == (8, 8)
 
 
@@ -119,9 +119,9 @@ def test_rewrite_keeps_value():
 
 
 def test_rewrite_thunks():
-    h = ModuleThunkOp(func=nn.Linear(4, 8), args=(x(),), kwargs={})
-    h = ModuleThunkOp(func=nn.ReLU(), args=(h,), kwargs={})
-    root = ModuleThunkOp(func=nn.Linear(8, 4), args=(h,), kwargs={})
+    h = ModuleCallThunk(func=nn.Linear(4, 8), args=(x(),), kwargs={})
+    h = ModuleCallThunk(func=nn.ReLU(), args=(h,), kwargs={})
+    root = ModuleCallThunk(func=nn.Linear(8, 4), args=(h,), kwargs={})
 
     result = deeper(root)
 
@@ -143,8 +143,8 @@ def test_rewrite_keeps_input():
 
     result = deeper(root)
 
-    [before] = [o for o in root.post_order() if isinstance(o, TensorOp)]
-    [after] = [o for o in result.post_order() if isinstance(o, TensorOp)]
+    [before] = [o for o in root.post_order() if isinstance(o, TensorThunk)]
+    [after] = [o for o in result.post_order() if isinstance(o, TensorThunk)]
     assert after is before
 
 
@@ -160,7 +160,7 @@ def test_rewrite_keeps_other_branch():
 
     result = deeper(root)
 
-    assert isinstance(result, CallOp)
+    assert isinstance(result, CallThunk)
     assert result.args[1] is root.args[1]
 
 
@@ -169,7 +169,7 @@ def test_rewrite_first_branch_only():
 
     result = deeper(root)
 
-    assert isinstance(result, CallOp)
+    assert isinstance(result, CallThunk)
     assert len(types(result.args[0])) == 5
     assert result.args[1] is root.args[1]
 
@@ -180,7 +180,7 @@ def test_rewrite_keeps_sharing():
 
     result = deeper(root)
 
-    assert isinstance(result, CallOp)
+    assert isinstance(result, CallThunk)
     assert result.args[0] is result.args[1]
     assert len(types(result.args[0])) == 5
 
@@ -193,6 +193,6 @@ def test_rewrite_keeps_side_consumer():
 
     result = deeper(root)
 
-    assert isinstance(result, CallOp)
+    assert isinstance(result, CallThunk)
     assert result.args[1] is root.args[1]
     tt.assert_close(result(), root())

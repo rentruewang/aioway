@@ -8,11 +8,11 @@ from torch import testing as tt
 
 from aioway.cc import NetMorphLinearOpDeeper, unroll_sequential
 from aioway.cmds import rewrite
-from aioway.ops import ModuleOp, Op
+from aioway.ops import ModuleThunk, Thunk
 
 
-def types(op: Op) -> list[type[nn.Module]]:
-    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleOp)]
+def types(op: Thunk) -> list[type[nn.Module]]:
+    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleThunk)]
 
 
 def test_unroll_keeps_value():

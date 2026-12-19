@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Some pre-bundled implementations for thunks."
+"Some pre-bundled implementations for calls."
 
 import dataclasses as dcls
 import functools
@@ -13,10 +13,10 @@ from torch import _decomp
 from .attrs import replace_tensors_with_attr
 from .guards import is_aten_op, is_core_aten_op
 from .overrides import (
+    TorchDispCall,
     TorchDispMode,
-    TorchDispThunk,
+    TorchFuncCall,
     TorchFuncMode,
-    TorchFuncThunk,
 )
 
 __all__ = [
@@ -36,11 +36,11 @@ class DecomposeAtenMode(TorchDispMode):
     """
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
-        func = thunk.func
+    def run(self, call: TorchDispCall) -> object:
+        func = call.func
 
         if not is_aten_op(func) or is_core_aten_op(func):
-            return thunk()
+            return call()
 
         # The core decompositions is Python level, only decomposes sometimes.
         # `OpOverload.decompose()` is C++ level `decompose`, always run.
@@ -49,11 +49,11 @@ class DecomposeAtenMode(TorchDispMode):
 
         # Re-enter so the ops emitted by `decomp` are decomposed too.
         with self.activate():
-            result = decomp(*thunk.args, **thunk.kwargs)
+            result = decomp(*call.args, **call.kwargs)
 
         # No decomposition (e.g. `copy_`), run as is.
         if result is NotImplemented:
-            return thunk()
+            return call()
 
         return result
 
@@ -72,25 +72,25 @@ class _HasRichFlagMixin:
 
 class PrintTorchFunc(_HasRichFlagMixin, TorchFuncMode):
     @typing.override
-    def run(self, thunk: TorchFuncThunk, /) -> object:
-        return _TorchThunkPrinter(rich=self._rich)(thunk)
+    def run(self, call: TorchFuncCall, /) -> object:
+        return _TorchCallPrinter(rich=self._rich)(call)
 
 
 class PrintTorchDisp(_HasRichFlagMixin, TorchDispMode):
     @typing.override
-    def run(self, thunk: TorchDispThunk, /) -> object:
-        return _TorchThunkPrinter(rich=self._rich)(thunk)
+    def run(self, call: TorchDispCall, /) -> object:
+        return _TorchCallPrinter(rich=self._rich)(call)
 
 
 @dcls.dataclass(frozen=True)
-class _TorchThunkPrinter:
+class _TorchCallPrinter:
     rich: bool
     "Use rich for printing."
 
-    def __call__(self, thunk: TorchFuncThunk | TorchDispThunk) -> object:
-        self.print("invoke", thunk)
-        result = thunk()
-        self.print("return", thunk, "->", replace_tensors_with_attr(result))
+    def __call__(self, call: TorchFuncCall | TorchDispCall) -> object:
+        self.print("invoke", call)
+        result = call()
+        self.print("return", call, "->", replace_tensors_with_attr(result))
         return result
 
     @property
@@ -108,9 +108,9 @@ class LogTorchFunc(TorchFuncMode):
     "The level to log to."
 
     @typing.override
-    def run(self, thunk: TorchFuncThunk) -> object:
-        result = thunk()
-        L.logger.log(self.level, "{}", thunk)
+    def run(self, call: TorchFuncCall) -> object:
+        result = call()
+        L.logger.log(self.level, "{}", call)
         return result
 
 
@@ -124,7 +124,7 @@ class LogTorchDisp(TorchDispMode):
     "The level to log to."
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
-        result = thunk()
-        L.logger.log(self.level, "{}", thunk)
+    def run(self, call: TorchDispCall) -> object:
+        result = call()
+        L.logger.log(self.level, "{}", call)
         return result

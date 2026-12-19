@@ -15,8 +15,8 @@ from rich import syntax
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import FuncInputOp, OpFunc
-from aioway.ops.ops import Op
+from aioway.ops.funcs import FuncInputThunk, OpFunc
+from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
 from .rhs import RHS_RULES, RhsItem
@@ -169,7 +169,7 @@ class _FunctionRenderer:
             name=self._name, params=self.func.signature, lines=body_lines
         )
 
-    def _stmt(self, op: Op) -> str:
+    def _stmt(self, op: Thunk) -> str:
         """
         The statement, `lhs` + `rhs`.
 
@@ -197,23 +197,23 @@ class _FunctionRenderer:
         return self._func
 
     @property
-    def ops(self) -> list[Op]:
+    def ops(self) -> list[Thunk]:
         "All ops, linearly ordered (post order)."
         return list(self.func.output.post_order())
 
     @property
-    def instrs(self) -> list[Op]:
+    def instrs(self) -> list[Thunk]:
         "The ops rendered as statements, all but the inputs. The output (last) always is."
         return [
             op
             for op in self.ops
-            if not isinstance(op, FuncInputOp) or op is self.outputs
+            if not isinstance(op, FuncInputThunk) or op is self.outputs
         ]
 
     @property
-    def inputs(self) -> list[FuncInputOp]:
+    def inputs(self) -> list[FuncInputThunk]:
         "The function's inputs."
-        return [op for op in self.ops if isinstance(op, FuncInputOp)]
+        return [op for op in self.ops if isinstance(op, FuncInputThunk)]
 
     @property
     def outputs(self):

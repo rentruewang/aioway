@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`HfFwdOp`: HF `forward` on a dict of kwargs."
+"`HfFwdThunk`: HF `forward` on a dict of kwargs."
 
 import dataclasses as dcls
 import inspect
@@ -13,12 +13,12 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.ops import Op, OpTSpecMismatch
+from aioway.ops.ops import OpTSpecMismatch, Thunk
 from aioway.t import TSpec
 
 from .rules import HEAD_RULES, HeadSignIO
 
-__all__ = ["HfFwdOp"]
+__all__ = ["HfFwdThunk"]
 
 
 def _register_dict(cls: typing.Any) -> None:
@@ -35,13 +35,13 @@ _register_dict(T.BatchEncoding)
 _register_dict(T.BatchFeature)
 
 
-class HfFwdOp(Op):
+class HfFwdThunk(Thunk):
     """
     An HF head's `forward` on `x`, a dict of `forward` kwargs (e.g. a tokenizer's `BatchEncoding`).
     Keys `forward` doesn't take are dropped. Contract from `HEAD_RULES[head]`.
     """
 
-    x: Op
+    x: Thunk
     "The input e.g. BatchEncoding as an object not unpacked signautre."
 
     model: nn.Module = dcls.field(kw_only=True)

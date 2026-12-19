@@ -9,12 +9,12 @@ import torch
 
 from aioway.t import ItemTSpec, float_tensor_tspec
 
-from .ops import Op
+from .ops import Thunk
 
-__all__ = ["ScoreOp"]
+__all__ = ["ScoreThunk"]
 
 
-class ScoreOp(Op[torch.Tensor], abc.ABC):
+class ScoreThunk(Thunk[torch.Tensor], abc.ABC):
     """
     How bad a prediction is (a loss), or how good (a metric): tensors in, a number out.
     """
