@@ -1,18 +1,18 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`GatherOp`: pull several `Op`s at once, session-run style."
+"`GatherThunk`: pull several `Thunk`s at once, session-run style."
 
 import typing
 from collections import abc as cabc
 
 from aioway.t import AnyTSpec, TSpec, TupleTSpec
 
-from .ops import Op
+from .ops import Thunk
 
-__all__ = ["GatherOp"]
+__all__ = ["GatherThunk"]
 
 
-class GatherOp(Op[tuple]):
+class GatherThunk(Thunk[tuple]):
     """
     Run `ops`, and return their values as a tuple.
     A `TupleTSpec`, pure if all `ops` are.
@@ -22,11 +22,11 @@ class GatherOp(Op[tuple]):
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
     Todo:
-        Considering a new base for it (mixed pure / effect), for now plain `Op`.
+        Considering a new base for it (mixed pure / effect), for now plain `Thunk`.
     """
 
-    ops: tuple[Op, ...]
-    "The `Op`s to pull, in order."
+    ops: tuple[Thunk, ...]
+    "The `Thunk`s to pull, in order."
 
     @property
     @typing.override

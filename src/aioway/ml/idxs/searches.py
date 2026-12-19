@@ -1,13 +1,13 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`SearchOp`: the nearest neighbors in an `Idx`."
+"`SearchThunk`: the nearest neighbors in an `Idx`."
 
 import typing
 from collections import abc as cabc
 
 import torch
 
-from aioway.ops import Op
+from aioway.ops import Thunk
 from aioway.t import (
     TSpec,
     TupleTSpec,
@@ -19,10 +19,10 @@ from aioway.t import (
 
 from .idxs import Idx
 
-__all__ = ["SearchOp"]
+__all__ = ["SearchThunk"]
 
 
-class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
+class SearchThunk(Thunk[tuple[torch.Tensor, torch.Tensor]]):
     """
     The `k` nearest neighbors of `query` in `idx`:
     `(query: float [b, dim]) -> (dist: float [b, k], idx: int [b, k])`.
@@ -31,8 +31,8 @@ class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
     idx: Idx
     "The index to search, filled by `create_idx`."
 
-    query: Op[torch.Tensor]
-    "The `Op` producing the queries, `[b, dim]`."
+    query: Thunk[torch.Tensor]
+    "The `Thunk` producing the queries, `[b, dim]`."
 
     k: int = 1
     "The number of neighbors."

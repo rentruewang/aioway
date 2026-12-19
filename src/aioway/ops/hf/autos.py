@@ -12,7 +12,7 @@ import torch
 import transformers
 
 from aioway._utils import SeqRuleList, seq_rule_list
-from aioway.t import FATEN_RULES, TorchDispThunk, fake_mode, route_faten_mode
+from aioway.t import FATEN_RULES, TorchDispCall, fake_mode, route_faten_mode
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -23,7 +23,7 @@ __all__ = [
 ]
 
 
-def hf_faten_rules() -> SeqRuleList[TorchDispThunk, object]:
+def hf_faten_rules() -> SeqRuleList[TorchDispCall, object]:
     """
     `FATEN_RULES`, but a bool `.item()` alternates `True` / `False`,
     s.t. data dependent loops (e.g. `while mask.any(): resample`) exit.
@@ -37,7 +37,7 @@ def hf_faten_rules() -> SeqRuleList[TorchDispThunk, object]:
     return seq_rule_list((_is_bool_item, lambda _: next(alt)), *FATEN_RULES.rules())
 
 
-def _is_bool_item(thunk: TorchDispThunk) -> bool:
+def _is_bool_item(thunk: TorchDispCall) -> bool:
     if thunk.func is not torch.ops.aten._local_scalar_dense.default:
         return False
 

@@ -1,17 +1,17 @@
-# `Op`s
+# `Thunk`s
 
 `aioway.ops` are first order operations on tensors (`aioway.t`).
-TSpecs (`aioway.t.tspecs`) are the types / signatures of `Op`s.
+TSpecs (`aioway.t.tspecs`) are the types / signatures of `Thunk`s.
 
-Like SQL, `Op`s are trees that only exist on RHS.
+Like SQL, `Thunk`s are trees that only exist on RHS.
 
 # Execution
 
 Since we want to keep the design ergonomic,
-every `Op` defines its own computation as a method,
+every `Thunk` defines its own computation as a method,
 and we pretend it's a simple recursion on the dependencies.
 
-But since it's not a simple tree, some execution should cache the `Op`'s output,
+But since it's not a simple tree, some execution should cache the `Thunk`'s output,
 so that things are not evaluated multiple times.
 
 This means we are using a double recursion, where `execute` and `__call__` calls each other.
@@ -28,7 +28,7 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 
 # TSpec checks
 
-Each `Op` declares `__required_tspecs__`, the `TSpec` it requires of each of `__deps__`.
+Each `Thunk` declares `__required_tspecs__`, the `TSpec` it requires of each of `__deps__`.
 
 On creation, `_static_check_tspec` compares each dependency's `__tspec__` to the requirement:
 
@@ -38,7 +38,7 @@ On creation, `_static_check_tspec` compares each dependency's `__tspec__` to the
 
 Case 2 is checked on run time, in 2 passes:
 
-1. `TSpecReqs.collect` collects, for each producer `Op`,
+1. `TSpecReqs.collect` collects, for each producer `Thunk`,
    what its consumers require of it (case 2 only).
 2. `TSpecReqs.check` checks a producer's result against its own `__tspec__`,
    and every requirement collected for it, right after it's executed.

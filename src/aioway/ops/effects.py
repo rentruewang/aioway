@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Effect `Op`s for training: backward and optimizer step."
+"Effect `Thunk`s for training: backward and optimizer step."
 
 import typing
 from collections import abc as cabc
@@ -11,17 +11,17 @@ from torch.nn import utils as nn_utils
 
 from aioway.t import TSpec, UnitTSpec, tensor_tspec
 
-from .ops import Op
+from .ops import Thunk
 
-__all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]
+__all__ = ["BackwardThunk", "ClipGradNormThunk", "StepThunk", "TrainStepThunk"]
 
 
-class BackwardOp(Op):
+class BackwardThunk(Thunk):
     """
     Set `module`'s parameter grads to `None`, then backward from `loss`.
     """
 
-    loss: Op[torch.Tensor]
+    loss: Thunk[torch.Tensor]
     "The loss to backward from."
 
     module: nn.Module
@@ -33,7 +33,7 @@ class BackwardOp(Op):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         return _chain(self.__deps__)
 
     @typing.override
@@ -45,12 +45,12 @@ class BackwardOp(Op):
         _backward(self.loss(), self.module)
 
 
-class ClipGradNormOp(Op):
+class ClipGradNormThunk(Thunk):
     """
     Clip `module`'s gradient norm to `max_norm`, after `backward`.
     """
 
-    backward: Op
+    backward: Thunk
     "The backward to run after (explicit edge)."
 
     module: nn.Module
@@ -65,7 +65,7 @@ class ClipGradNormOp(Op):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         return _chain(self.__deps__)
 
     @typing.override
@@ -78,12 +78,12 @@ class ClipGradNormOp(Op):
         nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
 
 
-class StepOp(Op):
+class StepThunk(Thunk):
     """
     Step the optimizer, after `backward`.
     """
 
-    backward: Op
+    backward: Thunk
     "The backward to run after (explicit edge)."
 
     optimizer: optim.Optimizer
@@ -95,7 +95,7 @@ class StepOp(Op):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         return _chain(self.__deps__)
 
     @typing.override
@@ -108,12 +108,12 @@ class StepOp(Op):
         self.optimizer.step()
 
 
-class TrainStepOp(Op):
+class TrainStepThunk(Thunk):
     """
-    One training step on a batch: `BackwardOp` then `StepOp`, fused.
+    One training step on a batch: `BackwardThunk` then `StepThunk`, fused.
     """
 
-    loss: Op[torch.Tensor]
+    loss: Thunk[torch.Tensor]
     "The loss to backward from."
 
     module: nn.Module
@@ -128,7 +128,7 @@ class TrainStepOp(Op):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         return _chain(self.__deps__)
 
     @typing.override
@@ -148,7 +148,7 @@ def _backward(loss: torch.Tensor, module: nn.Module) -> None:
     loss.backward()
 
 
-def _chain(deps: tuple[Op, ...]) -> tuple[tuple[Op, Op], ...]:
+def _chain(deps: tuple[Thunk, ...]) -> tuple[tuple[Thunk, Thunk], ...]:
     "Deps run in order."
 
     return tuple(zip(deps, deps[1:]))

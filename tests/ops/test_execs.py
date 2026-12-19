@@ -13,13 +13,13 @@ from torch import testing as tt
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
-    FuncInputOp,
+    FuncInputThunk,
     LazyCacheOpExec,
-    ModuleThunkOp,
-    Op,
+    ModuleCallThunk,
     OpFunc,
+    Thunk,
     TSpecCheckOpExec,
-    ValueOp,
+    ValueThunk,
     direct_op_exec,
     executor,
     set_executor,
@@ -31,7 +31,7 @@ _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
 
 
-class SumCountOp(Op):
+class SumCountThunk(Thunk):
     "Sums its children (or returns `value` if none) and counts executions."
 
     value: int = 0
@@ -58,7 +58,7 @@ type CachedExec = LazyCacheOpExec | DagOpExec
 
 @pytest.fixture(params=[LazyCacheOpExec, DagOpExec], ids=lambda c: c.__name__)
 def exec_cls(request: pytest.FixtureRequest) -> type[CachedExec]:
-    "The executors that execute each `Op` at most once per evaluation."
+    "The executors that execute each `Thunk` at most once per evaluation."
     return request.param
 
 
@@ -69,7 +69,7 @@ def test_default_executor():
 
 
 def test_default_no_cache():
-    op = SumCountOp(1)
+    op = SumCountThunk(1)
     op()
     op()
     assert op.calls == 2
@@ -91,7 +91,7 @@ def test_set_executor_error(exec_cls: type[CachedExec]):
 
 
 def test_cached_per_evaluation(exec_cls: type[CachedExec]):
-    op = SumCountOp(1)
+    op = SumCountThunk(1)
     with set_executor(exec_cls()):
         assert op() == 1
         assert op() == 1
@@ -101,21 +101,21 @@ def test_cached_per_evaluation(exec_cls: type[CachedExec]):
 def test_lazy_cache_cleanup():
     cache = LazyCacheOpExec()
     with set_executor(cache):
-        SumCountOp(1)()
+        SumCountThunk(1)()
     assert len(cache) == 0
 
 
 def test_cached_shared_dep(exec_cls: type[CachedExec]):
-    shared = SumCountOp(1)
-    root = SumCountOp(0, [SumCountOp(2, [shared]), SumCountOp(3, [shared])])
+    shared = SumCountThunk(1)
+    root = SumCountThunk(0, [SumCountThunk(2, [shared]), SumCountThunk(3, [shared])])
     with set_executor(exec_cls()):
         assert root() == 7
     assert shared.calls == 1
 
 
 def test_cache_op(exec_cls: type[CachedExec]):
-    shared = SumCountOp(1)
-    root = SumCountOp(0, [shared, shared])
+    shared = SumCountThunk(1)
+    root = SumCountThunk(0, [shared, shared])
     with exec_cls.enable() as cache:
         assert executor() is cache
         assert root() == 2
@@ -127,14 +127,14 @@ def test_dag_frees_results():
     dag = DagOpExec()
     alive: list[int] = []
 
-    class SpyOp(SumCountOp):
+    class SpyThunk(SumCountThunk):
         def execute(self):
             alive.append(len(dag._results))
             return super().execute()
 
-    op = SpyOp(1)
+    op = SpyThunk(1)
     for _ in range(10):
-        op = SpyOp(0, [op])
+        op = SpyThunk(0, [op])
 
     with set_executor(dag):
         assert op() == 1
@@ -147,25 +147,25 @@ def test_dag_frees_results():
 def test_dag_error_cleans_up():
     dag = DagOpExec()
 
-    class FailOp(SumCountOp):
+    class FailThunk(SumCountThunk):
         def execute(self):
             raise RuntimeError
 
-    op = SumCountOp(0, [SumCountOp(1), FailOp()])
+    op = SumCountThunk(0, [SumCountThunk(1), FailThunk()])
     with set_executor(dag), pytest.raises(RuntimeError):
         op()
 
     assert len(dag._results) == 0
 
 
-def inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=call_param(name), tspec=int_tensor_tspec())
+def inp(name: str) -> FuncInputThunk:
+    return FuncInputThunk(param=call_param(name), tspec=int_tensor_tspec())
 
 
 def test_func_name():
     assert OpFunc(inp("a")).__name__ == "<lambda>"
 
-    f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]), "f")
+    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]), "f")
     assert f.__name__ == "f"
     assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
 
@@ -174,12 +174,12 @@ def test_func_name():
 
 
 def test_func_signature():
-    f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]))
+    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]))
     assert list(inspect.signature(f).parameters) == ["a", "b"]
 
 
 def test_func_call():
-    f = OpFunc(SumCountOp(0, [inp("a"), SumCountOp(0, [inp("b"), inp("c")])]))
+    f = OpFunc(SumCountThunk(0, [inp("a"), SumCountThunk(0, [inp("b"), inp("c")])]))
     one = torch.tensor(1)
     two = torch.tensor(2)
     three = torch.tensor(3)
@@ -189,7 +189,7 @@ def test_func_call():
 
 def test_func_dedup_input():
     x = inp("x")
-    op = SumCountOp(0, [x, x])
+    op = SumCountThunk(0, [x, x])
 
     # (x, x) would have signature (x)
     assert OpFunc(op).signature == call_sign_from_names(["x"])
@@ -199,16 +199,16 @@ def test_func_input_mismatch():
     x = inp("x")
 
     # Same name, different param.
-    diff_param = SumCountOp(
+    diff_param = SumCountThunk(
         0,
-        [x, FuncInputOp(param=call_param("x", default=0), tspec=int_tensor_tspec())],
+        [x, FuncInputThunk(param=call_param("x", default=0), tspec=int_tensor_tspec())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountOp(
-        0, [x, FuncInputOp(param=call_param("x")), float_tensor_tspec()]
+    diff_typ = SumCountThunk(
+        0, [x, FuncInputThunk(param=call_param("x")), float_tensor_tspec()]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
@@ -221,7 +221,7 @@ def test_func_bad_args():
 
 
 def test_func_no_stale_result(exec_cls: type[CachedExec]):
-    f = OpFunc(SumCountOp(0, [inp("a"), inp("b")]))
+    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]))
     # This enable should have no effect.
     with exec_cls.enable():
         assert f(torch.tensor(1), torch.tensor(2)) == 3
@@ -238,9 +238,9 @@ def test_func_module():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
     f = OpFunc(
-        ModuleThunkOp(
+        ModuleCallThunk(
             func=layer,
-            args=(FuncInputOp(call_param("x"), tspec=float_tensor_tspec()),),
+            args=(FuncInputThunk(call_param("x"), tspec=float_tensor_tspec()),),
             kwargs={},
         )
     )
@@ -253,8 +253,8 @@ def test_func_module():
 
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
-    f = OpFunc(SumCountOp(0, [inp("x"), inp("x")]))
-    g = f.apply(ValueOp(1))
+    f = OpFunc(SumCountThunk(0, [inp("x"), inp("x")]))
+    g = f.apply(ValueThunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.
     assert g.signature == call_sign_from_names([])

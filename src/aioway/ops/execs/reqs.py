@@ -3,7 +3,7 @@
 import dataclasses as dcls
 import typing
 
-from aioway.ops.ops import Op, check_sub
+from aioway.ops.ops import Thunk, check_sub
 from aioway.t import TSpec
 
 __all__ = ["TSpecReqs"]
@@ -13,21 +13,21 @@ __all__ = ["TSpecReqs"]
 class TSpecReqs:
     "Producer -> what its consumers require of it, where only a run time check can tell."
 
-    reqs: dict[Op, list[TSpec]] = dcls.field(default_factory=dict)
-    "The requirements of each producer `Op`."
+    reqs: dict[Thunk, list[TSpec]] = dcls.field(default_factory=dict)
+    "The requirements of each producer `Thunk`."
 
     def __bool__(self) -> bool:
         return bool(self.reqs)
 
     @classmethod
-    def collect(cls, root: Op) -> typing.Self:
+    def collect(cls, root: Thunk) -> typing.Self:
         "Collect the requirements of every producer under `root`."
 
-        reqs: dict[Op, list[TSpec]] = {}
-        seen_consumers: set[Op] = set()
+        reqs: dict[Thunk, list[TSpec]] = {}
+        seen_consumers: set[Thunk] = set()
 
         for consumer in root.post_order():
-            # Shared `Op`s are yielded once per consumer.
+            # Shared `Thunk`s are yielded once per consumer.
             if consumer in seen_consumers:
                 continue
 
@@ -51,7 +51,7 @@ class TSpecReqs:
 
         return cls(reqs)
 
-    def check(self, op: Op, result) -> None:
+    def check(self, op: Thunk, result) -> None:
         "Check `result` of `op` against its tspec, and what its consumers require of it."
 
         op.__tspec__.check(result)

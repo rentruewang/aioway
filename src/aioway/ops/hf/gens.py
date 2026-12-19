@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`HfGenOp`: HF `generate` on a dict of kwargs."
+"`HfGenThunk`: HF `generate` on a dict of kwargs."
 
 import dataclasses as dcls
 import typing
@@ -12,9 +12,9 @@ import transformers as T
 from aioway.ops.ops import OpTSpecMismatch
 from aioway.t import TSpec, dict_tspec, tokens_tspec
 
-from .ops import HfFwdOp
+from .ops import HfFwdThunk
 
-__all__ = ["GEN_HEADS", "HfGenOp"]
+__all__ = ["GEN_HEADS", "HfGenThunk"]
 
 
 GEN_HEADS = (
@@ -27,7 +27,7 @@ GEN_HEADS = (
 "Heads with standard `generate` (token in, token out). Overrides (RNNT, TDT, TTS) not yet."
 
 
-class HfGenOp(HfFwdOp):
+class HfGenThunk(HfFwdThunk):
     """
     An HF head's `generate` on `x`, a dict of `forward` kwargs, -> `sequences` (tokens).
     Decoder-only: includes the prompt; encoder-decoder: decoder tokens only.

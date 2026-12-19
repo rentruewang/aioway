@@ -10,39 +10,39 @@ from torch import nn
 from torch import testing as tt
 
 from aioway.ops import (
-    Op,
     OpTSpecMismatch,
-    ScoreOp,
-    TensorOp,
-    ValueOp,
+    ScoreThunk,
+    TensorThunk,
+    Thunk,
+    ValueThunk,
     strict_tspec_inference,
 )
 from aioway.ops.layers import (
-    ClassLossOp,
-    EmbeddingOp,
-    GridLayerOp,
-    LinearOp,
-    SameShapeLossOp,
-    SameShapeOp,
-    SoftmaxOp,
-    ViewOp,
+    ClassLossThunk,
+    EmbeddingThunk,
+    GridLayerThunk,
+    LinearThunk,
+    SameShapeLossThunk,
+    SameShapeThunk,
+    SoftmaxThunk,
+    ViewThunk,
 )
 from aioway.t import ItemTSpec, float_tensor_tspec, int_tensor_tspec
 
 # Layers ====
 
 
-def _tensor(*shape: int) -> TensorOp:
-    return TensorOp(torch.randn(*shape))
+def _tensor(*shape: int) -> TensorThunk:
+    return TensorThunk(torch.randn(*shape))
 
 
 def _ops():
-    yield LinearOp(nn.Linear(4, 3), _tensor(8, 4))
-    yield SameShapeOp(nn.ReLU(), _tensor(8, 4))
-    yield ViewOp(nn.Flatten(), _tensor(8, 2, 3))
-    yield EmbeddingOp(nn.Embedding(10, 4), TensorOp(torch.randint(0, 10, (8,))))
-    yield SoftmaxOp(nn.Softmax(dim=1), _tensor(8, 4))
-    yield GridLayerOp(nn.Conv1d(3, 5, kernel_size=3), _tensor(8, 3, 16))
+    yield LinearThunk(nn.Linear(4, 3), _tensor(8, 4))
+    yield SameShapeThunk(nn.ReLU(), _tensor(8, 4))
+    yield ViewThunk(nn.Flatten(), _tensor(8, 2, 3))
+    yield EmbeddingThunk(nn.Embedding(10, 4), TensorThunk(torch.randint(0, 10, (8,))))
+    yield SoftmaxThunk(nn.Softmax(dim=1), _tensor(8, 4))
+    yield GridLayerThunk(nn.Conv1d(3, 5, kernel_size=3), _tensor(8, 3, 16))
 
 
 @pytest.fixture(params=_ops(), ids=lambda op: type(op).__name__)
@@ -51,8 +51,8 @@ def op(request: pytest.FixtureRequest):
 
 
 @pytest.fixture
-def softmax_op() -> SoftmaxOp:
-    return SoftmaxOp(nn.Softmax(dim=1), _tensor(8, 4))
+def softmax_op() -> SoftmaxThunk:
+    return SoftmaxThunk(nn.Softmax(dim=1), _tensor(8, 4))
 
 
 class TestUnary:
@@ -67,15 +67,15 @@ class TestUnary:
     def test_deps(self, op):
         assert op.__deps__ == (op.input,)
 
-    def test_softmax_dim(self, softmax_op: SoftmaxOp):
+    def test_softmax_dim(self, softmax_op: SoftmaxThunk):
         assert softmax_op.dim == 1
 
 
 # Scores ====
 
 
-class _TypedTensorOp(Op[torch.Tensor]):
-    "A tensor with a given tspec, standing in for an `Op` whose tspec is specific."
+class _TypedTensorThunk(Thunk[torch.Tensor]):
+    "A tensor with a given tspec, standing in for an `Thunk` whose tspec is specific."
 
     tensor: torch.Tensor
     tspec: ItemTSpec
@@ -99,34 +99,34 @@ class _TypedTensorOp(Op[torch.Tensor]):
         return ()
 
 
-def _floats(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, float_tensor_tspec())
+def _floats(x: torch.Tensor) -> _TypedTensorThunk:
+    return _TypedTensorThunk(x, float_tensor_tspec())
 
 
-def _ints(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, int_tensor_tspec())
+def _ints(x: torch.Tensor) -> _TypedTensorThunk:
+    return _TypedTensorThunk(x, int_tensor_tspec())
 
 
-def _randn(*shape: int) -> _TypedTensorOp:
+def _randn(*shape: int) -> _TypedTensorThunk:
     return _floats(torch.randn(*shape))
 
 
-def _bits(*shape: int) -> _TypedTensorOp:
+def _bits(*shape: int) -> _TypedTensorThunk:
     return _floats(torch.randint(0, 2, shape).float())
 
 
-def _classes(size: int, num_classes: int) -> _TypedTensorOp:
+def _classes(size: int, num_classes: int) -> _TypedTensorThunk:
     return _ints(torch.randint(0, num_classes, (size,)))
 
 
 def _scores():
-    yield SameShapeLossOp(nn.MSELoss(), _randn(8, 4), _randn(8, 4))
-    yield SameShapeLossOp(nn.BCEWithLogitsLoss(), _randn(8, 4), _bits(8, 4))
-    yield ClassLossOp(nn.CrossEntropyLoss(), _randn(8, 3), _classes(8, 3))
+    yield SameShapeLossThunk(nn.MSELoss(), _randn(8, 4), _randn(8, 4))
+    yield SameShapeLossThunk(nn.BCEWithLogitsLoss(), _randn(8, 4), _bits(8, 4))
+    yield ClassLossThunk(nn.CrossEntropyLoss(), _randn(8, 3), _classes(8, 3))
 
 
 @pytest.fixture(params=_scores(), ids=lambda score: type(score).__name__)
-def score(request: pytest.FixtureRequest) -> ScoreOp:
+def score(request: pytest.FixtureRequest) -> ScoreThunk:
     return request.param
 
 
@@ -138,38 +138,38 @@ def regression_loss(request: pytest.FixtureRequest) -> nn.Module:
     return request.param
 
 
-def _replace_first_input(score: ScoreOp, op: Op) -> ScoreOp:
-    "Rebuild `score` with its first `Op` input replaced, which rechecks the tspecs."
+def _replace_first_input(score: ScoreThunk, op: Thunk) -> ScoreThunk:
+    "Rebuild `score` with its first `Thunk` input replaced, which rechecks the tspecs."
 
     fields = dcls.fields(score)
-    first = next(f.name for f in fields if isinstance(getattr(score, f.name), Op))
+    first = next(f.name for f in fields if isinstance(getattr(score, f.name), Thunk))
     return dcls.replace(score, **{first: op})
 
 
 class TestLoss:
     "Losses, scores of an input and a target."
 
-    def test_score_is_a_number(self, score: ScoreOp):
+    def test_score_is_a_number(self, score: ScoreThunk):
         assert score().shape == ()
 
-    def test_any_input(self, score: ScoreOp):
+    def test_any_input(self, score: ScoreThunk):
         # `ANY` is a super tspec: accepted.
-        _replace_first_input(score, ValueOp(torch.randn(8, 4)))
+        _replace_first_input(score, ValueThunk(torch.randn(8, 4)))
 
-    def test_generic_tensor_input(self, score: ScoreOp):
+    def test_generic_tensor_input(self, score: ScoreThunk):
         # `tensor()` is the fallback: accepted until the tspec is inferred.
-        _replace_first_input(score, TensorOp(torch.randn(8, 4)))
+        _replace_first_input(score, TensorThunk(torch.randn(8, 4)))
 
-    def test_int_input_for_float(self, score: ScoreOp):
+    def test_int_input_for_float(self, score: ScoreThunk):
         with strict_tspec_inference(), pytest.raises(OpTSpecMismatch):
             _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)
-        op = SameShapeLossOp(regression_loss, _floats(x), _floats(x.clone()))
+        op = SameShapeLossThunk(regression_loss, _floats(x), _floats(x.clone()))
         tt.assert_close(op(), torch.tensor(0.0))
 
     def test_cross_entropy_uniform(self):
         logits = _floats(torch.zeros(8, 3))
-        op = ClassLossOp(nn.CrossEntropyLoss(), logits, _classes(8, 3))
+        op = ClassLossThunk(nn.CrossEntropyLoss(), logits, _classes(8, 3))
         tt.assert_close(op(), torch.tensor(math.log(3)))

@@ -11,12 +11,12 @@ from aioway._utils import is_nn_type
 from aioway.t import NotNullTSpec, TSpec
 
 from ._utils import exec_nested_ops
-from .ops import Op
+from .ops import Thunk
 
-__all__ = ["CallOp", "ModuleThunkOp", "ModuleOp", "nn_forward_sign"]
+__all__ = ["CallThunk", "ModuleCallThunk", "ModuleThunk", "nn_forward_sign"]
 
 
-class CallOp[F: cabc.Callable](Op):
+class CallThunk[F: cabc.Callable](Thunk):
     """
     The base class denoting a function call.
     """
@@ -57,9 +57,9 @@ class CallOp[F: cabc.Callable](Op):
         return call_sign_from_callable(self.func)
 
 
-class ModuleOp(Op[typing.Any], abc.ABC):
+class ModuleThunk(Thunk[typing.Any], abc.ABC):
     """
-    A marker that the `Op` is an `nn.Module`.
+    A marker that the `Thunk` is an `nn.Module`.
     """
 
     @property
@@ -71,9 +71,9 @@ class ModuleOp(Op[typing.Any], abc.ABC):
         raise NotImplementedError
 
 
-class ModuleThunkOp(CallOp[nn.Module], ModuleOp):
+class ModuleCallThunk(CallThunk[nn.Module], ModuleThunk):
     """
-    The `nn.Module` version of `CallOp`.
+    The `nn.Module` version of `CallThunk`.
     """
 
     func: nn.Module

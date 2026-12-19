@@ -5,7 +5,7 @@
 import typing
 
 from aioway._utils import SeqRuleList, seq_rule_list
-from aioway.ops.ops import Op, is_effect
+from aioway.ops.ops import Thunk, is_effect
 
 lazy from .codes import VarName
 
@@ -18,13 +18,13 @@ LHS_RULES: SeqRuleList[LhsItem, str] = seq_rule_list()
 class LhsItem(typing.NamedTuple):
     "The op to render the LHS for, with its context."
 
-    op: Op
+    op: Thunk
     "The op of the statement."
 
     vars: VarName
     "The (local) variable manager."
 
-    output: Op
+    output: Thunk
     "The function's output."
 
 

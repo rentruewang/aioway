@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from aioway.ml import FaissIdx, HnswlibIdx, SearchOp
-from aioway.ops import TensorOp
+from aioway.ml import FaissIdx, HnswlibIdx, SearchThunk
+from aioway.ops import TensorThunk
 from aioway.t import (
     InvalidValueForTSpec,
     float_tensor_tspec,
@@ -26,7 +26,7 @@ def idx(request):
 
 
 def test_tspec(idx):
-    op = SearchOp(idx, TensorOp(torch.eye(4)), k=2)
+    op = SearchThunk(idx, TensorThunk(torch.eye(4)), k=2)
     assert op.__tspec__ == tuple_tspec(
         sized_tspec(2, inner=float_tensor_tspec()),
         sized_tspec(2, inner=int_tensor_tspec()),
@@ -34,11 +34,11 @@ def test_tspec(idx):
 
 
 def test_call(idx):
-    d, i = SearchOp(idx, TensorOp(torch.eye(4)[:2]))()
+    d, i = SearchThunk(idx, TensorThunk(torch.eye(4)[:2]))()
     assert d.shape == i.shape == (2, 1)
     assert i[:, 0].tolist() == [0, 1]
 
 
 def test_bad_dim(idx):
     with pytest.raises(InvalidValueForTSpec):
-        SearchOp(idx, TensorOp(torch.ones(2, 3)))()
+        SearchThunk(idx, TensorThunk(torch.ones(2, 3)))()

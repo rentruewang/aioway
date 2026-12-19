@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"The executors that execute each `Op` in a DAG at most once."
+"The executors that execute each `Thunk` in a DAG at most once."
 
 import contextlib as ctxl
 import dataclasses as dcls
@@ -8,7 +8,7 @@ import graphlib
 import typing
 from collections import abc as cabc
 
-from aioway.ops.ops import Op
+from aioway.ops.ops import Thunk
 
 from .execs import OpExec, set_executor
 from .reqs import TSpecReqs
@@ -26,7 +26,7 @@ class LazyCacheOpExec(OpExec):
 
     An evaluation is one outermost call to the executor, together with
     every nested call it makes while executing dependencies.
-    Within it, each `Op` is executed at most once, and an error it raises
+    Within it, each `Thunk` is executed at most once, and an error it raises
     is cached and re-raised as well.
     """
 
@@ -34,7 +34,7 @@ class LazyCacheOpExec(OpExec):
         self._nested_count: int = 0
         """
         Number of calls that this `OpExec` is currently nested.
-        Since `OpExec` is used by `Op` which is recursive,
+        Since `OpExec` is used by `Thunk` which is recursive,
         a count of 0 means that execution is inactive.
         """
 
@@ -46,13 +46,13 @@ class LazyCacheOpExec(OpExec):
     def __len__(self) -> int:
         return len(self._cache)
 
-    def __getitem__(self, key: Op) -> typing.Any:
+    def __getitem__(self, key: Thunk) -> typing.Any:
         return self._cache[key]
 
-    def __setitem__(self, key: Op, val) -> None:
+    def __setitem__(self, key: Thunk, val) -> None:
         self._cache[key] = val
 
-    def __call__(self, op: Op) -> typing.Any:
+    def __call__(self, op: Thunk) -> typing.Any:
         with self._cleanup_on_finish():
             return self.execute(op)
 
@@ -60,7 +60,7 @@ class LazyCacheOpExec(OpExec):
     def is_active(self) -> bool:
         return self._nested_count != 0
 
-    def execute(self, op: Op) -> typing.Any:
+    def execute(self, op: Thunk) -> typing.Any:
         if op not in self:
             try:
                 result = op.execute()
@@ -77,7 +77,7 @@ class LazyCacheOpExec(OpExec):
 
     def reset(self) -> None:
         "Drop all cached results."
-        self._cache: dict[Op, typing.Any] = {}
+        self._cache: dict[Thunk, typing.Any] = {}
 
     @ctxl.contextmanager
     def _cleanup_on_finish(self) -> cabc.Generator[None]:
@@ -106,21 +106,21 @@ class LazyCacheOpExec(OpExec):
 
 class DagSchedule(typing.Protocol):
     """
-    Orders the `Op`s under an `Op` (inclusive) for `DagOpExec`.
+    Orders the `Thunk`s under an `Thunk` (inclusive) for `DagOpExec`.
 
-    Each `Op` appears once, after all of its dependencies.
+    Each `Thunk` appears once, after all of its dependencies.
     """
 
-    def __call__(self, op: Op, /) -> list[Op]: ...
+    def __call__(self, op: Thunk, /) -> list[Thunk]: ...
 
 
-def _topo_sort(op: Op) -> list[Op]:
-    "The `Op`s under `op` (inclusive), each once, dependencies first."
+def _topo_sort(op: Thunk) -> list[Thunk]:
+    "The `Thunk`s under `op` (inclusive), each once, dependencies first."
 
-    # Collect `Op`s, each once.
-    ops: set[Op] = set()
+    # Collect `Thunk`s, each once.
+    ops: set[Thunk] = set()
 
-    def collect(node: Op) -> None:
+    def collect(node: Thunk) -> None:
         if node in ops:
             return
 
@@ -147,28 +147,30 @@ def _topo_sort(op: Op) -> list[Op]:
 @dcls.dataclass
 class DagOpExec(OpExec):
     """
-    Executes the DAG under an `Op` in the order given by `schedule`.
+    Executes the DAG under an `Thunk` in the order given by `schedule`.
 
-    Each `Op.execute` is called exactly once, in order.
+    Each `Thunk.execute` is called exactly once, in order.
 
     A result is freed once its last consumer is done.
     """
 
     schedule: DagSchedule = _topo_sort
-    "Orders the `Op`s to execute."
+    "Orders the `Thunk`s to execute."
 
-    _results: dict[Op, typing.Any] = dcls.field(
+    _results: dict[Thunk, typing.Any] = dcls.field(
         default_factory=dict, init=False, repr=False
     )
     "The computed results, kept until last consumer has used it."
 
-    _consumers: dict[Op, int] = dcls.field(default_factory=dict, init=False, repr=False)
+    _consumers: dict[Thunk, int] = dcls.field(
+        default_factory=dict, init=False, repr=False
+    )
     "Remaining times each result will be looked up."
 
-    def __call__(self, op: Op) -> typing.Any:
+    def __call__(self, op: Thunk) -> typing.Any:
         order = self.schedule(op)
 
-        # Each `Op` is looked up once per consumer.
+        # Each `Thunk` is looked up once per consumer.
         for node in order:
             for dep in node.__deps__:
                 self._consumers[dep] = self._consumers.get(dep, 0) + 1
@@ -179,7 +181,7 @@ class DagOpExec(OpExec):
             self._results = {}
             self._consumers = {}
 
-    def _execute_in_order(self, order: list[Op], op: Op) -> typing.Any:
+    def _execute_in_order(self, order: list[Thunk], op: Thunk) -> typing.Any:
         reqs = TSpecReqs.collect(op)
 
         # Only need to look up because it's in order already with dag.
@@ -193,7 +195,7 @@ class DagOpExec(OpExec):
 
         return self._results[op]
 
-    def lookup(self, op: Op) -> typing.Any:
+    def lookup(self, op: Thunk) -> typing.Any:
         """
         The temporary executor during `__call__`, looking up computed results.
 

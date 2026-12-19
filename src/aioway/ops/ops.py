@@ -16,7 +16,7 @@ from aioway.t import TSpec, is_tensor_container
 lazy from .execs import executor
 
 __all__ = [
-    "Op",
+    "Thunk",
     "is_effect",
     "OpTSpecMismatch",
     "OpReplacer",
@@ -27,7 +27,7 @@ __all__ = [
 
 
 class OpTSpecMismatch(ValueError):
-    "The exception is raised by `__tspec__` to signal `Op` is invalid."
+    "The exception is raised by `__tspec__` to signal `Thunk` is invalid."
 
 
 _strict_mode = False
@@ -54,13 +54,13 @@ def strict_tspec_inference(strict: bool = True) -> cabc.Generator[None]:
 
 
 @typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
-class _OpDclsMixin:
+class _ThunkDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         _ = dcls.dataclass(eq=False)(cls)
 
 
-class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
+class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
     """
     The base class for expressions.
 
@@ -88,8 +88,8 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         return executor()(self)
 
     def __eq__(self, other: typing.Any) -> bool:
-        "Compare to the other using `Op`'s specific keys."
-        if not isinstance(other, Op):
+        "Compare to the other using `Thunk`'s specific keys."
+        if not isinstance(other, Thunk):
             return NotImplemented
 
         return self.key() == other.key()
@@ -113,9 +113,9 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         raise NotImplementedError
 
     @property
-    def __deps__(self) -> tuple[Op, ...]:
+    def __deps__(self) -> tuple[Thunk, ...]:
         """
-        The `Op`s that this current expression depends on, in field order, may repeat.
+        The `Thunk`s that this current expression depends on, in field order, may repeat.
         This is found automatically by default.
         """
 
@@ -126,7 +126,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         return tuple(gen())
 
     @typing.final
-    def __order__(self) -> tuple[tuple[Op, Op], ...]:
+    def __order__(self) -> tuple[tuple[Thunk, Thunk], ...]:
         """
         Extra run order between `__deps__`, as `(before, after)` edges.
         `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
@@ -172,7 +172,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         raise NotImplementedError
 
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
+    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
         "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
 
         return NotImplemented
@@ -187,12 +187,12 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     @property
     def content(self) -> LazyKey:
-        "`key` of this node only, nested `Op`s masked."
+        "`key` of this node only, nested `Thunk`s masked."
 
         return self.key(shallow=True)
 
     def key(self, shallow: bool = False) -> LazyKey:
-        "The keys used for comparisons, lazy. `shallow` masks nested `Op`s with `NotImplemented`."
+        "The keys used for comparisons, lazy. `shallow` masks nested `Thunk`s with `NotImplemented`."
 
         return LazyKey(self._key(shallow))
 
@@ -202,28 +202,30 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         fields = [getattr(self, f.name) for f in dcls.fields(self) if f.compare]
 
-        # If shallow, remove children `Op`s by replacing them with `NotImplemented`
+        # If shallow, remove children `Thunk`s by replacing them with `NotImplemented`
         if shallow:
-            is_op = lambda obj: isinstance(obj, Op)
-            fields = tree_map_only(Op, lambda _: NotImplemented, fields, is_leaf=is_op)
+            is_op = lambda obj: isinstance(obj, Thunk)
+            fields = tree_map_only(
+                Thunk, lambda _: NotImplemented, fields, is_leaf=is_op
+            )
 
         leaves, spec = tree_flatten(fields)
         yield spec
         yield from map(_leaf_key, leaves)
 
-    def replace(self, replacement: cabc.Mapping[Op, Op], /) -> Op:
+    def replace(self, replacement: cabc.Mapping[Thunk, Thunk], /) -> Thunk:
         return OpReplacer(mapping=replacement)(self)
 
-    def post_order(self) -> cabc.Iterator[Op]:
+    def post_order(self) -> cabc.Iterator[Thunk]:
         """
-        Get the post order traversal of `Op`, each `Op` yielded once (by equality).
+        Get the post order traversal of `Thunk`, each `Thunk` yielded once (by equality).
 
         Deps come before their consumers; shared sub graphs are not revisited.
         """
 
-        seen: set[Op] = set()
+        seen: set[Thunk] = set()
 
-        def visit(node: Op) -> cabc.Iterator[Op]:
+        def visit(node: Thunk) -> cabc.Iterator[Thunk]:
             if node in seen:
                 return
 
@@ -237,7 +239,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         yield from visit(self)
 
 
-def is_effect(op: Op) -> bool:
+def is_effect(op: Thunk) -> bool:
     "`op` itself is an effect (defines an `__order__`), not just downstream of one."
 
     return op.__order__() is not NotImplemented
@@ -246,32 +248,32 @@ def is_effect(op: Op) -> bool:
 @dcls.dataclass(frozen=True)
 class OpReplacer:
     """
-    Replaces the `Op`s in `mapping`.
+    Replaces the `Thunk`s in `mapping`.
 
-    Only `Op`s depending on a replaced `Op` are rebuilt (with `dcls.replace`),
-    the rest are kept as is. Each `Op` is visited at most once.
+    Only `Thunk`s depending on a replaced `Thunk` are rebuilt (with `dcls.replace`),
+    the rest are kept as is. Each `Thunk` is visited at most once.
     """
 
-    mapping: cabc.Mapping[Op, Op]
-    "The `Op`s to replace, and their replacements."
+    mapping: cabc.Mapping[Thunk, Thunk]
+    "The `Thunk`s to replace, and their replacements."
 
-    seen: dict[Op, Op] = dcls.field(default_factory=dict)
-    "The result for each `Op` visited so far."
+    seen: dict[Thunk, Thunk] = dcls.field(default_factory=dict)
+    "The result for each `Thunk` visited so far."
 
-    def __call__(self, op: Op) -> Op:
+    def __call__(self, op: Thunk) -> Thunk:
         if op not in self.seen:
             self.seen[op] = self._maybe_replace(op)
 
         return self.seen[op]
 
-    def _maybe_replace(self, op: Op) -> Op:
+    def _maybe_replace(self, op: Thunk) -> Thunk:
         if op in self.mapping:
             return self.mapping[op]
 
         changes: dict[str, typing.Any] = {}
         for old in _field_ops(op):
-            # Convert also nested `Op`s in containers.
-            new = _FieldOps(old.name, tree_map_only(Op, self, old.value))
+            # Convert also nested `Thunk`s in containers.
+            new = _FieldOps(old.name, tree_map_only(Thunk, self, old.value))
 
             # Replacement has happened.
             olds, news = old.ops, new.ops
@@ -294,13 +296,13 @@ class _FieldOps:
     "The field value."
 
     @property
-    def ops(self) -> list[Op]:
-        "The `Op`s nested in `value`, found by pytree."
+    def ops(self) -> list[Thunk]:
+        "The `Thunk`s nested in `value`, found by pytree."
 
         def leaves():
-            is_op = lambda f: isinstance(f, Op)
+            is_op = lambda f: isinstance(f, Thunk)
             for leaf in tree_leaves(self.value, is_leaf=is_op):
-                if isinstance(leaf, Op):
+                if isinstance(leaf, Thunk):
                     yield leaf
 
         return list(leaves())
@@ -316,7 +318,7 @@ def _leaf_key(leaf: typing.Any) -> typing.Any:
     return leaf
 
 
-def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
+def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)

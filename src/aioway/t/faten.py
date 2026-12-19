@@ -18,7 +18,7 @@ from torch.utils.flop_counter import FlopCounterMode
 
 from aioway._utils import RuleList, SeqRuleList, seq_rule_list
 
-from .overrides import TorchDispMode, TorchDispThunk, fake_mode
+from .overrides import TorchDispCall, TorchDispMode, fake_mode
 from .routes import DecomposeAtenMode
 
 __all__ = [
@@ -34,15 +34,15 @@ aten = torch.ops.aten
 
 # Rules ====
 
-FATEN_RULES: SeqRuleList[TorchDispThunk, object] = seq_rule_list()
+FATEN_RULES: SeqRuleList[TorchDispCall, object] = seq_rule_list()
 "Data dependent op -> data independent worst case. The first rule that `handles` the thunk wins."
 
 
-def _thunk_is_func(op: _ops.OpOverload) -> cabc.Callable[[TorchDispThunk], bool]:
+def _thunk_is_func(op: _ops.OpOverload) -> cabc.Callable[[TorchDispCall], bool]:
     return lambda thunk: thunk.func is op
 
 
-def _is_bool_index(thunk: TorchDispThunk) -> bool:
+def _is_bool_index(thunk: TorchDispCall) -> bool:
     if thunk.func is not aten.index.Tensor:
         return False
 
@@ -51,7 +51,7 @@ def _is_bool_index(thunk: TorchDispThunk) -> bool:
 
 
 @FATEN_RULES.register(_is_bool_index)
-def _index(thunk: TorchDispThunk) -> torch.Tensor:
+def _index(thunk: TorchDispCall) -> torch.Tensor:
     # Boolean masks are data dependent. Worst case: every element is selected,
     # i.e. a `k` dim mask is `k` long indices, each of the mask's `numel`.
     x, indices = thunk.args
@@ -67,14 +67,14 @@ def _index(thunk: TorchDispThunk) -> torch.Tensor:
 
 
 @FATEN_RULES.register(_thunk_is_func(aten.nonzero.default))
-def _nonzero(thunk: TorchDispThunk) -> torch.Tensor:
+def _nonzero(thunk: TorchDispCall) -> torch.Tensor:
     # Data dependent. Worst case: every element is nonzero.
     (x,) = thunk.args
     return x.new_empty((x.numel(), x.ndim), dtype=torch.long)
 
 
 @FATEN_RULES.register(_thunk_is_func(aten._unique2.default))
-def _unique2(thunk: TorchDispThunk) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+def _unique2(thunk: TorchDispCall) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     # Data dependent. Worst case: every element is distinct.
     return _unique2_worst(*thunk.args, **thunk.kwargs)
 
@@ -90,7 +90,7 @@ def _unique2_worst(
     )
 
 
-def _is_repeat_interleave(thunk: TorchDispThunk) -> bool:
+def _is_repeat_interleave(thunk: TorchDispCall) -> bool:
     # Data dependent only without `output_size`.
     return (
         _thunk_is_func(aten.repeat_interleave.Tensor)(thunk)
@@ -99,14 +99,14 @@ def _is_repeat_interleave(thunk: TorchDispThunk) -> bool:
 
 
 @FATEN_RULES.register(_is_repeat_interleave)
-def _repeat_interleave(thunk: TorchDispThunk) -> torch.Tensor:
+def _repeat_interleave(thunk: TorchDispCall) -> torch.Tensor:
     # Data dependent. Placeholder: each repeated once, like `.item()`'s one.
     [repeats] = thunk.args
     return repeats.new_empty(repeats.numel())
 
 
 @FATEN_RULES.register(_thunk_is_func(aten._local_scalar_dense.default))
-def _local_scalar_dense(thunk: TorchDispThunk) -> bool | int | float | complex:
+def _local_scalar_dense(thunk: TorchDispCall) -> bool | int | float | complex:
     # `.item()` is data dependent. Placeholder: one of the dtype (zero breaks division).
     (x,) = thunk.args
 
@@ -135,13 +135,13 @@ class RouteFatenMode(TorchDispMode):
             ...
     """
 
-    rules: RuleList[TorchDispThunk, object] = dcls.field(
+    rules: RuleList[TorchDispCall, object] = dcls.field(
         default_factory=FATEN_RULES.copy
     )
     "Default a copy of `FATEN_RULES`, s.t. modifying a mode's rules keeps the global."
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
+    def run(self, thunk: TorchDispCall) -> object:
         try:
             if (out := self.rules(thunk)) is not None:
                 return out
@@ -154,7 +154,7 @@ class RouteFatenMode(TorchDispMode):
 
 @ctxl.contextmanager
 def route_faten_mode(
-    rules: RuleList[TorchDispThunk, object] = FATEN_RULES,
+    rules: RuleList[TorchDispCall, object] = FATEN_RULES,
 ) -> cabc.Generator[None]:
     "Fake mode + `RouteFatenMode(rules)`."
 

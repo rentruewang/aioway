@@ -13,10 +13,10 @@ from torch import _decomp
 from .attrs import replace_tensors_with_attr
 from .guards import is_aten_op, is_core_aten_op
 from .overrides import (
+    TorchDispCall,
     TorchDispMode,
-    TorchDispThunk,
+    TorchFuncCall,
     TorchFuncMode,
-    TorchFuncThunk,
 )
 
 __all__ = [
@@ -36,7 +36,7 @@ class DecomposeAtenMode(TorchDispMode):
     """
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
+    def run(self, thunk: TorchDispCall) -> object:
         func = thunk.func
 
         if not is_aten_op(func) or is_core_aten_op(func):
@@ -72,22 +72,22 @@ class _HasRichFlagMixin:
 
 class PrintTorchFunc(_HasRichFlagMixin, TorchFuncMode):
     @typing.override
-    def run(self, thunk: TorchFuncThunk, /) -> object:
-        return _TorchThunkPrinter(rich=self._rich)(thunk)
+    def run(self, thunk: TorchFuncCall, /) -> object:
+        return _TorchCallPrinter(rich=self._rich)(thunk)
 
 
 class PrintTorchDisp(_HasRichFlagMixin, TorchDispMode):
     @typing.override
-    def run(self, thunk: TorchDispThunk, /) -> object:
-        return _TorchThunkPrinter(rich=self._rich)(thunk)
+    def run(self, thunk: TorchDispCall, /) -> object:
+        return _TorchCallPrinter(rich=self._rich)(thunk)
 
 
 @dcls.dataclass(frozen=True)
-class _TorchThunkPrinter:
+class _TorchCallPrinter:
     rich: bool
     "Use rich for printing."
 
-    def __call__(self, thunk: TorchFuncThunk | TorchDispThunk) -> object:
+    def __call__(self, thunk: TorchFuncCall | TorchDispCall) -> object:
         self.print("invoke", thunk)
         result = thunk()
         self.print("return", thunk, "->", replace_tensors_with_attr(result))
@@ -108,7 +108,7 @@ class LogTorchFunc(TorchFuncMode):
     "The level to log to."
 
     @typing.override
-    def run(self, thunk: TorchFuncThunk) -> object:
+    def run(self, thunk: TorchFuncCall) -> object:
         result = thunk()
         L.logger.log(self.level, "{}", thunk)
         return result
@@ -124,7 +124,7 @@ class LogTorchDisp(TorchDispMode):
     "The level to log to."
 
     @typing.override
-    def run(self, thunk: TorchDispThunk) -> object:
+    def run(self, thunk: TorchDispCall) -> object:
         result = thunk()
         L.logger.log(self.level, "{}", thunk)
         return result

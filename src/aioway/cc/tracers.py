@@ -1,12 +1,12 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 """
-Tracers that record torch calls as an `Op` graph.
+Tracers that record torch calls as an `Thunk` graph.
 
-Each recorded call becomes a `CallOp` / `ModuleThunkOp`,
-whose tensor arguments are replaced by the `Op`s that produced them.
+Each recorded call becomes a `CallThunk` / `ModuleCallThunk`,
+whose tensor arguments are replaced by the `Thunk`s that produced them.
 
-Tensors that no recorded call produced (the inputs) are held by `TensorOp`s,
+Tensors that no recorded call produced (the inputs) are held by `TensorThunk`s,
 and become the parameters `t0`, `t1`, ... of `OpHist.exec`.
 """
 
@@ -31,7 +31,14 @@ from aioway._pytrees import (
 )
 from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
-from aioway.ops import CallOp, FuncInputOp, ModuleThunkOp, Op, OpFunc, TensorOp
+from aioway.ops import (
+    CallThunk,
+    FuncInputThunk,
+    ModuleCallThunk,
+    OpFunc,
+    TensorThunk,
+    Thunk,
+)
 from aioway.t import (
     DecomposeAtenMode,
     RouteFatenMode,
@@ -62,43 +69,45 @@ __all__ = [
 @dcls.dataclass
 class OpHist:
     """
-    The history of calls, linked by tensors into an `Op` graph.
+    The history of calls, linked by tensors into an `Thunk` graph.
 
     Shared by the torch call tracers and the module tracer.
     """
 
-    history: list[CallOp] = dcls.field(default_factory=list)
+    history: list[CallThunk] = dcls.field(default_factory=list)
     """
     The history encountered.
     """
 
-    output_index: AnyDict[torch.Tensor, Op] = dcls.field(default_factory=any_dict)
+    output_index: AnyDict[torch.Tensor, Thunk] = dcls.field(default_factory=any_dict)
     """
-    The `Op` of each tensor where `thunk.output = tensor`.
+    The `Thunk` of each tensor where `thunk.output = tensor`.
 
     Since this graph is about expression, we only care about the output.
     """
 
-    input_index: AnyDict[torch.Tensor, TensorOp] = dcls.field(default_factory=any_dict)
+    input_index: AnyDict[torch.Tensor, TensorThunk] = dcls.field(
+        default_factory=any_dict
+    )
     """
-    The `TensorOp` placeholder of each tensor used but not produced,
+    The `TensorThunk` placeholder of each tensor used but not produced,
     in order of first use.
     """
 
     def __len__(self) -> int:
         return len(self.history)
 
-    def __getitem__(self, idx: int) -> CallOp:
+    def __getitem__(self, idx: int) -> CallThunk:
         return self.history[idx]
 
-    def thunk[O: CallOp](
+    def thunk[O: CallThunk](
         self,
         cls: type[O],
         func: cabc.Callable,
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> O:
-        "Build the `cls` thunk, with tensors in the arguments replaced by `Op`s."
+        "Build the `cls` thunk, with tensors in the arguments replaced by `Thunk`s."
 
         return cls(
             func=func,
@@ -106,7 +115,7 @@ class OpHist:
             kwargs=tree_map_only(torch.Tensor, self._op_of, kwargs),
         )
 
-    def append(self, thunk: CallOp, result: typing.Any) -> None:
+    def append(self, thunk: CallThunk, result: typing.Any) -> None:
         outputs = _build_result_ops(thunk, result)
 
         # Check if the keys already exists,
@@ -119,11 +128,11 @@ class OpHist:
         for output, op in outputs.items():
             self.output_index[output] = op
 
-    def thunk_of(self, output: torch.Tensor) -> Op:
+    def thunk_of(self, output: torch.Tensor) -> Thunk:
         return self.output_index[output]
 
     @property
-    def output(self) -> Op:
+    def output(self) -> Thunk:
         "The last thunk, whose result is returned by `exec`."
 
         if not self.history:
@@ -145,32 +154,32 @@ class OpHist:
         (post order from `output`), so names and positions always agree.
         """
 
-        mapping: dict[Op, Op] = {}
+        mapping: dict[Thunk, Thunk] = {}
         for idx, placeholder in enumerate(self._signature_inputs()):
-            mapping[placeholder] = FuncInputOp(
+            mapping[placeholder] = FuncInputThunk(
                 param=call_param(f"t{idx}"), tspec=tensor_tspec()
             )
 
         return OpFunc(self.output.replace(mapping))
 
-    def _signature_inputs(self) -> list[TensorOp]:
+    def _signature_inputs(self) -> list[TensorThunk]:
         "The placeholders reachable from `output`, in post order."
 
         free = set(self.input_index.values())
         return [
             op
             for op in self.output.post_order()
-            if isinstance(op, TensorOp) and op in free
+            if isinstance(op, TensorThunk) and op in free
         ]
 
-    def _op_of(self, tensor: torch.Tensor) -> Op:
-        "The `Op` of `tensor`, a new placeholder if not produced."
+    def _op_of(self, tensor: torch.Tensor) -> Thunk:
+        "The `Thunk` of `tensor`, a new placeholder if not produced."
 
         if tensor in self.output_index:
             return self.output_index[tensor]
 
         if tensor not in self.input_index:
-            self.input_index[tensor] = TensorOp(tensor)
+            self.input_index[tensor] = TensorThunk(tensor)
 
         return self.input_index[tensor]
 
@@ -187,7 +196,7 @@ class _TorchCallOpDag(OpHist, abc.ABC):
 
         # Only track the function if it is point of interest.
         if self._track_thunk(thunk.func):
-            thunk_op = self.thunk(CallOp, thunk.func, thunk.args, thunk.kwargs)
+            thunk_op = self.thunk(CallThunk, thunk.func, thunk.args, thunk.kwargs)
             self.append(thunk_op, result)
 
         return result
@@ -263,7 +272,7 @@ class ModuleOpHist(OpHist):
     def module_forward_hook(
         self, module: nn.Module, input: tuple[torch.Tensor, ...], output: torch.Tensor
     ) -> None:
-        thunk = self.thunk(ModuleThunkOp, module, input, {})
+        thunk = self.thunk(ModuleCallThunk, module, input, {})
         self.append(thunk, output)
 
 
@@ -308,7 +317,7 @@ class ModuleOpTracker:
         if not _is_leaf_module(module):
             return
 
-        call = self.hist.thunk(ModuleThunkOp, module, input, {})
+        call = self.hist.thunk(ModuleCallThunk, module, input, {})
 
         self.hist.append(call, output)
 
@@ -329,14 +338,16 @@ def _is_leaf_module(module: nn.Module) -> bool:
 # Helper functions for the graph ====
 
 
-def _build_result_ops(thunk: CallOp, result: typing.Any) -> AnyDict[torch.Tensor, Op]:
+def _build_result_ops(
+    thunk: CallThunk, result: typing.Any
+) -> AnyDict[torch.Tensor, Thunk]:
     """
-    The `Op` of each tensor in `result`.
+    The `Thunk` of each tensor in `result`.
 
-    Nested tensors are extracted from `thunk` by their own `CallOp`.
+    Nested tensors are extracted from `thunk` by their own `CallThunk`.
     """
 
-    ops: AnyDict[torch.Tensor, Op] = any_dict()
+    ops: AnyDict[torch.Tensor, Thunk] = any_dict()
 
     if isinstance(result, torch.Tensor):
         ops[result] = thunk
@@ -351,21 +362,21 @@ def _build_result_ops(thunk: CallOp, result: typing.Any) -> AnyDict[torch.Tensor
     return ops
 
 
-def _getter_op(op: Op, path: KeyPath) -> CallOp:
-    "The `CallOp` extracting the element at `path` of `op`'s result."
+def _getter_op(op: Thunk, path: KeyPath) -> CallThunk:
+    "The `CallThunk` extracting the element at `path` of `op`'s result."
 
     if len(path) != 1:
-        return CallOp(func=key_get, args=(op, path), kwargs={})
+        return CallThunk(func=key_get, args=(op, path), kwargs={})
 
     [key] = path
 
     if isinstance(key, SequenceKey):
-        return CallOp(func=operator.getitem, args=(op, key.idx), kwargs={})
+        return CallThunk(func=operator.getitem, args=(op, key.idx), kwargs={})
 
     if isinstance(key, MappingKey):
-        return CallOp(func=operator.getitem, args=(op, key.key), kwargs={})
+        return CallThunk(func=operator.getitem, args=(op, key.key), kwargs={})
 
     if isinstance(key, GetAttrKey):
-        return CallOp(func=getattr, args=(op, key.name), kwargs={})
+        return CallThunk(func=getattr, args=(op, key.name), kwargs={})
 
     raise NotImplementedError(f"Unknown key function {key=}")

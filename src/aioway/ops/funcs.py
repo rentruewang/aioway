@@ -19,22 +19,22 @@ from aioway._signs import (
 from aioway.t import NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Op, check_sub, strict_tspec_mode
-from .thunks import ModuleOp
-from .vars import ValueOp
+from .ops import Thunk, check_sub, strict_tspec_mode
+from .thunks import ModuleThunk
+from .vars import ValueThunk
 lazy from .codes import render_op_module
 
-__all__ = ["OpFunc", "OpFuncModule", "OpFuncEnv", "FuncInputOp"]
+__all__ = ["OpFunc", "OpFuncModule", "OpFuncEnv", "FuncInputThunk"]
 
 
 class OpFunc:
     """
-    The function kind for `Op`.
+    The function kind for `Thunk`.
 
-    It traces from an output node until `FuncInputOp`s are found,
+    It traces from an output node until `FuncInputThunk`s are found,
     which is treated as part of the signature.
 
-    The signature would then be defined by the `FuncInputOp`
+    The signature would then be defined by the `FuncInputThunk`
     that are found in post order traversal.
 
     On `__call__`, that signature is bound to the `__call__(*args, **kwargs)`
@@ -43,7 +43,7 @@ class OpFunc:
     Use `module` for the `nn.Module` view (parameters, `state_dict`, etc.).
     """
 
-    def __init__(self, output: Op, name: str = "<lambda>") -> None:
+    def __init__(self, output: Thunk, name: str = "<lambda>") -> None:
         if not isinstance(name, str):
             raise TypeError(f"`name` must be a string. Got {type(name)=}.")
 
@@ -80,30 +80,30 @@ class OpFunc:
 
     def apply(self, *args, **kwargs) -> typing.Self:
         """
-        Apply the function onto some `Op`s, merging into a bigger expression tree.
+        Apply the function onto some `Thunk`s, merging into a bigger expression tree.
 
-        Accepts the same signature as the `__call__` method, with `Op`s or values.
-        An `Op` is checked statically (`check_sub`), a value is checked and wrapped in `ValueOp`.
+        Accepts the same signature as the `__call__` method, with `Thunk`s or values.
+        An `Thunk` is checked statically (`check_sub`), a value is checked and wrapped in `ValueThunk`.
         """
 
         bound = self.signature.bind(*args, **kwargs)
         params = self.__tspec_sign__.params
 
         # The memo for replacement.
-        memo: dict[Op, Op] = {}
+        memo: dict[Thunk, Thunk] = {}
         for node in self._input_ops():
             arg = bound[node.name]
             tspec = params[node.name].annotation
 
             # Raise if strict.
-            if isinstance(arg, Op):
+            if isinstance(arg, Thunk):
                 check_sub(arg.__tspec__, tspec, strict_tspec_mode())
                 memo[node] = arg
 
             # Allows directly wrapping values.
             else:
                 tspec.check(arg)
-                memo[node] = ValueOp(arg)
+                memo[node] = ValueThunk(arg)
 
         new = self.output.replace(memo)
         return type(self)(new, self.__name__)
@@ -112,9 +112,9 @@ class OpFunc:
     def _codes(self):
         return render_op_module(self)
 
-    def _input_ops(self) -> list[FuncInputOp]:
+    def _input_ops(self) -> list[FuncInputThunk]:
         """
-        All the `FuncInputOp`s, including equal copies sharing the same name.
+        All the `FuncInputThunk`s, including equal copies sharing the same name.
 
         Raises:
             TypeError: if different parameters share the same name.
@@ -123,11 +123,11 @@ class OpFunc:
         # Return all the input nodes. Since different nodes can have the same param,
         # ensure all input nodes with the same name are the same param,
         # so check against the first occurence of the name.
-        first: dict[str, FuncInputOp] = {}
-        inputs: list[FuncInputOp] = []
+        first: dict[str, FuncInputThunk] = {}
+        inputs: list[FuncInputThunk] = []
 
         for op in self._all_ops():
-            if not isinstance(op, FuncInputOp):
+            if not isinstance(op, FuncInputThunk):
                 continue
 
             if op.name in first and first[op.name] != op:
@@ -146,7 +146,7 @@ class OpFunc:
 
     @property
     def __tspec_sign__(self) -> TSpecSign:
-        "The signature in tspecs: `FuncInputOp.tspec` per parameter, `output.__tspec__` returned."
+        "The signature in tspecs: `FuncInputThunk.tspec` per parameter, `output.__tspec__` returned."
 
         tspecs = {op.name: op.tspec for op in self._input_ops()}
         params = (
@@ -156,7 +156,7 @@ class OpFunc:
         return tspec_sign(params, return_annotation=self.output.__tspec__)
 
     @property
-    def output(self) -> Op[typing.Any]:
+    def output(self) -> Thunk[typing.Any]:
         return self._output
 
     @property
@@ -180,7 +180,7 @@ class OpFuncModule(nn.Module):
 
         self.func = func
         self.module_list = nn.ModuleList(
-            op.net for op in func._all_ops() if isinstance(op, ModuleOp)
+            op.net for op in func._all_ops() if isinstance(op, ModuleThunk)
         )
 
     def forward(self, *args, **kwargs) -> typing.Any:
@@ -202,16 +202,16 @@ class OpFuncEnv(OpExec):
     By default, use the "current default" at the time of init.
     """
 
-    def __call__(self, op: Op) -> typing.Any:
-        # Mapping from `FuncInputOp` to a `ValueOp`.
-        input_mapping: dict[Op, Op] = {}
+    def __call__(self, op: Thunk) -> typing.Any:
+        # Mapping from `FuncInputThunk` to a `ValueThunk`.
+        input_mapping: dict[Thunk, Thunk] = {}
         for sub_op in op.post_order():
-            if not isinstance(sub_op, FuncInputOp):
+            if not isinstance(sub_op, FuncInputThunk):
                 continue
 
             # Perform checks here.
             sub_op.tspec.check(value := self.bounded[sub_op.name])
-            input_mapping[sub_op] = ValueOp(value)
+            input_mapping[sub_op] = ValueThunk(value)
 
         # Replace placeholder with concrete values.
         replaced = op.replace(input_mapping)
@@ -229,7 +229,7 @@ class OpFuncEnv(OpExec):
         return iter(self.bounded.arguments)
 
 
-class FuncInputOp[T](Op[T]):
+class FuncInputThunk[T](Thunk[T]):
     param: CallParam
     "The parameter that is associated with the input."
 
@@ -253,7 +253,7 @@ class FuncInputOp[T](Op[T]):
     @typing.override
     def execute(self) -> T:
         raise RuntimeError(
-            "`FuncInputOp` is a placeholder, and never supposed to be called."
+            "`FuncInputThunk` is a placeholder, and never supposed to be called."
         )
 
     @property

@@ -28,7 +28,7 @@ def func_cmd():
 
     Positional parameters take the data, keyword-only parameters are settings,
     e.g. `train(model, objective, data, steps=200)`.
-    Dispatching happens inside the body, so commands are never rewritten (unlike `Op`).
+    Dispatching happens inside the body, so commands are never rewritten (unlike `Thunk`).
 
     Usage::
 

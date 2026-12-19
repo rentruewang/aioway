@@ -11,11 +11,11 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
-from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
-from aioway.ops.funcs import FuncInputOp
-from aioway.ops.gathers import GatherOp
-from aioway.ops.ops import Op, is_effect
-from aioway.ops.thunks import CallOp, ModuleThunkOp
+from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
+from aioway.ops.funcs import FuncInputThunk
+from aioway.ops.gathers import GatherThunk
+from aioway.ops.ops import Thunk, is_effect
+from aioway.ops.thunks import CallThunk, ModuleCallThunk
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
@@ -29,7 +29,7 @@ RHS_RULES: SeqRuleList[RhsItem, str] = seq_rule_list()
 class RhsItem(typing.NamedTuple):
     "The op to render the RHS for, with its context."
 
-    op: Op
+    op: Thunk
     "The op of the statement."
 
     vars: VarName
@@ -41,46 +41,46 @@ class RhsItem(typing.NamedTuple):
 
 def _fcall(func_name: str, it: RhsItem) -> str:
     "`func(...)`, for ops that are a single call."
-    assert isinstance(it.op, CallOp)
-    args = tree_map_only(Op, it.vars.__getitem__, it.op.args)
-    kwargs = tree_map_only(Op, it.vars.__getitem__, it.op.kwargs)
+    assert isinstance(it.op, CallThunk)
+    args = tree_map_only(Thunk, it.vars.__getitem__, it.op.args)
+    kwargs = tree_map_only(Thunk, it.vars.__getitem__, it.op.kwargs)
     return render_fcall(func_name, *args, **kwargs)
 
 
 def _is_module_op(it: RhsItem) -> bool:
-    return isinstance(it.op, ModuleThunkOp) and it.members is not None
+    return isinstance(it.op, ModuleCallThunk) and it.members is not None
 
 
-# Modules first, `ModuleThunkOp` is a `CallOp`.
+# Modules first, `ModuleCallThunk` is a `CallThunk`.
 @RHS_RULES.register(_is_module_op)
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
-    assert isinstance(it.op, ModuleThunkOp) and it.members is not None
+    assert isinstance(it.op, ModuleCallThunk) and it.members is not None
     return _fcall("self." + it.members.get_or_name(it.op.net), it)
 
 
-@RHS_RULES.register(lambda it: isinstance(it.op, CallOp))
+@RHS_RULES.register(lambda it: isinstance(it.op, CallThunk))
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
-    assert isinstance(it.op, CallOp)
+    assert isinstance(it.op, CallThunk)
     return _fcall(render_torch_func_name(it.op.func), it)
 
 
-def _ref(op: Op, it: RhsItem) -> str:
+def _ref(op: Thunk, it: RhsItem) -> str:
     "The name of `op`, effects are `None` (no LHS, so not named)."
     return "None" if is_effect(op) else it.vars[op]
 
 
-@RHS_RULES.register(lambda it: isinstance(it.op, GatherOp))
+@RHS_RULES.register(lambda it: isinstance(it.op, GatherThunk))
 def _gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
-    assert isinstance(it.op, GatherOp)
+    assert isinstance(it.op, GatherThunk)
     names = [_ref(o, it) for o in it.op.ops]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
 
 def _is_input(it: RhsItem) -> bool:
-    return isinstance(it.op, FuncInputOp)
+    return isinstance(it.op, FuncInputThunk)
 
 
 # E.g. the output is an input.
@@ -104,26 +104,26 @@ def _has_members(it: RhsItem, typ: type) -> bool:
 
 
 # Effects, the specific ones (need `self`) first, then the generic fallback.
-@RHS_RULES.register(lambda it: _has_members(it, BackwardOp))
+@RHS_RULES.register(lambda it: _has_members(it, BackwardThunk))
 def _backward_rhs(it: RhsItem) -> str:
     "`self.<module>.zero_grad(); loss.backward()`."
-    assert isinstance(it.op, BackwardOp) and it.members is not None
+    assert isinstance(it.op, BackwardThunk) and it.members is not None
     module = it.members.get_or_name(it.op.module)
     return f"self.{module}.zero_grad(); {it.vars[it.op.loss]}.backward()"
 
 
-@RHS_RULES.register(lambda it: _has_members(it, ClipGradNormOp))
+@RHS_RULES.register(lambda it: _has_members(it, ClipGradNormThunk))
 def _clip_rhs(it: RhsItem) -> str:
     "`nn.utils.clip_grad_norm_(self.<module>.parameters(), max_norm)`."
-    assert isinstance(it.op, ClipGradNormOp) and it.members is not None
+    assert isinstance(it.op, ClipGradNormThunk) and it.members is not None
     module = it.members.get_or_name(it.op.module)
     return f"nn.utils.clip_grad_norm_(self.{module}.parameters(), {it.op.max_norm})"
 
 
-@RHS_RULES.register(lambda it: _has_members(it, StepOp))
+@RHS_RULES.register(lambda it: _has_members(it, StepThunk))
 def _step_rhs(it: RhsItem) -> str:
     "`self.<optimizer>.step()`."
-    assert isinstance(it.op, StepOp) and it.members is not None
+    assert isinstance(it.op, StepThunk) and it.members is not None
     return f"self.{it.members.get_or_name(it.op.optimizer)}.step()"
 
 

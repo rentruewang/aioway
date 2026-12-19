@@ -30,7 +30,7 @@ from aioway.t import (
 
 # %%
 @ctxl.contextmanager
-def track_torch_fake_thunks():
+def track_torch_fake_calls():
     with route_faten_mode(), DecomposeAtenMode().activate():
         yield
 
@@ -45,11 +45,11 @@ with fake_mode():
     b = torch.randn(3, 4)
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     a + b
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     c = a + b
     d = a + c
     e = a + d
@@ -58,19 +58,19 @@ with track_torch_fake_thunks(), dispatch_print.activate():
 
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     3 - a
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     a[a > 0]
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     torch.stack([a, a, a])
 
 # %%
-with track_torch_fake_thunks(), dispatch_print.activate():
+with track_torch_fake_calls(), dispatch_print.activate():
     torch.cat([a, a, a], dim=-1)
 
 # %%
