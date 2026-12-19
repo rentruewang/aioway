@@ -105,9 +105,7 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
         """
 
         if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForTSpec(
-                f"Not a tensor or none container: {type(obj)=}."
-            )
+            raise InvalidValueForTSpec(f"Not a tensor or none container: {type(obj)=}.")
 
     def check_data(self, obj: T, /) -> None:
         """

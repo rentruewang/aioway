@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from .tspecs import AnyTSpec, TSpec, InvalidValueForTSpec
+from .tspecs import AnyTSpec, InvalidValueForTSpec, TSpec
 
 __all__ = ["AndTSpec", "OrTSpec", "NotTSpec"]
 

@@ -12,7 +12,6 @@ import torch
 from .core import (
     AxisOrdering,
     DictTSpec,
-    TSpec,
     DTypeRefine,
     Fields,
     ItemTSpec,
@@ -22,6 +21,7 @@ from .core import (
     SeqTSpec,
     SetTSpec,
     TDictTSpec,
+    TSpec,
     TupleTSpec,
 )
 
@@ -127,9 +127,7 @@ def seq(
     return SeqTSpec(inner, ordering=ordering, refine=refine)
 
 
-def sized_tspec(
-    *shape: int, inner: ItemTSpec = ItemTSpec()
-) -> SeqTSpec | ItemTSpec:
+def sized_tspec(*shape: int, inner: ItemTSpec = ItemTSpec()) -> SeqTSpec | ItemTSpec:
     "Nested sized seqs of `shape`, ending with the item `inner`."
 
     tspec: SeqTSpec | ItemTSpec = inner

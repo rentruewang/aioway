@@ -14,13 +14,13 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
+from .extends import ABCEnumMeta, Refine, SearchExtends
 from .tspecs import (
     AnyTSpec,
-    TSpec,
     InvalidValueForTSpec,
     KindTSpec,
+    TSpec,
 )
-from .extends import ABCEnumMeta, Refine, SearchExtends
 
 __all__ = ["AxisOrdering", "LengthRefine", "ListKindTSpec", "SeqTSpec"]
 

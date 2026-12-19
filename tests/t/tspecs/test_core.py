@@ -167,9 +167,7 @@ class TestKinds:
         assert seq().is_sub(AnyTSpec())
         assert TreeTSpec().is_sub(AnyTSpec())
 
-    @pytest.mark.parametrize(
-        "d", [seq(length=3), SetTSpec(), TreeTSpec(), ItemTSpec()]
-    )
+    @pytest.mark.parametrize("d", [seq(length=3), SetTSpec(), TreeTSpec(), ItemTSpec()])
     def test_sub_self(self, d):
         assert d.is_sub(d)
 

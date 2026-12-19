@@ -2,7 +2,7 @@
 
 "Vision tspecs: grids, images, videos, boxes."
 
-from .core import AxisOrdering, TSpec, ItemTSpec, SeqTSpec
+from .core import AxisOrdering, ItemTSpec, SeqTSpec, TSpec
 from .utils import int_range_tspec, seq, tensor_tspec
 
 __all__ = [
@@ -43,9 +43,7 @@ def video_tspec() -> SeqTSpec:
     return seq(image_tspec(), AxisOrdering.TEMPORAL)
 
 
-def sized_video_tspec(
-    frames: int, channels: int, height: int, width: int
-) -> SeqTSpec:
+def sized_video_tspec(frames: int, channels: int, height: int, width: int) -> SeqTSpec:
     "A video of this many frames, channels, height and width."
 
     return seq(

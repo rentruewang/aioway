@@ -16,8 +16,8 @@ import torch
 from aioway.t._utils import tcol_to_tdict
 from aioway.t.attrs import DTypeFamily, parse_attr
 
-from .tspecs import TSpec, InvalidValueForTSpec, KindTSpec, NotNullTSpec
 from .extends import Fields, Refine, TypeReq
+from .tspecs import InvalidValueForTSpec, KindTSpec, NotNullTSpec, TSpec
 
 __all__ = [
     "DTypeRefine",
@@ -37,9 +37,7 @@ class DTypeRefine(Refine):
 
     def check_type(self, obj: torch.Tensor, /) -> None:
         if (family := parse_attr(obj).dtype.family) != self.family:
-            raise InvalidValueForTSpec(
-                f"dtype family {family}, expected {self.family}"
-            )
+            raise InvalidValueForTSpec(f"dtype family {family}, expected {self.family}")
 
 
 class GradRefine(Refine):

@@ -6,9 +6,9 @@ from aioway.t.cols import TNode
 
 from .tspecs import (
     AnyTSpec,
-    TSpec,
     InvalidValueForTSpec,
     KindTSpec,
+    TSpec,
 )
 
 __all__ = ["TreeTSpec"]

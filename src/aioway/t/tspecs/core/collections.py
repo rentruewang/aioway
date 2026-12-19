@@ -6,8 +6,8 @@ import abc
 import typing
 from collections import abc as cabc
 
-from .tspecs import TSpec, InvalidValueForTSpec, NotNullTSpec, ShapeMixin
 from .extends import ComposedSearchExtends
+from .tspecs import InvalidValueForTSpec, NotNullTSpec, ShapeMixin, TSpec
 
 __all__ = [
     "CollectionTSpec",
@@ -24,9 +24,7 @@ class CollectionTSpec[T = typing.Any](
     "Base of loose collections: str keys, each item in its own `TSpec`, compared per key."
 
     def _extends_bases(self) -> cabc.Sequence[TSpec]:
-        not_null = all(
-            d.is_sub(NotNullTSpec()) for d in self.__tspec_fields__.values()
-        )
+        not_null = all(d.is_sub(NotNullTSpec()) for d in self.__tspec_fields__.values())
         return [NotNullTSpec()] if not_null else []
 
     @property
