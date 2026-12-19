@@ -2,6 +2,7 @@
 
 "The common utils package."
 
+from .lazy import *
 from .platforms import *
 from .profs import *
 from .renders import *

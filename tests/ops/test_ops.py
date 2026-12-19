@@ -7,6 +7,7 @@ import tensordict as td
 import torch
 
 from aioway.ops import Op, TensorOp, ValueOp
+from aioway.t import fake_mode
 
 _T = torch.zeros(3)
 _TD = td.TensorDict(a=torch.zeros(3))
@@ -42,3 +43,22 @@ def case(request: pytest.FixtureRequest) -> Case:
 def test_eq_hash(case: Case):
     assert (case.left == case.right) is case.same
     assert (hash(case.left) == hash(case.right)) is case.same
+
+
+def test_content_dep():
+    left, right = ValueOp(TensorOp(_T)), ValueOp(TensorOp(_T.clone()))
+    assert left != right
+    assert left.content == right.content
+
+
+def test_content_diff():
+    assert ValueOp(1).content == ValueOp(1).content
+    assert ValueOp(1).content != ValueOp(2).content
+    assert ValueOp(_T).content != TensorOp(_T).content
+
+
+def test_content_new_tensor():
+    with fake_mode():
+        a, b = torch.zeros(3), torch.zeros(3)
+    assert TensorOp(a).content == TensorOp(a).content
+    assert TensorOp(a).content != TensorOp(b).content
