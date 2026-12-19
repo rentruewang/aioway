@@ -4,28 +4,28 @@
 
 from aioway.t.cols import TNode
 
-from .domains import (
-    AnyDomain,
-    Domain,
-    InvalidValueForDomain,
-    KindDomain,
+from .tspecs import (
+    AnyTSpec,
+    InvalidValueForTSpec,
+    KindTSpec,
+    TSpec,
 )
 
-__all__ = ["TreeDomain"]
+__all__ = ["TreeTSpec"]
 
 
-class TreeDomain(KindDomain[TNode]):
-    "A `TNode` tree. Replaces `TNodeDomain`."
+class TreeTSpec(KindTSpec[TNode]):
+    "A `TNode` tree. Replaces `TNodeTSpec`."
 
-    data: Domain = AnyDomain()
-    "The domain of every node's `data`."
+    data: TSpec = AnyTSpec()
+    "The tspec of every node's `data`."
 
     def __str__(self) -> str:
         return f"Tree[{self.data}]"
 
     def check_type(self, obj: TNode, /) -> None:
         if not isinstance(obj, TNode):
-            raise InvalidValueForDomain(f"expected a TNode, got {type(obj).__name__}")
+            raise InvalidValueForTSpec(f"expected a TNode, got {type(obj).__name__}")
 
         for node in obj.post_order():
             self.data.check_type(node.data)

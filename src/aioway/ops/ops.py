@@ -11,38 +11,38 @@ import torch
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
-from aioway.t import Domain, is_tensor_container
+from aioway.t import TSpec, is_tensor_container
 
 lazy from .execs import executor
 
 __all__ = [
     "Op",
     "is_effect",
-    "OpDomainMismatch",
+    "OpTSpecMismatch",
     "OpReplacer",
-    "strict_domain_mode",
-    "strict_domain_inference",
+    "strict_tspec_mode",
+    "strict_tspec_inference",
     "check_sub",
 ]
 
 
-class OpDomainMismatch(ValueError):
-    "The exception is raised by `__domain__` to signal `Op` is invalid."
+class OpTSpecMismatch(ValueError):
+    "The exception is raised by `__tspec__` to signal `Op` is invalid."
 
 
 _strict_mode = False
-"Strict: a dep must be a sub domain. Loose: anything else is checked on run time."
+"Strict: a dep must be a sub tspec. Loose: anything else is checked on run time."
 
 
-def strict_domain_mode() -> bool:
-    "Whether the domain inference is strict, see `_strict_mode`."
+def strict_tspec_mode() -> bool:
+    "Whether the tspec inference is strict, see `_strict_mode`."
 
     return _strict_mode
 
 
 @ctxl.contextmanager
-def strict_domain_inference(strict: bool = True) -> cabc.Generator[None]:
-    "Temporarily set the strict mode of the domain checks."
+def strict_tspec_inference(strict: bool = True) -> cabc.Generator[None]:
+    "Temporarily set the strict mode of the tspec checks."
 
     global _strict_mode
 
@@ -74,14 +74,14 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
     __match_args__: typing.ClassVar[tuple[str, ...]]
 
-    __strict_domain__: bool = dcls.field(
-        default_factory=strict_domain_mode, init=False, compare=False, repr=False
+    __strict_tspec__: bool = dcls.field(
+        default_factory=strict_tspec_mode, init=False, compare=False, repr=False
     )
     "Whether built in strict mode, s.t. the static check holds regardless of the mode on run time."
 
     def __post_init__(self) -> None:
-        # Instantiate the domain, also performs checks.
-        _ = self.__domain__
+        # Instantiate the tspec, also performs checks.
+        _ = self.__tspec__
 
     def __call__(self) -> T:
 
@@ -99,15 +99,15 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         return hash(self.key())
 
     @functools.cached_property
-    def __domain__(self) -> Domain:
-        self._static_check_domain()
-        return self._infer_domain()
+    def __tspec__(self) -> TSpec:
+        self._static_check_tspec()
+        return self._infer_tspec()
 
     @property
     @abc.abstractmethod
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         """
-        The domains required of `__deps__`, the same length and order.
+        The tspecs required of `__deps__`, the same length and order.
         """
 
         raise NotImplementedError
@@ -139,7 +139,7 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
         deps = set(self.__deps__)
         for edge in order:
             if not all(op in deps for op in edge):
-                raise OpDomainMismatch(f"order edge not in deps: {edge}")
+                raise OpTSpecMismatch(f"order edge not in deps: {edge}")
         return order
 
     @functools.cached_property
@@ -149,25 +149,25 @@ class Op[T = typing.Any](_OpDclsMixin, abc.ABC):
 
         return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
 
-    def _static_check_domain(self) -> None:
+    def _static_check_tspec(self) -> None:
         """
-        Check the domains of `__deps__` against `__required_domains__`.
+        Check the tspecs of `__deps__` against `__required_tspecs__`.
 
         See `check_sub`.
         """
 
-        deps, required = self.__deps__, self.__required_domains__
+        deps, required = self.__deps__, self.__required_tspecs__
 
         if len(deps) != len(required):
-            raise OpDomainMismatch(f"{len(deps)=} != {len(required)=}")
+            raise OpTSpecMismatch(f"{len(deps)=} != {len(required)=}")
 
         for dep, req in zip(deps, required):
-            check_sub(dep.__domain__, req, self.__strict_domain__)
+            check_sub(dep.__tspec__, req, self.__strict_tspec__)
 
     @abc.abstractmethod
-    def _infer_domain(self) -> Domain:
+    def _infer_tspec(self) -> TSpec:
         """
-        The output domain, given that `_static_check_domain` passed.
+        The output tspec, given that `_static_check_tspec` passed.
         """
 
         raise NotImplementedError
@@ -322,21 +322,21 @@ def _field_ops(op: Op) -> cabc.Iterator[_FieldOps]:
         yield _FieldOps(field.name, value)
 
 
-def check_sub(actual: Domain, required: Domain, strict: bool) -> bool:
+def check_sub(actual: TSpec, required: TSpec, strict: bool) -> bool:
     """
     Statically check `actual` against `required`.
 
     Returns:
-        `True` if a sub domain, `False` if not (loose only, checked on run time).
+        `True` if a sub tspec, `False` if not (loose only, checked on run time).
 
     Raises:
-        OpDomainMismatch: if not a sub domain in strict mode.
+        OpTSpecMismatch: if not a sub tspec in strict mode.
     """
 
     if actual.is_sub(required):
         return True
 
     if strict:
-        raise OpDomainMismatch(f"expected {required}, got {actual}")
+        raise OpTSpecMismatch(f"expected {required}, got {actual}")
 
     return False

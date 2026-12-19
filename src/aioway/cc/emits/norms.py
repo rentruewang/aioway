@@ -7,18 +7,18 @@ import typing
 from torch import nn
 
 from aioway.ops import OpFunc, wrap_nn_op
-from aioway.t import SeqDomain, sized_domain, strip_refine
+from aioway.t import SeqTSpec, sized_tspec, strip_refine
 
 from ._utils import observ_op
-from .domains import family_of
 from .emitters import Emit, EmitKey, emitter_function
+from .tspecs import family_of
 
 __all__ = ["NormEmitter", "NormType", "layer_norm_emitter"]
 
 type NormType = typing.Literal["instance", "batch"]
 
 
-class NormEmitter(Emit[SeqDomain, SeqDomain]):
+class NormEmitter(Emit[SeqTSpec, SeqTSpec]):
     norm_type: NormType
     "The type of normalization layer."
 
@@ -27,10 +27,10 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
 
     @property
     def key(self) -> EmitKey:
-        domain = sized_domain(*[-1] * (self.ndim + 1))
-        return EmitKey(strip_refine(domain), strip_refine(domain))
+        tspec = sized_tspec(*[-1] * (self.ndim + 1))
+        return EmitKey(strip_refine(tspec), strip_refine(tspec))
 
-    def emit(self, observ: SeqDomain, action: SeqDomain, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
         if observ != action or family_of(observ) != "float":
             return NotImplemented
 
@@ -43,10 +43,8 @@ class NormEmitter(Emit[SeqDomain, SeqDomain]):
         return klass(num_features=num_features)
 
 
-@emitter_function(
-    EmitKey(strip_refine(sized_domain(-1)), strip_refine(sized_domain(-1)))
-)
-def layer_norm_emitter(observ: SeqDomain, action: SeqDomain) -> OpFunc:
+@emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
+def layer_norm_emitter(observ: SeqTSpec, action: SeqTSpec) -> OpFunc:
     if observ != action or family_of(observ) != "float":
         return NotImplemented
 

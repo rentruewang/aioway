@@ -11,7 +11,7 @@ from aioway._signs import call_param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import CallOp, FuncInputOp, GatherOp, OpFunc
-from aioway.t import InvalidValueForDomain, NotNullDomain
+from aioway.t import InvalidValueForTSpec, NotNullTSpec
 
 
 class _Tensors(IdxDset):
@@ -30,12 +30,12 @@ class _Tensors(IdxDset):
         return self.data[torch.as_tensor(idx)]
 
     @property
-    def __domain__(self):
-        return NotNullDomain()
+    def __tspec__(self):
+        return NotNullTSpec()
 
 
 def _inp(name: str) -> FuncInputOp:
-    return FuncInputOp(param=call_param(name), domain=NotNullDomain())
+    return FuncInputOp(param=call_param(name), tspec=NotNullTSpec())
 
 
 @pytest.fixture
@@ -121,11 +121,11 @@ class TestMaterialize:
         tt.assert_close(tuple(eager[3]), tuple(lazy[3]))
 
     @pytest.mark.parametrize("batch_size", [1, 3, 7, 100])
-    def test_len_domain(self, add: Cmd, batch_size: int):
+    def test_len_tspec(self, add: Cmd, batch_size: int):
         lazy = add(_arange(7), _arange(7))
         eager = lazy.materialize(batch_size=batch_size)
         assert len(eager) == len(lazy)
-        assert eager.__domain__ == lazy.__domain__
+        assert eager.__tspec__ == lazy.__tspec__
         tt.assert_close(eager[-1], lazy[6])
 
     def test_gather(self):
@@ -138,5 +138,5 @@ class TestMaterialize:
     def test_non_tensor_raises(self):
         # `tolist` gives floats, not tensors.
         tolist = op_cmd(OpFunc(CallOp(torch.Tensor.tolist, (_inp("a"),), {}), "tolist"))
-        with pytest.raises(InvalidValueForDomain):
+        with pytest.raises(InvalidValueForTSpec):
             tolist(_arange(3)).materialize(batch_size=2)

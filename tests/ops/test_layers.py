@@ -11,11 +11,11 @@ from torch import testing as tt
 
 from aioway.ops import (
     Op,
-    OpDomainMismatch,
+    OpTSpecMismatch,
     ScoreOp,
     TensorOp,
     ValueOp,
-    strict_domain_inference,
+    strict_tspec_inference,
 )
 from aioway.ops.layers import (
     ClassLossOp,
@@ -27,7 +27,7 @@ from aioway.ops.layers import (
     SoftmaxOp,
     ViewOp,
 )
-from aioway.t import ItemDomain, float_tensor_domain, int_tensor_domain
+from aioway.t import ItemTSpec, float_tensor_tspec, int_tensor_tspec
 
 # Layers ====
 
@@ -75,19 +75,19 @@ class TestUnary:
 
 
 class _TypedTensorOp(Op[torch.Tensor]):
-    "A tensor with a given domain, standing in for an `Op` whose domain is specific."
+    "A tensor with a given tspec, standing in for an `Op` whose tspec is specific."
 
     tensor: torch.Tensor
-    domain: ItemDomain
+    tspec: ItemTSpec
 
     @property
     @typing.override
-    def __required_domains__(self) -> list:
+    def __required_tspecs__(self) -> list:
         return []
 
     @typing.override
-    def _infer_domain(self) -> ItemDomain:
-        return self.domain
+    def _infer_tspec(self) -> ItemTSpec:
+        return self.tspec
 
     @typing.override
     def execute(self) -> torch.Tensor:
@@ -100,11 +100,11 @@ class _TypedTensorOp(Op[torch.Tensor]):
 
 
 def _floats(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, float_tensor_domain())
+    return _TypedTensorOp(x, float_tensor_tspec())
 
 
 def _ints(x: torch.Tensor) -> _TypedTensorOp:
-    return _TypedTensorOp(x, int_tensor_domain())
+    return _TypedTensorOp(x, int_tensor_tspec())
 
 
 def _randn(*shape: int) -> _TypedTensorOp:
@@ -139,7 +139,7 @@ def regression_loss(request: pytest.FixtureRequest) -> nn.Module:
 
 
 def _replace_first_input(score: ScoreOp, op: Op) -> ScoreOp:
-    "Rebuild `score` with its first `Op` input replaced, which rechecks the domains."
+    "Rebuild `score` with its first `Op` input replaced, which rechecks the tspecs."
 
     fields = dcls.fields(score)
     first = next(f.name for f in fields if isinstance(getattr(score, f.name), Op))
@@ -153,15 +153,15 @@ class TestLoss:
         assert score().shape == ()
 
     def test_any_input(self, score: ScoreOp):
-        # `ANY` is a super domain: accepted.
+        # `ANY` is a super tspec: accepted.
         _replace_first_input(score, ValueOp(torch.randn(8, 4)))
 
     def test_generic_tensor_input(self, score: ScoreOp):
-        # `tensor()` is the fallback: accepted until the domain is inferred.
+        # `tensor()` is the fallback: accepted until the tspec is inferred.
         _replace_first_input(score, TensorOp(torch.randn(8, 4)))
 
     def test_int_input_for_float(self, score: ScoreOp):
-        with strict_domain_inference(), pytest.raises(OpDomainMismatch):
+        with strict_tspec_inference(), pytest.raises(OpTSpecMismatch):
             _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):

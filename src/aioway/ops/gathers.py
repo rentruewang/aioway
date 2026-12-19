@@ -5,7 +5,7 @@
 import typing
 from collections import abc as cabc
 
-from aioway.t import AnyDomain, Domain, TupleDomain
+from aioway.t import AnyTSpec, TSpec, TupleTSpec
 
 from .ops import Op
 
@@ -15,10 +15,10 @@ __all__ = ["GatherOp"]
 class GatherOp(Op[tuple]):
     """
     Run `ops`, and return their values as a tuple.
-    A `TupleDomain`, pure if all `ops` are.
+    A `TupleTSpec`, pure if all `ops` are.
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
-    Any domain is accepted, including `UnitDomain` (effects).
+    Any tspec is accepted, including `UnitTSpec` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
     Todo:
@@ -30,12 +30,12 @@ class GatherOp(Op[tuple]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [AnyDomain() for _ in self.ops]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [AnyTSpec() for _ in self.ops]
 
     @typing.override
-    def _infer_domain(self) -> TupleDomain:
-        return TupleDomain(tuple(op.__domain__ for op in self.ops))
+    def _infer_tspec(self) -> TupleTSpec:
+        return TupleTSpec(tuple(op.__tspec__ for op in self.ops))
 
     @typing.override
     def execute(self) -> tuple:

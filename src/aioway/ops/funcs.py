@@ -11,15 +11,15 @@ from aioway._signs import (
     BoundArgs,
     CallParam,
     CallSign,
-    DomainSign,
+    TSpecSign,
     call_sign,
-    domain_param,
-    domain_sign,
+    tspec_param,
+    tspec_sign,
 )
-from aioway.t import Domain, NotNullDomain
+from aioway.t import NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Op, check_sub, strict_domain_mode
+from .ops import Op, check_sub, strict_tspec_mode
 from .thunks import ModuleOp
 from .vars import ValueOp
 lazy from .codes import render_op_module
@@ -87,22 +87,22 @@ class OpFunc:
         """
 
         bound = self.signature.bind(*args, **kwargs)
-        params = self.__domain_sign__.params
+        params = self.__tspec_sign__.params
 
         # The memo for replacement.
         memo: dict[Op, Op] = {}
         for node in self._input_ops():
             arg = bound[node.name]
-            domain = params[node.name].annotation
+            tspec = params[node.name].annotation
 
             # Raise if strict.
             if isinstance(arg, Op):
-                check_sub(arg.__domain__, domain, strict_domain_mode())
+                check_sub(arg.__tspec__, tspec, strict_tspec_mode())
                 memo[node] = arg
 
             # Allows directly wrapping values.
             else:
-                domain.check(arg)
+                tspec.check(arg)
                 memo[node] = ValueOp(arg)
 
         new = self.output.replace(memo)
@@ -145,15 +145,15 @@ class OpFunc:
         return call_sign(params.values())
 
     @property
-    def __domain_sign__(self) -> DomainSign:
-        "The signature in domains: `FuncInputOp.domain` per parameter, `output.__domain__` returned."
+    def __tspec_sign__(self) -> TSpecSign:
+        "The signature in tspecs: `FuncInputOp.tspec` per parameter, `output.__tspec__` returned."
 
-        domains = {op.name: op.domain for op in self._input_ops()}
+        tspecs = {op.name: op.tspec for op in self._input_ops()}
         params = (
-            domain_param(p.name, p.kind, default=p.default, annotation=domains[p.name])
+            tspec_param(p.name, p.kind, default=p.default, annotation=tspecs[p.name])
             for p in self.signature.param_list
         )
-        return domain_sign(params, return_annotation=self.output.__domain__)
+        return tspec_sign(params, return_annotation=self.output.__tspec__)
 
     @property
     def output(self) -> Op[typing.Any]:
@@ -210,7 +210,7 @@ class OpFuncEnv(OpExec):
                 continue
 
             # Perform checks here.
-            sub_op.domain.check(value := self.bounded[sub_op.name])
+            sub_op.tspec.check(value := self.bounded[sub_op.name])
             input_mapping[sub_op] = ValueOp(value)
 
         # Replace placeholder with concrete values.
@@ -233,17 +233,17 @@ class FuncInputOp[T](Op[T]):
     param: CallParam
     "The parameter that is associated with the input."
 
-    domain: Domain = dcls.field(default_factory=NotNullDomain)
-    "The domain field."
+    tspec: TSpec = dcls.field(default_factory=NotNullTSpec)
+    "The tspec field."
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         return []
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return self.domain
+    def _infer_tspec(self) -> TSpec:
+        return self.tspec
 
     @property
     @typing.override

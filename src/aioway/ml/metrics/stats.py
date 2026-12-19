@@ -8,7 +8,7 @@ from collections import abc as cabc
 import tensordict as td
 from torch import nn
 
-from aioway.t import Domain, NotNullDomain, tdict_domain
+from aioway.t import NotNullTSpec, TSpec, tdict_tspec
 
 from .ariths import CountMetric, MaxMetric, MeanMetric, MinMetric, StdMetric
 from .metrics import Metric
@@ -19,7 +19,7 @@ __all__ = ["ColStatMetric"]
 class ColStatMetric(Metric[typing.Any, td.TensorDict]):
     """
     Many metrics on the same batch, the results in a `TensorDict` by name.
-    Each metric checks the batch against its own input domain.
+    Each metric checks the batch against its own input tspec.
 
     Defaults to a column of `pd.DataFrame.describe`, without percentiles.
     """
@@ -46,12 +46,12 @@ class ColStatMetric(Metric[typing.Any, td.TensorDict]):
         self.metrics: cabc.Mapping[str, Metric] = module
 
     @typing.override
-    def _input_domain(self) -> Domain:
-        return NotNullDomain()
+    def _input_tspec(self) -> TSpec:
+        return NotNullTSpec()
 
     @typing.override
-    def _output_domain(self) -> Domain[td.TensorDict]:
-        return tdict_domain({name: m.__domain__ for name, m in self.metrics.items()})
+    def _output_tspec(self) -> TSpec[td.TensorDict]:
+        return tdict_tspec({name: m.__tspec__ for name, m in self.metrics.items()})
 
     @typing.override
     def _update(self, batch: td.TensorDict, /) -> None:

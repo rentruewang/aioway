@@ -9,7 +9,7 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from aioway.t import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
+from aioway.t import TSpec, float_tensor_tspec, int_tensor_tspec, tensor_tspec
 
 from .ops import Op
 from .scores import ScoreOp
@@ -240,18 +240,18 @@ class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, Op[torch.Tensor], abc
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [tensor_tspec()]
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        domain = self.input.__domain__
+    def _infer_tspec(self) -> TSpec:
+        tspec = self.input.__tspec__
 
-        # A super domain (e.g. `ANY`) is narrowed.
-        if not domain.is_sub(tensor_domain()):
-            domain = tensor_domain()
+        # A super tspec (e.g. `ANY`) is narrowed.
+        if not tspec.is_sub(tensor_tspec()):
+            tspec = tensor_tspec()
 
-        return self._layer_domain(domain)
+        return self._layer_tspec(tspec)
 
     @typing.override
     def execute(self) -> torch.Tensor:
@@ -263,7 +263,7 @@ class _UnaryModuleOpMixin[M: nn.Module](SupportedModuleOp, Op[torch.Tensor], abc
         return self.module
 
     @abc.abstractmethod
-    def _layer_domain(self, input: Domain) -> Domain:
+    def _layer_tspec(self, input: TSpec) -> TSpec:
         raise NotImplementedError
 
 
@@ -277,8 +277,8 @@ class LinearOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = LINEARS
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
-        return tensor_domain()
+    def _layer_tspec(self, input: TSpec) -> TSpec:
+        return tensor_tspec()
 
 
 class SameShapeOp(_UnaryModuleOpMixin[nn.Module]):
@@ -292,7 +292,7 @@ class SameShapeOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = ACTIVATIONS + DROPOUTS + NORMS + ENCODERS
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
+    def _layer_tspec(self, input: TSpec) -> TSpec:
         return input
 
 
@@ -307,8 +307,8 @@ class ViewOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = VIEWS
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
-        return tensor_domain()
+    def _layer_tspec(self, input: TSpec) -> TSpec:
+        return tensor_tspec()
 
 
 class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
@@ -320,12 +320,12 @@ class EmbeddingOp(_UnaryModuleOpMixin[nn.Embedding]):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [int_tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [int_tensor_tspec()]
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
-        return float_tensor_domain()
+    def _layer_tspec(self, input: TSpec) -> TSpec:
+        return float_tensor_tspec()
 
 
 class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
@@ -337,8 +337,8 @@ class SoftmaxOp(_UnaryModuleOpMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
     SUPPORTS = SOFTMAXES
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
-        return tensor_domain()
+    def _layer_tspec(self, input: TSpec) -> TSpec:
+        return tensor_tspec()
 
     @property
     def dim(self) -> int | None:
@@ -358,8 +358,8 @@ class GridLayerOp(_UnaryModuleOpMixin[nn.Module]):
     SUPPORTS = CONVS + POOLS + PADS + RESIZES
 
     @typing.override
-    def _layer_domain(self, input: Domain) -> Domain:
-        return tensor_domain()
+    def _layer_tspec(self, input: TSpec) -> TSpec:
+        return tensor_tspec()
 
 
 # Losses ====
@@ -406,8 +406,8 @@ class SameShapeLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [float_tensor_domain(), float_tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [float_tensor_tspec(), float_tensor_tspec()]
 
 
 class ClassLossOp(_BinaryLossOpMixin):
@@ -421,5 +421,5 @@ class ClassLossOp(_BinaryLossOpMixin):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [float_tensor_domain(), int_tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [float_tensor_tspec(), int_tensor_tspec()]

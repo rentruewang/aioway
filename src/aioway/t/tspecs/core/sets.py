@@ -7,12 +7,12 @@ A `TSet` (items on their own), or padded (list dim at `-ndim`, empty slots marke
 
 from aioway.t.cols import TSet
 
-from .seqs import ListKindDomain
+from .seqs import ListKindTSpec
 
-__all__ = ["SetDomain"]
+__all__ = ["SetTSpec"]
 
 
-class SetDomain(ListKindDomain):
+class SetTSpec(ListKindTSpec):
     "Unordered `inner[length]`. No ordering."
 
     def __str__(self) -> str:

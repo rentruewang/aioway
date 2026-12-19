@@ -9,7 +9,7 @@ import torch
 from torch import nn, optim
 from torch.nn import utils as nn_utils
 
-from aioway.t import Domain, UnitDomain, tensor_domain
+from aioway.t import TSpec, UnitTSpec, tensor_tspec
 
 from .ops import Op
 
@@ -29,16 +29,16 @@ class BackwardOp(Op):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [tensor_tspec()]
 
     @typing.override
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         return _chain(self.__deps__)
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
+    def _infer_tspec(self) -> TSpec:
+        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -61,16 +61,16 @@ class ClipGradNormOp(Op):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [UnitDomain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [UnitTSpec()]
 
     @typing.override
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         return _chain(self.__deps__)
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
+    def _infer_tspec(self) -> TSpec:
+        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -91,16 +91,16 @@ class StepOp(Op):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [UnitDomain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [UnitTSpec()]
 
     @typing.override
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         return _chain(self.__deps__)
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
+    def _infer_tspec(self) -> TSpec:
+        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -124,16 +124,16 @@ class TrainStepOp(Op):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor_domain()]
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
+        return [tensor_tspec()]
 
     @typing.override
     def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
         return _chain(self.__deps__)
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
+    def _infer_tspec(self) -> TSpec:
+        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:

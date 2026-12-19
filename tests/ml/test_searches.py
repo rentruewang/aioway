@@ -6,11 +6,11 @@ import torch
 from aioway.ml import FaissIdx, HnswlibIdx, SearchOp
 from aioway.ops import TensorOp
 from aioway.t import (
-    InvalidValueForDomain,
-    float_tensor_domain,
-    int_tensor_domain,
-    sized_domain,
-    tuple_domain,
+    InvalidValueForTSpec,
+    float_tensor_tspec,
+    int_tensor_tspec,
+    sized_tspec,
+    tuple_tspec,
 )
 
 
@@ -25,11 +25,11 @@ def idx(request):
     return idx
 
 
-def test_domain(idx):
+def test_tspec(idx):
     op = SearchOp(idx, TensorOp(torch.eye(4)), k=2)
-    assert op.__domain__ == tuple_domain(
-        sized_domain(2, inner=float_tensor_domain()),
-        sized_domain(2, inner=int_tensor_domain()),
+    assert op.__tspec__ == tuple_tspec(
+        sized_tspec(2, inner=float_tensor_tspec()),
+        sized_tspec(2, inner=int_tensor_tspec()),
     )
 
 
@@ -40,5 +40,5 @@ def test_call(idx):
 
 
 def test_bad_dim(idx):
-    with pytest.raises(InvalidValueForDomain):
+    with pytest.raises(InvalidValueForTSpec):
         SearchOp(idx, TensorOp(torch.ones(2, 3)))()

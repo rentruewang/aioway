@@ -11,7 +11,7 @@ from collections import abc as cabc
 from aioway.ops.ops import Op
 
 from .execs import OpExec, set_executor
-from .reqs import DomainReqs
+from .reqs import TSpecReqs
 
 __all__ = ["LazyCacheOpExec", "DagSchedule", "DagOpExec"]
 
@@ -180,7 +180,7 @@ class DagOpExec(OpExec):
             self._consumers = {}
 
     def _execute_in_order(self, order: list[Op], op: Op) -> typing.Any:
-        reqs = DomainReqs.collect(op)
+        reqs = TSpecReqs.collect(op)
 
         # Only need to look up because it's in order already with dag.
         with set_executor(self.lookup):

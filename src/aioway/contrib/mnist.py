@@ -6,9 +6,9 @@ import tensordict as td
 from torchvision import datasets as tvdsets
 from torchvision.transforms import v2 as tvt
 
-from aioway.cc.emits import float_range_list_domain, int_range_item_domain
+from aioway.cc.emits import float_range_list_tspec, int_range_item_tspec
 from aioway.io import InputTarget, InputTargetLikeDset
-from aioway.t import ItemDomain, SeqDomain
+from aioway.t import ItemTSpec, SeqTSpec
 
 __all__ = ["MnistDataset"]
 
@@ -29,14 +29,14 @@ class MnistDataset(InputTargetLikeDset):
         return td.stack([self[i] for i in idx])
 
     @property
-    def input_domain(self) -> SeqDomain | ItemDomain:
+    def input_tspec(self) -> SeqTSpec | ItemTSpec:
         "`ToTensor` gives `[1, 28, 28]` in `[0, 1]`."
 
-        return float_range_list_domain(0, 1, 1, 28, 28)
+        return float_range_list_tspec(0, 1, 1, 28, 28)
 
     @property
-    def target_domain(self) -> ItemDomain:
-        return int_range_item_domain(0, 9)
+    def target_tspec(self) -> ItemTSpec:
+        return int_range_item_tspec(0, 9)
 
     @property
     def collate_fn(self):

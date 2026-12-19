@@ -4,7 +4,7 @@ import abc
 
 from torch import nn
 
-from aioway.t import Domain
+from aioway.t import TSpec
 
 __all__ = ["Metric"]
 
@@ -26,10 +26,10 @@ class Metric[I, O](nn.Module, abc.ABC):
         super().__init__()
 
     @property
-    def __domain__(self) -> Domain[O]:
-        "The domain of the computed result."
+    def __tspec__(self) -> TSpec[O]:
+        "The tspec of the computed result."
 
-        return self._output_domain()
+        return self._output_tspec()
 
     def forward(self, batch: I, /) -> O:
         "Update with `batch`, then compute over everything seen so far."
@@ -38,27 +38,27 @@ class Metric[I, O](nn.Module, abc.ABC):
         return self.compute()
 
     def compute(self) -> O:
-        "The result over all batches seen, checked against `__domain__`."
+        "The result over all batches seen, checked against `__tspec__`."
 
         result = self._compute()
-        self.__domain__.check(result)
+        self.__tspec__.check(result)
         return result
 
     def update(self, batch: I, /) -> None:
-        "Check `batch` against the input domain, then add it to the state."
+        "Check `batch` against the input tspec, then add it to the state."
 
-        self._input_domain().check(batch)
+        self._input_tspec().check(batch)
         self._update(batch)
 
     @abc.abstractmethod
-    def _output_domain(self) -> Domain[O]:
-        "The domain of what `compute` returns."
+    def _output_tspec(self) -> TSpec[O]:
+        "The tspec of what `compute` returns."
 
         raise NotImplementedError
 
     @abc.abstractmethod
-    def _input_domain(self) -> Domain[I]:
-        "The domain of the batches `update` takes."
+    def _input_tspec(self) -> TSpec[I]:
+        "The tspec of the batches `update` takes."
 
         raise NotImplementedError
 

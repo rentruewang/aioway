@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Generic utilities to build domains. Outside `aioway.t.domains`, build domains with these (also `audio`, `vision`, `text`, `probs`)."
+"Generic utilities to build tspecs. Outside `aioway.t.tspecs`, build tspecs with these (also `audio`, `vision`, `text`, `probs`)."
 
 import dataclasses as dcls
 import typing
@@ -11,33 +11,33 @@ import torch
 
 from .core import (
     AxisOrdering,
-    DictDomain,
-    Domain,
+    DictTSpec,
     DTypeRefine,
     Fields,
-    ItemDomain,
+    ItemTSpec,
     LengthRefine,
     RangeRefine,
     Refines,
-    SeqDomain,
-    SetDomain,
-    TDictDomain,
-    TupleDomain,
+    SeqTSpec,
+    SetTSpec,
+    TDictTSpec,
+    TSpec,
+    TupleTSpec,
 )
 
 __all__ = [
     "Pair",
-    "tensor_domain",
-    "float_tensor_domain",
-    "int_tensor_domain",
-    "int_range_domain",
-    "float_range_domain",
-    "tdict_domain",
-    "dict_domain",
-    "tuple_domain",
-    "pair_domain",
-    "sized_domain",
-    "padded_set_domain",
+    "tensor_tspec",
+    "float_tensor_tspec",
+    "int_tensor_tspec",
+    "int_range_tspec",
+    "float_range_tspec",
+    "tdict_tspec",
+    "dict_tspec",
+    "tuple_tspec",
+    "pair_tspec",
+    "sized_tspec",
+    "padded_set_tspec",
     "strip_refine",
 ]
 
@@ -55,92 +55,90 @@ class Pair(td.TensorClass):
 # Items ====
 
 
-def tensor_domain() -> ItemDomain:
+def tensor_tspec() -> ItemTSpec:
     "Any tensor."
 
-    return ItemDomain()
+    return ItemTSpec()
 
 
-def float_tensor_domain() -> ItemDomain:
+def float_tensor_tspec() -> ItemTSpec:
     "A float tensor."
 
-    return ItemDomain(refine=Refines.of(DTypeRefine(family="float")))
+    return ItemTSpec(refine=Refines.of(DTypeRefine(family="float")))
 
 
-def int_tensor_domain() -> ItemDomain:
+def int_tensor_tspec() -> ItemTSpec:
     "An int tensor."
 
-    return ItemDomain(refine=Refines.of(DTypeRefine(family="int")))
+    return ItemTSpec(refine=Refines.of(DTypeRefine(family="int")))
 
 
-def int_range_domain(low: int, high: int) -> ItemDomain:
+def int_range_tspec(low: int, high: int) -> ItemTSpec:
     "An int tensor, values in `[low, high]`, e.g. a class id."
 
-    return ItemDomain(
+    return ItemTSpec(
         refine=Refines.of(DTypeRefine(family="int"), RangeRefine(low=low, high=high))
     )
 
 
-def float_range_domain(low: float, high: float) -> ItemDomain:
+def float_range_tspec(low: float, high: float) -> ItemTSpec:
     "A float tensor, values in `[low, high]`, e.g. pixels."
 
-    return ItemDomain(
+    return ItemTSpec(
         refine=Refines.of(DTypeRefine(family="float"), RangeRefine(low=low, high=high))
     )
 
 
-def tdict_domain(fields: cabc.Mapping[str, Domain], /) -> TDictDomain:
+def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
     "A tensordict with these fields, other fields allowed."
 
-    return TDictDomain.from_mapping(fields)
+    return TDictTSpec.from_mapping(fields)
 
 
-def dict_domain(
-    fields: cabc.Mapping[str, Domain],
+def dict_tspec(
+    fields: cabc.Mapping[str, TSpec],
     /,
-    optional: cabc.Mapping[str, Domain] = frozendict(),
-) -> DictDomain:
-    "A (loose) mapping with these keys, `optional` ones checked if present. Not homogeneous, see `tdict_domain`."
+    optional: cabc.Mapping[str, TSpec] = frozendict(),
+) -> DictTSpec:
+    "A (loose) mapping with these keys, `optional` ones checked if present. Not homogeneous, see `tdict_tspec`."
 
-    return DictDomain(frozendict(fields), frozendict(optional))
-
-
-def tuple_domain(*domains: Domain) -> TupleDomain:
-    "A plain (loose) tuple, one domain per item."
-
-    return TupleDomain(domains)
+    return DictTSpec(frozendict(fields), frozendict(optional))
 
 
-def pair_domain(input: Domain, target: Domain) -> TDictDomain:
-    "A `Pair`'s fields: `input` and `target` in these domains."
+def tuple_tspec(*tspecs: TSpec) -> TupleTSpec:
+    "A plain (loose) tuple, one tspec per item."
 
-    return tdict_domain({"input": input, "target": target})
+    return TupleTSpec(tspecs)
+
+
+def pair_tspec(input: TSpec, target: TSpec) -> TDictTSpec:
+    "A `Pair`'s fields: `input` and `target` in these tspecs."
+
+    return tdict_tspec({"input": input, "target": target})
 
 
 # Seqs ====
 
 
 def seq(
-    inner: Domain, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
-) -> SeqDomain:
+    inner: TSpec, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
+) -> SeqTSpec:
     refine = Refines.of(LengthRefine(length=length)) if length != -1 else Refines()
-    return SeqDomain(inner, ordering=ordering, refine=refine)
+    return SeqTSpec(inner, ordering=ordering, refine=refine)
 
 
-def sized_domain(
-    *shape: int, inner: ItemDomain = ItemDomain()
-) -> SeqDomain | ItemDomain:
+def sized_tspec(*shape: int, inner: ItemTSpec = ItemTSpec()) -> SeqTSpec | ItemTSpec:
     "Nested sized seqs of `shape`, ending with the item `inner`."
 
-    domain: SeqDomain | ItemDomain = inner
+    tspec: SeqTSpec | ItemTSpec = inner
 
     for length in reversed(shape):
-        domain = seq(domain, length=length)
+        tspec = seq(tspec, length=length)
 
-    return domain
+    return tspec
 
 
-def padded_set_domain(inner: Domain, size: int = -1) -> SetDomain:
+def padded_set_tspec(inner: TSpec, size: int = -1) -> SetTSpec:
     """
     An unordered set padded to `size`, `[size, ...]`, e.g. detection queries.
 
@@ -148,21 +146,21 @@ def padded_set_domain(inner: Domain, size: int = -1) -> SetDomain:
     """
 
     refine = Refines.of(LengthRefine(length=size)) if size != -1 else Refines()
-    return SetDomain(inner, refine=refine)
+    return SetTSpec(inner, refine=refine)
 
 
 def strip_refine(val: typing.Any, /) -> typing.Any:
     """
     Without `Refines` at any level, only the structure is left.
 
-    Since core domains should rarely change (refines change more),
+    Since core tspecs should rarely change (refines change more),
     and that this function strips the refinements, using `match` is ok.
     """
 
     match val:
         case Refines():
             return Refines()
-        case Domain():
+        case TSpec():
             fields = {
                 f.name: strip_refine(getattr(val, f.name))
                 for f in dcls.fields(val)

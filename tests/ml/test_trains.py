@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway.cc.emits import float_list_domain
+from aioway.cc.emits import float_list_tspec
 from aioway.io import InputTarget, InputTargetLikeDset
 from aioway.ml import Eval, Fit, Train
 
@@ -29,12 +29,12 @@ class _LinearDset(InputTargetLikeDset):
         return InputTarget(input=self._x[idx], target=self._y[idx])
 
     @property
-    def input_domain(self):
-        return float_list_domain(4)
+    def input_tspec(self):
+        return float_list_tspec(4)
 
     @property
-    def target_domain(self):
-        return float_list_domain(1)
+    def target_tspec(self):
+        return float_list_tspec(1)
 
     @property
     def collate_fn(self):

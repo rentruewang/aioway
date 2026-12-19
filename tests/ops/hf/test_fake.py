@@ -70,7 +70,7 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
         op = HfFwdOp(ValueOp(T.BatchFeature(ins)), model=model, head=head.auto)
         out = op()
 
-    op.__domain__.check(out)
+    op.__tspec__.check(out)
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -83,7 +83,7 @@ def test_fake_forward_detr(timm, inputs):
         op = HfFwdOp(ValueOp(T.BatchFeature(ins)), model=model, head=auto)
         out = op()
 
-    op.__domain__.check(out)
+    op.__tspec__.check(out)
 
 
 @pytest.mark.parametrize(
@@ -121,4 +121,4 @@ def test_fake_generate(gen, inputs):
         )
         out = op()
 
-    op.__domain__.check(out)
+    op.__tspec__.check(out)

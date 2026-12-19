@@ -1,35 +1,35 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`Sign` annotated with domains: the signature of a domain function."
+"`Sign` annotated with tspecs: the signature of a tspec function."
 
 import functools
 import inspect
 import typing
 from collections import abc as cabc
 
-from aioway.t import Domain
+from aioway.t import TSpec
 
 from .signs import EMPTY, BoundArgs, Param, ParamKind, Sign, check_annots
 
 __all__ = [
-    "DomainParam",
-    "DomainSign",
-    "DomainBoundArgs",
-    "domain_param",
-    "domain_sign",
+    "TSpecParam",
+    "TSpecSign",
+    "TSpecBoundArgs",
+    "tspec_param",
+    "tspec_sign",
 ]
 
 
-class DomainParam(Param["Domain"]):
-    "A `Param` annotated with domains."
+class TSpecParam(Param["TSpec"]):
+    "A `Param` annotated with tspecs."
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.annotation], Domain)
+        check_annots([self.annotation], TSpec)
 
     def __eq__(self, other) -> bool:
-        # `inspect` never sees the domains, compare them here.
-        if isinstance(other, DomainParam) and self.annotation != other.annotation:
+        # `inspect` never sees the tspecs, compare them here.
+        if isinstance(other, TSpecParam) and self.annotation != other.annotation:
             return False
 
         return super().__eq__(other)
@@ -39,7 +39,7 @@ class DomainParam(Param["Domain"]):
 
     @functools.cached_property
     def _inspect(self) -> inspect.Parameter:
-        "Domains are not for `inspect`, no annotation."
+        "TSpecs are not for `inspect`, no annotation."
 
         # Drop annotation here, do not rely on `inspect` not checking.
         return inspect.Parameter(
@@ -47,24 +47,24 @@ class DomainParam(Param["Domain"]):
         )
 
 
-class DomainSign(Sign["Domain"]):
-    "A `Sign` annotated with domains."
+class TSpecSign(Sign["TSpec"]):
+    "A `Sign` annotated with tspecs."
 
-    PARAM_TYPE = DomainParam
+    PARAM_TYPE = TSpecParam
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        check_annots([self.return_annotation], Domain)
+        check_annots([self.return_annotation], TSpec)
 
     @functools.cached_property
     def _inspect(self) -> inspect.Signature:
-        "Domains are not for `inspect`, no return annotation."
+        "TSpecs are not for `inspect`, no return annotation."
 
         return inspect.Signature([p.strip_type().to_inspect() for p in self.param_list])
 
     def __eq__(self, other) -> bool:
-        # `inspect` never sees the domains, compare them here.
-        if isinstance(other, DomainSign):
+        # `inspect` never sees the tspecs, compare them here.
+        if isinstance(other, TSpecSign):
             if self.args_annot() != other.args_annot():
                 return False
 
@@ -78,27 +78,27 @@ class DomainSign(Sign["Domain"]):
 
     @classmethod
     @typing.override
-    def _bound(cls) -> type[DomainBoundArgs]:
-        return DomainBoundArgs
+    def _bound(cls) -> type[TSpecBoundArgs]:
+        return TSpecBoundArgs
 
 
-class DomainBoundArgs(BoundArgs["Domain"]):
-    "A `BoundArgs` of a `DomainSign`."
+class TSpecBoundArgs(BoundArgs["TSpec"]):
+    "A `BoundArgs` of a `TSpecSign`."
 
-    SIGN_TYPE = DomainSign
+    SIGN_TYPE = TSpecSign
 
 
-def domain_param(
+def tspec_param(
     name: str,
     kind: ParamKind = ParamKind.POSITIONAL_OR_KEYWORD,
     *,
     default: typing.Any = EMPTY,
-    annotation: Domain = EMPTY,
-) -> DomainParam:
-    return DomainParam(name, kind, default=default, annotation=annotation)
+    annotation: TSpec = EMPTY,
+) -> TSpecParam:
+    return TSpecParam(name, kind, default=default, annotation=annotation)
 
 
-def domain_sign(
-    param_list: cabc.Iterable[DomainParam] = (), *, return_annotation: Domain = EMPTY
-) -> DomainSign:
-    return DomainSign(tuple(param_list), return_annotation=return_annotation)
+def tspec_sign(
+    param_list: cabc.Iterable[TSpecParam] = (), *, return_annotation: TSpec = EMPTY
+) -> TSpecSign:
+    return TSpecSign(tuple(param_list), return_annotation=return_annotation)

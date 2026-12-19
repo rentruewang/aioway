@@ -9,13 +9,13 @@ import typing
 import torch
 
 from aioway.t import (
-    Domain,
     Pair,
-    float_tensor_domain,
-    int_tensor_domain,
-    pair_domain,
-    sized_domain,
-    tensor_domain,
+    TSpec,
+    float_tensor_tspec,
+    int_tensor_tspec,
+    pair_tspec,
+    sized_tspec,
+    tensor_tspec,
 )
 
 from ._utils import as_buffer
@@ -79,13 +79,13 @@ class ConfusionMatrix(Metric[Pair, torch.Tensor]):
         self.mat = as_buffer(torch.zeros(num_classes, num_classes, dtype=torch.long))
 
     @typing.override
-    def _input_domain(self) -> Domain[Pair]:
-        return pair_domain(tensor_domain(), int_tensor_domain())
+    def _input_tspec(self) -> TSpec[Pair]:
+        return pair_tspec(tensor_tspec(), int_tensor_tspec())
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
+    def _output_tspec(self) -> TSpec[torch.Tensor]:
         c = self.num_classes
-        return sized_domain(c, c)
+        return sized_tspec(c, c)
 
     @typing.override
     def _update(self, batch: Pair, /) -> None:
@@ -120,14 +120,14 @@ class _StatScores(Metric[Pair, torch.Tensor], abc.ABC):
         return self.mat.num_classes
 
     @typing.override
-    def _input_domain(self) -> Domain[Pair]:
-        return self.mat._input_domain()
+    def _input_tspec(self) -> TSpec[Pair]:
+        return self.mat._input_tspec()
 
     @typing.override
-    def _output_domain(self) -> Domain[torch.Tensor]:
-        visitor = _AverageVisitor[Domain[torch.Tensor]](
-            default=float_tensor_domain(),
-            none=sized_domain(self.num_classes),
+    def _output_tspec(self) -> TSpec[torch.Tensor]:
+        visitor = _AverageVisitor[TSpec[torch.Tensor]](
+            default=float_tensor_tspec(),
+            none=sized_tspec(self.num_classes),
         )
         return visitor(self.average)
 

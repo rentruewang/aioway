@@ -13,8 +13,8 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.ops import Op, OpDomainMismatch
-from aioway.t import Domain
+from aioway.ops.ops import Op, OpTSpecMismatch
+from aioway.t import TSpec
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -53,17 +53,17 @@ class HfFwdOp(Op):
     @property
     def sig(self) -> HeadSignIO:
         if (rule := HEAD_RULES.get(self.head)) is None:
-            raise OpDomainMismatch(f"{self.head.__name__} has no signature yet")
+            raise OpTSpecMismatch(f"{self.head.__name__} has no signature yet")
 
         return rule(self.model.config)
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         return [self.sig.input]
 
     @typing.override
-    def _infer_domain(self) -> Domain:
+    def _infer_tspec(self) -> TSpec:
         return self.sig.output
 
     @typing.override
@@ -73,12 +73,12 @@ class HfFwdOp(Op):
         params = inspect.signature(self.model.forward).parameters
         out = self.model(**{k: v for k, v in self.x().items() if k in params})
 
-        # A bare tensor `forward` (e.g. Decision): its output domain is a tensor domain.
+        # A bare tensor `forward` (e.g. Decision): its output tspec is a tensor tspec.
         if isinstance(out, torch.Tensor):
             return out
 
         # The dict compatible output, prevalent in HF.
-        level, st = self.sig.inner_most_domain_level()
+        level, st = self.sig.inner_most_tspec_level()
         fields = {k: out[k] for k in st.fields.items}
         first = next(iter(fields.values()))
         return td.TensorDict(fields, batch_size=first.shape[: 1 + level])

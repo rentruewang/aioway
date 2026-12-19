@@ -61,7 +61,7 @@ class ParamKind(enum.Enum):
 
 @dcls.dataclass(frozen=True)
 class Param[A]:
-    "Our version of `inspect.Parameter`, annotated with `A` (a type or a domain)."
+    "Our version of `inspect.Parameter`, annotated with `A` (a type or a tspec)."
 
     name: str
     kind: ParamKind = ParamKind.POSITIONAL_OR_KEYWORD
@@ -182,7 +182,7 @@ class ArgsAnnot(collections.UserDict[str, typing.Any]):
 
 @dcls.dataclass(frozen=True)
 class Sign[A]:
-    "Our version of `inspect.Signature`, annotated with `A` (a type or a domain)."
+    "Our version of `inspect.Signature`, annotated with `A` (a type or a tspec)."
 
     PARAM_TYPE: typing.ClassVar[type[Param]] = Param
 
@@ -460,7 +460,7 @@ class BoundArgs[A](PyTreeDictMixin):
 
 
 def check_annots(annots: cabc.Iterable[typing.Any], desired: type) -> None:
-    "Domains (`domain`) or types (anything else), empty is both."
+    "TSpecs (`tspec`) or types (anything else), empty is both."
 
     for annot in annots:
         if annot is not EMPTY and not isinstance(annot, desired):

@@ -9,8 +9,8 @@ from collections import abc as cabc
 import torch
 import transformers as T
 
-from aioway.ops.ops import OpDomainMismatch
-from aioway.t import Domain, dict_domain, tokens_domain
+from aioway.ops.ops import OpTSpecMismatch
+from aioway.t import TSpec, dict_tspec, tokens_tspec
 
 from .ops import HfFwdOp
 
@@ -38,19 +38,19 @@ class HfGenOp(HfFwdOp):
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
+    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
         # `generate` makes the decoder inputs.
         ins = self.sig.input
         keep = lambda d: {k: v for k, v in d.items() if not k.startswith("decoder_")}
-        return [dict_domain(keep(ins.fields), optional=keep(ins.optional))]
+        return [dict_tspec(keep(ins.fields), optional=keep(ins.optional))]
 
     @typing.override
-    def _infer_domain(self) -> Domain:
+    def _infer_tspec(self) -> TSpec:
         if not issubclass(self.head, GEN_HEADS):
-            raise OpDomainMismatch(f"{self.head.__name__} has no standard `generate`")
+            raise OpTSpecMismatch(f"{self.head.__name__} has no standard `generate`")
 
         config: typing.Any = self.model.config
-        return tokens_domain(config.get_text_config().vocab_size)
+        return tokens_tspec(config.get_text_config().vocab_size)
 
     @typing.override
     def execute(self) -> torch.Tensor:

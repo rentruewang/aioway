@@ -33,7 +33,7 @@ class Case:
         self.expected = expected
 
         for arg in *self.args, *self.kwargs.values():
-            # FIXME: Op type as lazy Domain #737
+            # FIXME: Op type as lazy TSpec #737
             if isinstance(arg, torch.Tensor):
                 raise TypeError("Tensors should be wrapped.")
 
