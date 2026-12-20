@@ -64,8 +64,9 @@ class Noop(Thunk):
     def __required_tspecs__(self) -> cabc.Sequence[typing.Any]:
         return []
 
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return ()
+    @property
+    def is_effect(self) -> bool:
+        return True
 
     def _infer_tspec(self) -> UnitTSpec:
         return UnitTSpec()

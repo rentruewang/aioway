@@ -3,6 +3,7 @@
 "`NetMorphLinearDeeper` on `Thunk` trees instead of `nn.Sequential`."
 
 import dataclasses as dcls
+import typing
 
 import torch
 from torch import nn
@@ -98,7 +99,8 @@ def _rebase(op: Thunk, dep: Thunk) -> Thunk:
 def _with_module(op: ModuleThunk, module: nn.Module) -> ModuleThunk:
     "`op` with its module replaced by `module`."
     (name,) = [f.name for f in dcls.fields(op) if getattr(op, f.name) is op.net]
-    return dcls.replace(op, **{name: module})
+    changes: dict[str, typing.Any] = {name: module}
+    return dcls.replace(op, **changes)
 
 
 @torch.no_grad()

@@ -33,8 +33,13 @@ class BackwardThunk(Thunk):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
+
+    @property
+    @typing.override
+    def is_effect(self) -> bool:
+        return True
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -65,8 +70,13 @@ class ClipGradNormThunk(Thunk):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
+
+    @property
+    @typing.override
+    def is_effect(self) -> bool:
+        return True
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -95,8 +105,13 @@ class StepThunk(Thunk):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return (p for g in self.optimizer.param_groups for p in g["params"])
+
+    @property
+    @typing.override
+    def is_effect(self) -> bool:
+        return True
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -128,8 +143,13 @@ class TrainStepThunk(Thunk):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
+
+    @property
+    @typing.override
+    def is_effect(self) -> bool:
+        return True
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -146,9 +166,3 @@ def _backward(loss: torch.Tensor, module: nn.Module) -> None:
         param.grad = None
 
     loss.backward()
-
-
-def _chain(deps: tuple[Thunk, ...]) -> tuple[tuple[Thunk, Thunk], ...]:
-    "Deps run in order."
-
-    return tuple(zip(deps, deps[1:]))

@@ -3,6 +3,7 @@
 import abc
 import dataclasses as dcls
 import functools
+import itertools
 import typing
 from collections import abc as cabc
 
@@ -26,6 +27,10 @@ class OpTSpecMismatch(ValueError):
     "The exception is raised by `__tspec__` to signal `Thunk` is invalid."
 
 
+_STAMPS = itertools.count()
+"Build order of `Thunk`s, always increasing."
+
+
 @typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
 class _ThunkDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
@@ -46,6 +51,11 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
     """
 
     __match_args__: typing.ClassVar[tuple[str, ...]]
+
+    __stamp__: int = dcls.field(
+        default_factory=lambda: next(_STAMPS), kw_only=True, compare=False, repr=False
+    )
+    "Build order. `Thunk`s sharing a `sync` tensor run in this order (see `DagOpExec`)."
 
     def __post_init__(self) -> None:
         # Instantiate the tspec, also performs checks.
@@ -93,27 +103,21 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
 
         return tuple(gen())
 
-    @typing.final
-    def __order__(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        """
-        Extra run order between `__deps__`, as `(before, after)` edges.
-        `NotImplemented` if pure (no order). `()` for effect op that does not have deps.
-        """
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        "Tensors used in place (not deps), e.g. params. `Thunk`s sharing one run in build order."
 
-        # No order, pure.
-        if (order := self._effect_order()) is NotImplemented:
-            return NotImplemented
+        return ()
 
-        deps = set(self.__deps__)
-        for edge in order:
-            if not all(op in deps for op in edge):
-                raise OpTSpecMismatch(f"order edge not in deps: {edge}")
-        return order
+    @property
+    def is_effect(self) -> bool:
+        "Changes state (e.g. params), so never cached / skipped. Default: pure."
+
+        return False
 
     @functools.cached_property
     @typing.final
     def __pure__(self) -> bool:
-        "No order (effect) here, and all deps are pure."
+        "Not an effect here, and all deps are pure."
 
         return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
 
@@ -134,11 +138,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         """
 
         raise NotImplementedError
-
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        "Override to make this an effect. `()` is an effect with no order. Default `NotImplemented`, pure."
-
-        return NotImplemented
 
     @abc.abstractmethod
     def execute(self) -> T:
@@ -203,9 +202,9 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
 
 
 def is_effect(op: Thunk) -> bool:
-    "`op` itself is an effect (defines an `__order__`), not just downstream of one."
+    "`op` itself is an effect, not just downstream of one."
 
-    return op.__order__() is not NotImplemented
+    return op.is_effect
 
 
 @dcls.dataclass(frozen=True)

@@ -4,6 +4,7 @@ import abc
 import typing
 from collections import abc as cabc
 
+import torch
 from torch import nn
 
 from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
@@ -69,6 +70,10 @@ class ModuleThunk(Thunk[typing.Any], abc.ABC):
         The underlying `nn.Module`.
         """
         raise NotImplementedError
+
+    @typing.override
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.net.parameters()
 
 
 class ModuleCallThunk(CallThunk[nn.Module], ModuleThunk):
