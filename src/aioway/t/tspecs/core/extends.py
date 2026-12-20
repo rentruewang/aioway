@@ -133,11 +133,10 @@ class Refine(Extends, _RefineDclsMixin):
                     f"Refine field {key!r} must be a simple type, got {type(val)=}."
                 )
 
-    def check_type(self, obj: typing.Any, /) -> None:
-        "Checks on metadata (dtype, shape), safe on fake tensors."
+    def is_in(self, obj: typing.Any, /) -> bool:
+        "If `obj` satisfies the predicate. Default: always."
 
-    def check_data(self, obj: typing.Any, /) -> None:
-        "Checks on real values (e.g. range)."
+        return True
 
 
 @dcls.dataclass(frozen=True)
@@ -160,13 +159,8 @@ class Refines(Extends):
             assert isinstance(result, cls), cls
             return result
 
-    def check_type(self, obj: typing.Any, /) -> None:
-        for r in self.items.values():
-            r.check_type(obj)
-
-    def check_data(self, obj: typing.Any, /) -> None:
-        for r in self.items.values():
-            r.check_data(obj)
+    def is_in(self, obj: typing.Any, /) -> bool:
+        return all(r.is_in(obj) for r in self.items.values())
 
     @classmethod
     def of(cls, *refines: Refine) -> typing.Self:

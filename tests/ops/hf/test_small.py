@@ -47,8 +47,8 @@ def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
     )
     out = op()
 
-    # Real mode: `check` runs `check_data` on the values too.
-    op.__tspec__.check(out)
+    # Real mode: `assert_is_in` checks the values too.
+    op.__tspec__.assert_is_in(out)
 
 
 def test_small_generate(head, inputs, only_cuda):
@@ -67,4 +67,4 @@ def test_small_generate(head, inputs, only_cuda):
     )
     out = op()
 
-    op.__tspec__.check(out)
+    op.__tspec__.assert_is_in(out)

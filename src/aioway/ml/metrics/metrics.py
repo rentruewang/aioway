@@ -41,13 +41,13 @@ class Metric[I, O](nn.Module, abc.ABC):
         "The result over all batches seen, checked against `__tspec__`."
 
         result = self._compute()
-        self.__tspec__.check(result)
+        self.__tspec__.assert_is_in(result)
         return result
 
     def update(self, batch: I, /) -> None:
         "Check `batch` against the input tspec, then add it to the state."
 
-        self._input_tspec().check(batch)
+        self._input_tspec().assert_is_in(batch)
         self._update(batch)
 
     @abc.abstractmethod

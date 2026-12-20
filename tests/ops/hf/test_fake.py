@@ -77,7 +77,7 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
         op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=head.auto)
         out = op()
 
-    op.__tspec__.check(out)
+    op.__tspec__.assert_is_in(out)
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -90,7 +90,7 @@ def test_fake_forward_detr(timm, inputs):
         op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=auto)
         out = op()
 
-    op.__tspec__.check(out)
+    op.__tspec__.assert_is_in(out)
 
 
 @pytest.mark.parametrize(
@@ -131,4 +131,4 @@ def test_fake_generate(gen, inputs):
         )
         out = op()
 
-    op.__tspec__.check(out)
+    op.__tspec__.assert_is_in(out)

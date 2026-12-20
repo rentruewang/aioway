@@ -54,10 +54,10 @@ class TSpecReqs:
     def check(self, op: Thunk, result) -> None:
         "Check `result` of `op` against its tspec, and what its consumers require of it."
 
-        op.__tspec__.check(result)
+        op.__tspec__.assert_is_in(result)
 
         if op not in self.reqs:
             return
 
         for req in self.reqs[op]:
-            req.check(result)
+            req.assert_is_in(result)

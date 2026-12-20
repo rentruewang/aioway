@@ -35,9 +35,8 @@ class DTypeRefine(Refine):
 
     family: DTypeFamily
 
-    def check_type(self, obj: torch.Tensor, /) -> None:
-        if (family := parse_attr(obj).dtype.family) != self.family:
-            raise InvalidValueForTSpec(f"dtype family {family}, expected {self.family}")
+    def is_in(self, obj: torch.Tensor, /) -> bool:
+        return parse_attr(obj).dtype.family == self.family
 
 
 class GradRefine(Refine):
@@ -45,11 +44,8 @@ class GradRefine(Refine):
 
     requires_grad: bool
 
-    def check_type(self, obj: torch.Tensor, /) -> None:
-        if (req := parse_attr(obj).requires_grad) != self.requires_grad:
-            raise InvalidValueForTSpec(
-                f"requires_grad={req}, expected {self.requires_grad}"
-            )
+    def is_in(self, obj: torch.Tensor, /) -> bool:
+        return parse_attr(obj).requires_grad == self.requires_grad
 
 
 class RangeRefine(Refine):
@@ -58,9 +54,8 @@ class RangeRefine(Refine):
     low: float
     high: float
 
-    def check_data(self, obj: torch.Tensor, /) -> None:
-        if not ((obj >= self.low) & (obj <= self.high)).all():
-            raise InvalidValueForTSpec(f"values not in [{self.low}, {self.high}]")
+    def is_in(self, obj: torch.Tensor, /) -> bool:
+        return bool(((obj >= self.low) & (obj <= self.high)).all())
 
 
 class ItemTSpec(KindTSpec[torch.Tensor]):
@@ -69,11 +64,8 @@ class ItemTSpec(KindTSpec[torch.Tensor]):
     def _extends_bases(self) -> cabc.Sequence[TSpec]:
         return [NotNullTSpec()]
 
-    def check_type(self, obj: torch.Tensor, /) -> None:
-        if not isinstance(obj, torch.Tensor):
-            raise InvalidValueForTSpec(f"Expected a tensor, got {type(obj)=}.")
-
-        super().check_type(obj)
+    def is_in(self, obj: torch.Tensor, /) -> bool:
+        return isinstance(obj, torch.Tensor) and super().is_in(obj)
 
 
 class FieldsTSpec[T](KindTSpec[T]):
@@ -81,17 +73,15 @@ class FieldsTSpec[T](KindTSpec[T]):
 
     fields: Fields = Fields()
 
-    def check_type(self, obj: T, /) -> None:
-        for key, tspec in self.fields.items.items():
-            tspec.check_type(self._field(obj, key))
+    def is_in(self, obj: T, /) -> bool:
+        try:
+            fields = {key: self._field(obj, key) for key in self.fields.items}
+        except InvalidValueForTSpec:
+            return False
 
-        super().check_type(obj)
-
-    def check_data(self, obj: T, /) -> None:
-        for key, tspec in self.fields.items.items():
-            tspec.check_data(self._field(obj, key))
-
-        super().check_data(obj)
+        return all(
+            tspec.is_in(fields[key]) for key, tspec in self.fields.items.items()
+        ) and super().is_in(obj)
 
     def _field(self, obj: T, key: str, /):
         raise NotImplementedError
@@ -102,13 +92,8 @@ class TClassTSpec(FieldsTSpec[td.TensorClass]):
 
     cls: TypeReq = dcls.field(kw_only=True)
 
-    def check_type(self, obj: td.TensorClass, /) -> None:
-        if not isinstance(obj, self.cls.cls):
-            raise InvalidValueForTSpec(
-                f"expected {self.cls.cls.__name__}, got {type(obj).__name__}"
-            )
-
-        super().check_type(obj)
+    def is_in(self, obj: td.TensorClass, /) -> bool:
+        return isinstance(obj, self.cls.cls) and super().is_in(obj)
 
     def _field(self, obj: td.TensorClass, key: str, /):
         return getattr(obj, key)

@@ -102,7 +102,7 @@ class OpFunc:
 
             # Allows directly wrapping values.
             else:
-                tspec.check(arg)
+                tspec.assert_is_in(arg)
                 memo[node] = ValueThunk(arg)
 
         new = self.output.replace(memo)
@@ -210,7 +210,7 @@ class OpFuncEnv(OpExec):
                 continue
 
             # Perform checks here.
-            sub_op.tspec.check(value := self.bounded[sub_op.name])
+            sub_op.tspec.assert_is_in(value := self.bounded[sub_op.name])
             input_mapping[sub_op] = ValueThunk(value)
 
         # Replace placeholder with concrete values.
