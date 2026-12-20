@@ -133,13 +133,15 @@ def _topo_sort(op: Thunk) -> list[Thunk]:
     # Build the dependency graph.
     graph = {node: list(node.__deps__) for node in ops}
 
-    # `Thunk`s sharing a `sync` tensor run in build order: last user -> next user.
+    # If a new tensor in `sync`
     last: dict[int, Thunk] = {}
     for node in sorted(ops, key=lambda n: n.__stamp__):
-        for t in {id(t) for t in node.sync()}:
-            if t in last:
-                graph[node].append(last[t])
-            last[t] = node
+
+        for tensor_id in {id(t) for t in node.sync()}:
+            if tensor_id in last:
+                graph[node].append(last[tensor_id])
+
+            last[tensor_id] = node
 
     # Sort.
     return list(graphlib.TopologicalSorter(graph).static_order())
