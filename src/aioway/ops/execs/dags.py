@@ -11,7 +11,6 @@ from collections import abc as cabc
 from aioway.ops.ops import Thunk
 
 from .execs import OpExec, set_executor
-from .reqs import TSpecReqs
 
 __all__ = ["DagSchedule", "DagOpExec"]
 
@@ -99,16 +98,10 @@ class DagOpExec(OpExec):
             self._consumers = {}
 
     def _execute_in_order(self, order: list[Thunk], op: Thunk) -> typing.Any:
-        reqs = TSpecReqs.collect(op)
-
         # Only need to look up because it's in order already with dag.
         with set_executor(self.lookup):
             for node in order:
-                result = node.execute()
-
-                # Checked once, against every consumer's requirement.
-                reqs.check_result(node, result)
-                self._results[node] = result
+                self._results[node] = node.execute()
 
         return self._results[op]
 

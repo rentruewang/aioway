@@ -78,15 +78,6 @@ class _TypedTensorThunk(Thunk[torch.Tensor]):
     tensor: torch.Tensor
     tspec: ItemTSpec
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> list:
-        return []
-
-    @typing.override
-    def _infer_tspec(self) -> ItemTSpec:
-        return self.tspec
-
     @typing.override
     def execute(self) -> torch.Tensor:
         return self.tensor

@@ -4,9 +4,7 @@
 import pytest
 import torch
 
-from aioway.ops import GatherThunk, TensorThunk
 from aioway.t import (
-    TupleTSpec,
     dict_tspec,
     float_tensor_tspec,
     int_tensor_tspec,
@@ -54,8 +52,3 @@ def test_dict_ok(obj):
 )
 def test_dict_bad(obj):
     assert obj not in dict_tspec({"a": F}, optional={"b": I})
-
-
-def test_gather():
-    pure = TensorThunk(torch.rand(2))
-    assert isinstance(GatherThunk((pure, pure)).__tspec__, TupleTSpec)

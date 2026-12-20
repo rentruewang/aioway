@@ -9,7 +9,6 @@ from torch import nn
 
 from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
-from aioway.t import NotNullTSpec, TSpec
 
 from ._utils import exec_nested_ops
 from .ops import Thunk
@@ -36,15 +35,6 @@ class CallThunk[F: cabc.Callable](Thunk):
     """
     The mapping storing kwargs.
     """
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [NotNullTSpec() for _ in self.__deps__]
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return NotNullTSpec()
 
     @typing.override
     def execute(self):

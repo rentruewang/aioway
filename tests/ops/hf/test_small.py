@@ -10,6 +10,7 @@ import transformers as T
 from torch import nn
 
 from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdThunk, HfGenThunk, ValueThunk
+from aioway.t import tokens_tspec
 
 _NO_TINY = {T.AutoModelForDecision}
 "Heads without a tiny checkpoint on the Hub (Jev)."
@@ -48,7 +49,7 @@ def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
     out = op()
 
     # Real mode: `assert_is_in` checks the values too.
-    op.__tspec__.assert_is_in(out)
+    op.sig.output.assert_is_in(out)
 
 
 def test_small_generate(head, inputs, only_cuda):
@@ -67,4 +68,4 @@ def test_small_generate(head, inputs, only_cuda):
     )
     out = op()
 
-    op.__tspec__.assert_is_in(out)
+    tokens_tspec(model.config.get_text_config().vocab_size).assert_is_in(out)

@@ -5,7 +5,6 @@
 import dataclasses as dcls
 import inspect
 import typing
-from collections import abc as cabc
 
 import tensordict as td
 import torch
@@ -14,7 +13,6 @@ from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
 from aioway.ops.ops import OpTSpecMismatch, Thunk
-from aioway.t import TSpec
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -56,15 +54,6 @@ class HfFwdThunk(Thunk):
             raise OpTSpecMismatch(f"{self.head.__name__} has no signature yet")
 
         return rule(self.model.config)
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [self.sig.input]
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return self.sig.output
 
     @typing.override
     def execute(self) -> td.TensorDict | torch.Tensor:
