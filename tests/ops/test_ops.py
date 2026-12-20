@@ -6,7 +6,13 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import GatherThunk, Thunk, tensor_thunk, value_thunk
+from aioway.ops import (
+    Thunk,
+    dict_gather_thunk,
+    tensor_thunk,
+    tuple_gather_thunk,
+    value_thunk,
+)
 from aioway.t import fake_mode
 
 _T = torch.zeros(3)
@@ -60,8 +66,8 @@ def test_eq_hash(case: Case):
 
 
 def test_content_dep():
-    left = GatherThunk((tensor_thunk(_T),))
-    right = GatherThunk((tensor_thunk(_T.clone()),))
+    left = tuple_gather_thunk((tensor_thunk(_T),))
+    right = tuple_gather_thunk((tensor_thunk(_T.clone()),))
     assert left != right
     assert left.content == right.content
 
@@ -76,3 +82,8 @@ def test_content_new_tensor():
         a, b = torch.zeros(3), torch.zeros(3)
     assert tensor_thunk(a).content == tensor_thunk(a).content
     assert tensor_thunk(a).content != tensor_thunk(b).content
+
+
+def test_dict_gather():
+    op = dict_gather_thunk({"a": value_thunk(1), "b": value_thunk(2)})
+    assert op() == frozendict(a=1, b=2)

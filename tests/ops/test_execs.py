@@ -12,7 +12,6 @@ from torch import testing as tt
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
-    GatherThunk,
     ModuleCallThunk,
     OpFunc,
     Thunk,
@@ -22,6 +21,7 @@ from aioway.ops import (
     func_input_thunk,
     set_executor,
     tensor_thunk,
+    tuple_gather_thunk,
     value_thunk,
 )
 from aioway.ops._utils import exec_nested_ops
@@ -159,7 +159,7 @@ def test_dag_build_order():
         old = model(x2)
 
     with set_executor(DagOpExec()):
-        got_after, _, got_before = GatherThunk((after, step, before))()
+        got_after, _, got_before = tuple_gather_thunk((after, step, before))()
 
     with torch.no_grad():
         new = model(x2)

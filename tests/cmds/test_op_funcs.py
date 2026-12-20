@@ -10,7 +10,7 @@ from torch import testing as tt
 from aioway._signs import call_param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
-from aioway.ops import CallThunk, GatherThunk, OpFunc, Thunk, func_input_thunk
+from aioway.ops import OpFunc, Thunk, call_thunk, func_input_thunk, tuple_gather_thunk
 from aioway.t import NotNullTSpec
 
 
@@ -40,7 +40,7 @@ def _inp(name: str) -> Thunk:
 
 @pytest.fixture
 def func() -> OpFunc:
-    return OpFunc(CallThunk(torch.add, (_inp("a"), _inp("b")), {}), "add")
+    return OpFunc(call_thunk(torch.add, (_inp("a"), _inp("b")), {}), "add")
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def test_bad_args_raise(add: Cmd):
 
 
 def test_gather_output():
-    pair = op_cmd(OpFunc(GatherThunk((_inp("a"), _inp("b"))), "pair"))
+    pair = op_cmd(OpFunc(tuple_gather_thunk((_inp("a"), _inp("b"))), "pair"))
     a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
     tt.assert_close(a, torch.tensor([0.0, 2.0]))
     tt.assert_close(b, torch.zeros(2))
@@ -113,7 +113,7 @@ class TestMaterialize:
 
     def test_container(self):
         # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
-        frexp = op_cmd(OpFunc(CallThunk(torch.frexp, (_inp("a"),), {}), "frexp"))
+        frexp = op_cmd(OpFunc(call_thunk(torch.frexp, (_inp("a"),), {}), "frexp"))
         lazy = frexp(_arange(5))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([0, 3, 4])
@@ -129,7 +129,7 @@ class TestMaterialize:
         tt.assert_close(eager[-1], lazy[6])
 
     def test_gather(self):
-        pair = op_cmd(OpFunc(GatherThunk((_inp("a"), _inp("b"))), "pair"))
+        pair = op_cmd(OpFunc(tuple_gather_thunk((_inp("a"), _inp("b"))), "pair"))
         lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])

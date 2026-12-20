@@ -8,11 +8,12 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    CallThunk,
     ModuleCallThunk,
     ModuleThunk,
     OpFunc,
+    OpThunk,
     Thunk,
+    call_thunk,
     is_value_thunk,
     tensor_thunk,
     wrap_nn_op,
@@ -35,8 +36,8 @@ def block(input: Thunk, *middle: nn.Module) -> Thunk:
     return wrap_nn_op(nn.Linear(8, 4), h)
 
 
-def add(left: Thunk, right: Thunk) -> CallThunk:
-    return CallThunk(func=torch.add, args=(left, right), kwargs={})
+def add(left: Thunk, right: Thunk) -> OpThunk:
+    return call_thunk(func=torch.add, args=(left, right), kwargs={})
 
 
 def types(op: Thunk) -> list[type[nn.Module]]:
@@ -161,7 +162,7 @@ def test_rewrite_keeps_other_branch():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result, OpThunk)
     assert result.args[1] is root.args[1]
 
 
@@ -170,7 +171,7 @@ def test_rewrite_first_branch_only():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result, OpThunk)
     assert len(types(result.args[0])) == 5
     assert result.args[1] is root.args[1]
 
@@ -181,7 +182,7 @@ def test_rewrite_keeps_sharing():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result, OpThunk)
     assert result.args[0] is result.args[1]
     assert len(types(result.args[0])) == 5
 
@@ -194,6 +195,6 @@ def test_rewrite_keeps_side_consumer():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result, OpThunk)
     assert result.args[1] is root.args[1]
     tt.assert_close(result(), root())

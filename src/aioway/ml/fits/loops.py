@@ -12,15 +12,15 @@ from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
     BackwardThunk,
-    CallThunk,
     ClipGradNormThunk,
     DagOpExec,
-    GatherThunk,
     ModuleCallThunk,
     OpFunc,
     StepThunk,
     Thunk,
+    call_thunk,
     func_input_thunk,
+    tuple_gather_thunk,
 )
 from aioway.t import Pair
 
@@ -72,7 +72,7 @@ class Train:
         "`(input, target) -> (None, loss)`, with the backward and step as effects."
 
         logits = ModuleCallThunk(model, (_input("input"),), {})
-        value = CallThunk(loss, (logits, _input("target")), {})
+        value = call_thunk(loss, (logits, _input("target")), {})
 
         # The backward + step part.
         backward: Thunk = BackwardThunk(value, model)
@@ -80,7 +80,7 @@ class Train:
             backward = ClipGradNormThunk(backward, model, self.max_grad_norm)
         step = StepThunk(backward, optimizer)
 
-        return OpFunc(GatherThunk((step, value)), "train_step")
+        return OpFunc(tuple_gather_thunk((step, value)), "train_step")
 
 
 # Eval ====
@@ -125,8 +125,8 @@ class Eval:
         "`(input, target) -> (logits, loss)`, no effects."
 
         logits = ModuleCallThunk(model, (_input("input"),), {})
-        value = CallThunk(loss, (logits, _input("target")), {})
-        return OpFunc(GatherThunk((logits, value)), "eval_step")
+        value = call_thunk(loss, (logits, _input("target")), {})
+        return OpFunc(tuple_gather_thunk((logits, value)), "eval_step")
 
 
 # helpers ====

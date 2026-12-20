@@ -16,7 +16,7 @@ from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
 from aioway.ops.funcs import OpFunc, func_input_op, is_func_input_thunk
-from aioway.ops.ops import Thunk
+from aioway.ops.ops import OpThunk, Thunk
 
 from .lhs import LHS_RULES, LhsItem
 from .rhs import RHS_RULES, RhsItem
@@ -118,9 +118,14 @@ class VarName:
         """
         Create a new name for the variable.
 
-        `tensor_<n>` for tensors, the lowercase type name for others.
+        `tensor_<n>` for tensors, the `Op`'s lowercase type name for `Thunk`s,
+        the lowercase type name for others.
         """
         typ = torch.Tensor if isinstance(var, torch.Tensor) else type(var)
+
+        if isinstance(var, OpThunk):
+            typ = type(var.op)
+
         prefix = typ.__name__.lower()
         next_int = next(self._count)
         return f"{prefix}_{next_int}"
