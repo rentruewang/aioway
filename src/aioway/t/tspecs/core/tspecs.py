@@ -3,7 +3,6 @@
 "TSpec are a set of common 'type's we support."
 
 import abc
-import contextvars
 import dataclasses as dcls
 import functools
 import typing
@@ -34,7 +33,7 @@ class InvalidValueForTSpec(AssertionError):
     """
 
 
-_ROUTING = contextvars.ContextVar("_ROUTING", default=False)
+_ROUTING = False
 "If `_fake_passes` already routes, nested `is_in`s run as is."
 
 
@@ -46,15 +45,16 @@ def _fake_passes[F: cabc.Callable](is_in: F, /) -> F:
 
     @functools.wraps(is_in)
     def wrapper(self, obj, /):
-        if _ROUTING.get() or has_real(obj):
+        global _ROUTING
+        if _ROUTING or has_real(obj):
             return is_in(self, obj)
 
-        token = _ROUTING.set(True)
+        current, _ROUTING = _ROUTING, True
         try:
             with RouteFatenMode().activate():
                 return bool(is_in(self, obj))
         finally:
-            _ROUTING.reset(token)
+            _ROUTING = current
 
     return typing.cast(F, wrapper)
 
