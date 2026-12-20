@@ -6,16 +6,16 @@ import torch
 from torch import nn
 
 from aioway._signs import call_param
-from aioway.ops import FuncInputThunk, Thunk, wrap_nn_op
+from aioway.ops import Thunk, func_input_thunk, wrap_nn_op
 from aioway.t import float_tensor_tspec
 
 __all__ = ["observ_op", "linear_tree", "Activation"]
 
 
-def observ_op() -> FuncInputThunk[torch.Tensor]:
+def observ_op() -> Thunk[torch.Tensor]:
     "The placeholder for the observation, the input of the emitted `OpFunc`."
 
-    return FuncInputThunk(param=call_param("observ"), tspec=float_tensor_tspec())
+    return func_input_thunk(call_param("observ"), float_tensor_tspec())
 
 
 def linear_tree(

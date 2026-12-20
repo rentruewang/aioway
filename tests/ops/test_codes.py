@@ -10,11 +10,11 @@ from aioway.ops import (
     BackwardThunk,
     CallThunk,
     ClipGradNormThunk,
-    FuncInputThunk,
     RhsItem,
     StepThunk,
     TrainStepThunk,
     VarName,
+    func_input_thunk,
 )
 from aioway.t import NotNullTSpec
 
@@ -23,7 +23,7 @@ def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
     loss = CallThunk(
-        torch.sum, (FuncInputThunk(param=call_param("x"), tspec=NotNullTSpec()),), {}
+        torch.sum, (func_input_thunk(call_param("x"), NotNullTSpec()),), {}
     )
     backward = BackwardThunk(loss, net)
     return loss, [

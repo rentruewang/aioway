@@ -12,7 +12,6 @@ from torch import testing as tt
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
-    FuncInputThunk,
     GatherThunk,
     ModuleCallThunk,
     OpFunc,
@@ -20,6 +19,7 @@ from aioway.ops import (
     TrainStepThunk,
     direct_op_exec,
     executor,
+    func_input_thunk,
     set_executor,
     tensor_thunk,
     value_thunk,
@@ -169,8 +169,8 @@ def test_dag_build_order():
     assert not torch.allclose(old, new)
 
 
-def inp(name: str) -> FuncInputThunk:
-    return FuncInputThunk(param=call_param(name), tspec=int_tensor_tspec())
+def inp(name: str) -> Thunk:
+    return func_input_thunk(call_param(name), int_tensor_tspec())
 
 
 def test_func_name():
@@ -212,14 +212,14 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = SumCountThunk(
         0,
-        [x, FuncInputThunk(param=call_param("x", default=0), tspec=int_tensor_tspec())],
+        [x, func_input_thunk(call_param("x", default=0), int_tensor_tspec())],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
     diff_typ = SumCountThunk(
-        0, [x, FuncInputThunk(param=call_param("x")), float_tensor_tspec()]
+        0, [x, func_input_thunk(call_param("x")), float_tensor_tspec()]
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
@@ -251,7 +251,7 @@ def test_func_module():
     f = OpFunc(
         ModuleCallThunk(
             func=layer,
-            args=(FuncInputThunk(call_param("x"), tspec=float_tensor_tspec()),),
+            args=(func_input_thunk(call_param("x"), float_tensor_tspec()),),
             kwargs={},
         )
     )

@@ -18,21 +18,29 @@ from aioway._signs import (
 from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Thunk, value_thunk
+from .ops import Op, OpThunk, Thunk, value_thunk
 from .thunks import ModuleThunk
 lazy from .codes import render_op_module
 
-__all__ = ["OpFunc", "OpFuncModule", "OpFuncEnv", "FuncInputThunk"]
+__all__ = [
+    "OpFunc",
+    "OpFuncModule",
+    "OpFuncEnv",
+    "FuncInputOp",
+    "func_input_op",
+    "is_func_input_thunk",
+    "func_input_thunk",
+]
 
 
 class OpFunc:
     """
     The function kind for `Thunk`.
 
-    It traces from an output node until `FuncInputThunk`s are found,
+    It traces from an output node until `FuncInputOp`s are found,
     which is treated as part of the signature.
 
-    The signature would then be defined by the `FuncInputThunk`
+    The signature would then be defined by the `FuncInputOp`
     that are found in post order traversal.
 
     On `__call__`, that signature is bound to the `__call__(*args, **kwargs)`
@@ -89,9 +97,10 @@ class OpFunc:
 
         # The memo for replacement.
         memo: dict[Thunk, Thunk] = {}
-        for node in self._input_ops():
-            arg = bound[node.name]
-            tspec = params[node.name].annotation
+        for node in self._input_thunks():
+            name = func_input_op(node).name
+            arg = bound[name]
+            tspec = params[name].annotation
 
             if isinstance(arg, Thunk):
                 memo[node] = arg
@@ -108,9 +117,9 @@ class OpFunc:
     def _codes(self):
         return render_op_module(self)
 
-    def _input_ops(self) -> list[FuncInputThunk]:
+    def _input_thunks(self) -> list[Thunk]:
         """
-        All the `FuncInputThunk`s, including equal copies sharing the same name.
+        All the `FuncInputOp` `Thunk`s, including equal copies sharing the same name.
 
         Raises:
             TypeError: if different parameters share the same name.
@@ -119,17 +128,19 @@ class OpFunc:
         # Return all the input nodes. Since different nodes can have the same param,
         # ensure all input nodes with the same name are the same param,
         # so check against the first occurence of the name.
-        first: dict[str, FuncInputThunk] = {}
-        inputs: list[FuncInputThunk] = []
+        first: dict[str, Thunk] = {}
+        inputs: list[Thunk] = []
 
-        for op in self._all_ops():
-            if not isinstance(op, FuncInputThunk):
+        for op in self._all_thunks():
+            if not is_func_input_thunk(op):
                 continue
 
-            if op.name in first and first[op.name] != op:
+            input = func_input_op(op)
+
+            if input.name in first and first[input.name] != op:
                 raise TypeError("Different parameters defined with the same name.")
 
-            first.setdefault(op.name, op)
+            first.setdefault(input.name, op)
             inputs.append(op)
 
         return inputs
@@ -137,14 +148,20 @@ class OpFunc:
     @property
     def signature(self) -> CallSign:
         # One parameter per name, ordered by first appearance.
-        params = {op.name: op.param for op in self._input_ops()}
+        params = {
+            func_input_op(op).name: func_input_op(op).param
+            for op in self._input_thunks()
+        }
         return call_sign(params.values())
 
     @property
     def __tspec_sign__(self) -> TSpecSign:
-        "The signature in tspecs: `FuncInputThunk.tspec` per parameter, the return is not checked (`AnyTSpec`)."
+        "The signature in tspecs: `FuncInputOp.tspec` per parameter, the return is not checked (`AnyTSpec`)."
 
-        tspecs = {op.name: op.tspec for op in self._input_ops()}
+        tspecs = {
+            func_input_op(op).name: func_input_op(op).tspec
+            for op in self._input_thunks()
+        }
         params = (
             tspec_param(p.name, p.kind, default=p.default, annotation=tspecs[p.name])
             for p in self.signature.param_list
@@ -160,7 +177,7 @@ class OpFunc:
         "The `nn.Module` view, built from the current graph."
         return OpFuncModule(self)
 
-    def _all_ops(self):
+    def _all_thunks(self):
         yield from self.output.post_order()
 
 
@@ -176,7 +193,7 @@ class OpFuncModule(nn.Module):
 
         self.func = func
         self.module_list = nn.ModuleList(
-            op.net for op in func._all_ops() if isinstance(op, ModuleThunk)
+            op.net for op in func._all_thunks() if isinstance(op, ModuleThunk)
         )
 
     def forward(self, *args, **kwargs) -> typing.Any:
@@ -199,14 +216,16 @@ class OpFuncEnv(OpExec):
     """
 
     def __call__(self, op: Thunk) -> typing.Any:
-        # Mapping from `FuncInputThunk` to a `ValueOp`.
+        # Mapping from `FuncInputOp` to a `ValueOp`.
         input_mapping: dict[Thunk, Thunk] = {}
         for sub_op in op.post_order():
-            if not isinstance(sub_op, FuncInputThunk):
+            if not is_func_input_thunk(sub_op):
                 continue
 
+            input = func_input_op(sub_op)
+
             # Perform checks here.
-            sub_op.tspec.assert_is_in(value := self.bounded[sub_op.name])
+            input.tspec.assert_is_in(value := self.bounded[input.name])
             input_mapping[sub_op] = value_thunk(value)
 
         # Replace placeholder with concrete values.
@@ -225,24 +244,42 @@ class OpFuncEnv(OpExec):
         return iter(self.bounded.arguments)
 
 
-class FuncInputThunk[T](Thunk[T]):
-    param: CallParam
-    "The parameter that is associated with the input."
+class FuncInputOp[T = typing.Any](Op[T]):
+    "The placeholder of a function parameter, replaced by the bound value on call."
 
-    tspec: TSpec = dcls.field(default_factory=NotNullTSpec)
-    "The tspec field."
-
-    @property
-    @typing.override
-    def __deps__(self) -> tuple[()]:
-        return ()
+    def __init__(self, param: CallParam, tspec: TSpec | None = None) -> None:
+        super().__init__()
+        self.param = param
+        self.tspec = NotNullTSpec() if tspec is None else tspec
 
     @typing.override
-    def execute(self) -> T:
+    def forward(self) -> T:
         raise RuntimeError(
-            "`FuncInputThunk` is a placeholder, and never supposed to be called."
+            "`FuncInputOp` is a placeholder, and never supposed to be called."
         )
 
     @property
     def name(self) -> str:
         return self.param.name
+
+
+# Utilities ====
+
+
+def func_input_thunk(param: CallParam, tspec: TSpec | None = None) -> OpThunk:
+    "The placeholder of `param`, as a `Thunk`."
+    return FuncInputOp(param, tspec).thunk()
+
+
+def is_func_input_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+    "Whether `thunk` applies a `FuncInputOp`."
+    return isinstance(thunk, OpThunk) and isinstance(thunk.op, FuncInputOp)
+
+
+def func_input_op(thunk: Thunk) -> FuncInputOp:
+    "The `FuncInputOp` that `thunk` applies."
+
+    if isinstance(thunk, OpThunk) and isinstance(thunk.op, FuncInputOp):
+        return thunk.op
+
+    raise TypeError(f"Not a function input: {thunk}.")
