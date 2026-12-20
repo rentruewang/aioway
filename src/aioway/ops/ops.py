@@ -2,7 +2,6 @@
 
 import abc
 import dataclasses as dcls
-import functools
 import itertools
 import typing
 from collections import abc as cabc
@@ -11,7 +10,7 @@ import torch
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
-from aioway.t import TSpec, is_tensor_container
+from aioway.t import is_tensor_container
 
 lazy from .execs import executor
 
@@ -24,7 +23,7 @@ __all__ = [
 
 
 class OpTSpecMismatch(ValueError):
-    "The exception is raised by `__tspec__` to signal `Thunk` is invalid."
+    "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
 
 
 _STAMPS = itertools.count()
@@ -57,10 +56,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
     )
     "Build order. `Thunk`s sharing a `sync` tensor run in this order (see `DagOpExec`)."
 
-    def __post_init__(self) -> None:
-        # Instantiate the tspec, also performs checks.
-        _ = self.__tspec__
-
     def __call__(self) -> T:
 
         return executor()(self)
@@ -75,20 +70,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
     def __hash__(self) -> int:
         "Use the key in op for comparison + the types."
         return hash(self.key())
-
-    @functools.cached_property
-    def __tspec__(self) -> TSpec:
-        self._static_check_tspec()
-        return self._infer_tspec()
-
-    @property
-    @abc.abstractmethod
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        """
-        The tspecs required of `__deps__`, the same length and order.
-        """
-
-        raise NotImplementedError
 
     @property
     def __deps__(self) -> tuple[Thunk, ...]:
@@ -110,24 +91,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         """
 
         return ()
-
-    def _static_check_tspec(self) -> None:
-        """
-        Check `__deps__` and `__required_tspecs__` have the same length.
-        """
-
-        deps, required = self.__deps__, self.__required_tspecs__
-
-        if len(deps) != len(required):
-            raise OpTSpecMismatch(f"{len(deps)=} != {len(required)=}")
-
-    @abc.abstractmethod
-    def _infer_tspec(self) -> TSpec:
-        """
-        The output tspec, given that `_static_check_tspec` passed.
-        """
-
-        raise NotImplementedError
 
     @abc.abstractmethod
     def execute(self) -> T:

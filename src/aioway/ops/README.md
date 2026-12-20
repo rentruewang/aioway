@@ -28,17 +28,9 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 
 # TSpec checks
 
-Each `Thunk` declares `__required_tspecs__`, the `TSpec` it requires of each of `__deps__`.
-
-No static check (no subtyping), requirements are checked on run time, in 2 passes:
-
-1. `TSpecReqs.collect` collects, for each producer `Thunk`,
-   what its consumers require of it.
-2. `TSpecReqs.check` checks a producer's result against its own `__tspec__`,
-   and every requirement collected for it, right after it's executed.
-
-`TSpecCheckOpExec` does both, and is the default executor.
-Use `disable_tspec_checks` to execute without them.
+`Thunk`s do not infer or check tspecs (gradual typing: unannotated is unchecked).
+Only bound values are checked, against `FuncInputThunk.tspec` when an `OpFunc` is called.
+Checks at signatures (enforcement points) come later.
 
 # Effects
 

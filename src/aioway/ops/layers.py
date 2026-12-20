@@ -4,12 +4,9 @@
 
 import abc
 import typing
-from collections import abc as cabc
 
 import torch
 from torch import nn
-
-from aioway.t import TSpec, float_tensor_tspec, int_tensor_tspec, tensor_tspec
 
 from .ops import Thunk
 from .scores import ScoreThunk
@@ -206,8 +203,6 @@ class SupportedModuleThunk(ModuleThunk, abc.ABC):
         if not isinstance(self.net, self.SUPPORTS):
             raise TypeError(f"{type(self).__name__} does not support {type(self.net)}.")
 
-        super().__post_init__()
-
 
 def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> SupportedModuleThunk:
     """
@@ -240,15 +235,6 @@ class _UnaryModuleThunkMixin[M: nn.Module](
     input: Thunk[torch.Tensor]
     "The `Thunk` producing the module's input."
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [tensor_tspec()]
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return self._layer_tspec(self.input.__tspec__)
-
     @typing.override
     def execute(self) -> torch.Tensor:
         return self.module(self.input())
@@ -257,10 +243,6 @@ class _UnaryModuleThunkMixin[M: nn.Module](
     @typing.override
     def net(self) -> M:
         return self.module
-
-    @abc.abstractmethod
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        raise NotImplementedError
 
 
 class LinearThunk(_UnaryModuleThunkMixin[nn.Module]):
@@ -271,10 +253,6 @@ class LinearThunk(_UnaryModuleThunkMixin[nn.Module]):
     """
 
     SUPPORTS = LINEARS
-
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return tensor_tspec()
 
 
 class SameShapeThunk(_UnaryModuleThunkMixin[nn.Module]):
@@ -287,10 +265,6 @@ class SameShapeThunk(_UnaryModuleThunkMixin[nn.Module]):
 
     SUPPORTS = ACTIVATIONS + DROPOUTS + NORMS + ENCODERS
 
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return input
-
 
 class ViewThunk(_UnaryModuleThunkMixin[nn.Module]):
     """
@@ -302,10 +276,6 @@ class ViewThunk(_UnaryModuleThunkMixin[nn.Module]):
 
     SUPPORTS = VIEWS
 
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return tensor_tspec()
-
 
 class EmbeddingThunk(_UnaryModuleThunkMixin[nn.Embedding]):
     """
@@ -313,15 +283,6 @@ class EmbeddingThunk(_UnaryModuleThunkMixin[nn.Embedding]):
     """
 
     SUPPORTS = EMBEDDINGS
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [int_tensor_tspec()]
-
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return float_tensor_tspec()
 
 
 class SoftmaxThunk(_UnaryModuleThunkMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
@@ -331,10 +292,6 @@ class SoftmaxThunk(_UnaryModuleThunkMixin[nn.Softmax | nn.Softmin | nn.LogSoftma
     """
 
     SUPPORTS = SOFTMAXES
-
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return tensor_tspec()
 
     @property
     def dim(self) -> int | None:
@@ -352,10 +309,6 @@ class GridLayerThunk(_UnaryModuleThunkMixin[nn.Module]):
     """
 
     SUPPORTS = CONVS + POOLS + PADS + RESIZES
-
-    @typing.override
-    def _layer_tspec(self, input: TSpec) -> TSpec:
-        return tensor_tspec()
 
 
 # Losses ====
@@ -400,11 +353,6 @@ class SameShapeLossThunk(_BinaryLossThunkMixin):
 
     SUPPORTS = SAME_SHAPE_LOSSES
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [float_tensor_tspec(), float_tensor_tspec()]
-
 
 class ClassLossThunk(_BinaryLossThunkMixin):
     """
@@ -414,8 +362,3 @@ class ClassLossThunk(_BinaryLossThunkMixin):
     """
 
     SUPPORTS = CLASS_LOSSES
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [float_tensor_tspec(), int_tensor_tspec()]

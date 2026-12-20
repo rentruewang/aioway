@@ -3,7 +3,6 @@
 import dataclasses as dcls
 import inspect
 import typing
-from collections import abc as cabc
 
 from torch import nn
 
@@ -16,7 +15,7 @@ from aioway._signs import (
     tspec_param,
     tspec_sign,
 )
-from aioway.t import NotNullTSpec, TSpec
+from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
 from .ops import Thunk
@@ -144,14 +143,14 @@ class OpFunc:
 
     @property
     def __tspec_sign__(self) -> TSpecSign:
-        "The signature in tspecs: `FuncInputThunk.tspec` per parameter, `output.__tspec__` returned."
+        "The signature in tspecs: `FuncInputThunk.tspec` per parameter, the return is not checked (`AnyTSpec`)."
 
         tspecs = {op.name: op.tspec for op in self._input_ops()}
         params = (
             tspec_param(p.name, p.kind, default=p.default, annotation=tspecs[p.name])
             for p in self.signature.param_list
         )
-        return tspec_sign(params, return_annotation=self.output.__tspec__)
+        return tspec_sign(params, return_annotation=AnyTSpec())
 
     @property
     def output(self) -> Thunk[typing.Any]:
@@ -233,15 +232,6 @@ class FuncInputThunk[T](Thunk[T]):
 
     tspec: TSpec = dcls.field(default_factory=NotNullTSpec)
     "The tspec field."
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return []
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return self.tspec
 
     @property
     @typing.override

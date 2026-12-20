@@ -17,7 +17,7 @@ from aioway.ops import (
     ValueThunk,
     hf_fake_mode,
 )
-from aioway.t import all_fake
+from aioway.t import all_fake, tokens_tspec
 from aioway.t.faten import RouteFatenMode
 
 
@@ -80,7 +80,7 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
 
     # Fake outputs: value checks need `RouteFatenMode`.
     with RouteFatenMode().activate():
-        op.__tspec__.assert_is_in(out)
+        op.sig.output.assert_is_in(out)
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -95,7 +95,7 @@ def test_fake_forward_detr(timm, inputs):
 
     # Fake outputs: value checks need `RouteFatenMode`.
     with RouteFatenMode().activate():
-        op.__tspec__.assert_is_in(out)
+        op.sig.output.assert_is_in(out)
 
 
 @pytest.mark.parametrize(
@@ -137,5 +137,6 @@ def test_fake_generate(gen, inputs):
         out = op()
 
     # Fake outputs: value checks need `RouteFatenMode`.
+    vocab = model.config.get_text_config().vocab_size
     with RouteFatenMode().activate():
-        op.__tspec__.assert_is_in(out)
+        tokens_tspec(vocab).assert_is_in(out)

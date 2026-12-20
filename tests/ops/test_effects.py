@@ -6,7 +6,6 @@ from torch import nn, optim
 from torch import testing as tt
 
 from aioway.ops import BackwardThunk, CallThunk, StepThunk, TensorThunk, TrainStepThunk
-from aioway.t import UnitTSpec
 
 
 @pytest.fixture
@@ -61,12 +60,3 @@ def test_train_step_updates(model):
 
     for b, a in zip(before, params_of(model)):
         assert not torch.equal(b, a)
-
-
-def test_effects_are_unit(model):
-    opt = optim.SGD(model.parameters(), lr=0.1)
-    backward = BackwardThunk(loss_of(model), model)
-
-    assert backward.__tspec__ == UnitTSpec()
-    assert StepThunk(backward, opt).__tspec__ == UnitTSpec()
-    assert TrainStepThunk(loss_of(model), model, opt).__tspec__ == UnitTSpec()

@@ -4,13 +4,9 @@
 
 import dataclasses as dcls
 import typing
-from collections import abc as cabc
 
 import torch
 import transformers as T
-
-from aioway.ops.ops import OpTSpecMismatch
-from aioway.t import TSpec, dict_tspec, tokens_tspec
 
 from .ops import HfFwdThunk
 
@@ -35,22 +31,6 @@ class HfGenThunk(HfFwdThunk):
 
     settings: dict[str, typing.Any] = dcls.field(default_factory=dict, kw_only=True)
     "`GenerationConfig` fields, e.g. `max_new_tokens`, `num_beams`, `do_sample`."
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        # `generate` makes the decoder inputs.
-        ins = self.sig.input
-        keep = lambda d: {k: v for k, v in d.items() if not k.startswith("decoder_")}
-        return [dict_tspec(keep(ins.fields), optional=keep(ins.optional))]
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        if not issubclass(self.head, GEN_HEADS):
-            raise OpTSpecMismatch(f"{self.head.__name__} has no standard `generate`")
-
-        config: typing.Any = self.model.config
-        return tokens_tspec(config.get_text_config().vocab_size)
 
     @typing.override
     def execute(self) -> torch.Tensor:

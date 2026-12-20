@@ -9,7 +9,7 @@ import torch
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
 from aioway.ops import OpFunc, OpFuncEnv, set_executor
-from aioway.t import TSpec, t_map_leaves
+from aioway.t import AnyTSpec, TSpec, t_map_leaves
 
 from .dsets import IdxDset, SinkDset
 
@@ -99,7 +99,7 @@ class OpDset(IdxDset):
 
     @property
     def __tspec__(self) -> TSpec:
-        return self.func.output.__tspec__
+        return AnyTSpec()
 
     def materialize(self, batch_size: int) -> IdxDset:
         "Run every batch now, the eager version. Store the result in memory."

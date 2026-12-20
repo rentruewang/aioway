@@ -9,8 +9,6 @@ import torch
 from torch import nn, optim
 from torch.nn import utils as nn_utils
 
-from aioway.t import TSpec, UnitTSpec, tensor_tspec
-
 from .ops import EffectMixin, Thunk
 
 __all__ = ["BackwardThunk", "ClipGradNormThunk", "StepThunk", "TrainStepThunk"]
@@ -27,18 +25,9 @@ class BackwardThunk(EffectMixin, Thunk):
     module: nn.Module
     "The module whose parameter grads are reset."
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [tensor_tspec()]
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
         return self.module.parameters()
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -59,18 +48,9 @@ class ClipGradNormThunk(EffectMixin, Thunk):
     max_norm: float
     "The max gradient norm."
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [UnitTSpec()]
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
         return self.module.parameters()
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -89,18 +69,9 @@ class StepThunk(EffectMixin, Thunk):
     optimizer: optim.Optimizer
     "The optimizer to step."
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [UnitTSpec()]
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
         return (p for g in self.optimizer.param_groups for p in g["params"])
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:
@@ -122,18 +93,9 @@ class TrainStepThunk(EffectMixin, Thunk):
     optimizer: optim.Optimizer
     "The optimizer to step."
 
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [tensor_tspec()]
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
         return self.module.parameters()
-
-    @typing.override
-    def _infer_tspec(self) -> TSpec:
-        return UnitTSpec()
 
     @typing.override
     def execute(self) -> None:

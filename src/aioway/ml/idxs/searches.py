@@ -3,19 +3,10 @@
 "`SearchThunk`: the nearest neighbors in an `Idx`."
 
 import typing
-from collections import abc as cabc
 
 import torch
 
 from aioway.ops import Thunk
-from aioway.t import (
-    TSpec,
-    TupleTSpec,
-    float_tensor_tspec,
-    int_tensor_tspec,
-    sized_tspec,
-    tuple_tspec,
-)
 
 from .idxs import Idx
 
@@ -36,18 +27,6 @@ class SearchThunk(Thunk[tuple[torch.Tensor, torch.Tensor]]):
 
     k: int = 1
     "The number of neighbors."
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [sized_tspec(self.idx.dim, inner=float_tensor_tspec())]
-
-    @typing.override
-    def _infer_tspec(self) -> TupleTSpec:
-        return tuple_tspec(
-            sized_tspec(self.k, inner=float_tensor_tspec()),
-            sized_tspec(self.k, inner=int_tensor_tspec()),
-        )
 
     @typing.override
     def execute(self) -> tuple[torch.Tensor, torch.Tensor]:

@@ -3,7 +3,6 @@
 import dataclasses as dcls
 import inspect
 import typing
-from collections import abc as cabc
 
 import pytest
 import torch
@@ -20,7 +19,6 @@ from aioway.ops import (
     TensorThunk,
     Thunk,
     TrainStepThunk,
-    TSpecCheckOpExec,
     ValueThunk,
     direct_op_exec,
     executor,
@@ -28,7 +26,7 @@ from aioway.ops import (
 )
 from aioway.ops._utils import exec_nested_ops
 from aioway.ops.layers import LinearThunk, SameShapeLossThunk
-from aioway.t import AnyTSpec, TSpec, float_tensor_tspec, int_tensor_tspec
+from aioway.t import float_tensor_tspec, int_tensor_tspec
 
 _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
@@ -40,15 +38,6 @@ class SumCountThunk(Thunk):
     value: int = 0
     children: list = dcls.field(default_factory=list)
     calls: int = dcls.field(default=0, compare=False)
-
-    @property
-    @typing.override
-    def __required_tspecs__(self) -> cabc.Sequence[TSpec]:
-        return [AnyTSpec() for _ in self.__deps__]
-
-    @typing.override
-    def _infer_tspec(self):
-        return AnyTSpec()
 
     @typing.override
     def execute(self):
@@ -66,9 +55,7 @@ def exec_cls(request: pytest.FixtureRequest) -> type[CachedExec]:
 
 
 def test_default_executor():
-    default = executor()
-    assert isinstance(default, TSpecCheckOpExec)
-    assert default.fallback is direct_op_exec
+    assert executor() is direct_op_exec
 
 
 def test_default_no_cache():

@@ -7,10 +7,6 @@ from aioway.ml import FaissIdx, HnswlibIdx, SearchThunk
 from aioway.ops import TensorThunk
 from aioway.t import (
     InvalidValueForTSpec,
-    float_tensor_tspec,
-    int_tensor_tspec,
-    sized_tspec,
-    tuple_tspec,
 )
 
 
@@ -23,14 +19,6 @@ def idx(request):
     idx = cls(4)
     idx.add(torch.eye(4))
     return idx
-
-
-def test_tspec(idx):
-    op = SearchThunk(idx, TensorThunk(torch.eye(4)), k=2)
-    assert op.__tspec__ == tuple_tspec(
-        sized_tspec(2, inner=float_tensor_tspec()),
-        sized_tspec(2, inner=int_tensor_tspec()),
-    )
 
 
 def test_call(idx):

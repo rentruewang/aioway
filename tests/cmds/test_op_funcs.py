@@ -11,7 +11,7 @@ from aioway._signs import call_param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import CallThunk, FuncInputThunk, GatherThunk, OpFunc
-from aioway.t import InvalidValueForTSpec, NotNullTSpec
+from aioway.t import NotNullTSpec
 
 
 class _Tensors(IdxDset):
@@ -134,11 +134,3 @@ class TestMaterialize:
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])
         tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
-
-    def test_non_tensor_raises(self):
-        # `tolist` gives floats, not tensors.
-        tolist = op_cmd(
-            OpFunc(CallThunk(torch.Tensor.tolist, (_inp("a"),), {}), "tolist")
-        )
-        with pytest.raises(InvalidValueForTSpec):
-            tolist(_arange(3)).materialize(batch_size=2)
