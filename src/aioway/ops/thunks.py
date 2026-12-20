@@ -11,9 +11,32 @@ from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
-from .ops import Thunk
+from .ops import Op, OpThunk, Thunk
 
-__all__ = ["CallThunk", "ModuleCallThunk", "ModuleThunk", "nn_forward_sign"]
+__all__ = [
+    "CallOp",
+    "CallThunk",
+    "ModuleCallThunk",
+    "ModuleThunk",
+    "nn_forward_sign",
+    "call_thunk",
+]
+
+
+class CallOp[F: cabc.Callable = cabc.Callable](Op):
+    "Calls `func`."
+
+    def __init__(self, func: F) -> None:
+        super().__init__()
+        self.func = func
+
+    @typing.override
+    def forward(self, *args, **kwargs):
+        return self.func(*args, **kwargs)
+
+    @property
+    def sign(self) -> CallSign:
+        return call_sign_from_callable(self.func)
 
 
 class CallThunk[F: cabc.Callable](Thunk):
@@ -102,3 +125,15 @@ def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:
 def _nn_module_sign(module: cabc.Callable) -> CallSign:
     assert isinstance(module, nn.Module), module
     return nn_forward_sign(module)
+
+
+# Utilities ====
+
+
+def call_thunk(
+    func: cabc.Callable,
+    args: tuple[typing.Any, ...] = (),
+    kwargs: dict[str, typing.Any] | None = None,
+) -> OpThunk:
+    "`func` called on `args` / `kwargs`, as a `Thunk`."
+    return CallOp(func).thunk(*args, **(kwargs or {}))

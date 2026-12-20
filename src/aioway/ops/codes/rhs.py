@@ -13,9 +13,9 @@ from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
 from aioway.ops.funcs import is_func_input_thunk
-from aioway.ops.gathers import GatherThunk
-from aioway.ops.ops import EffectMixin, Thunk
-from aioway.ops.thunks import CallThunk, ModuleCallThunk
+from aioway.ops.gathers import DictGatherOp, TupleGatherOp
+from aioway.ops.ops import EffectMixin, OpThunk, Thunk
+from aioway.ops.thunks import CallOp, CallThunk, ModuleCallThunk
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
@@ -41,10 +41,15 @@ class RhsItem(typing.NamedTuple):
 
 def _fcall(func_name: str, it: RhsItem) -> str:
     "`func(...)`, for ops that are a single call."
-    assert isinstance(it.op, CallThunk)
+    assert isinstance(it.op, CallThunk | OpThunk)
     args = tree_map_only(Thunk, it.vars.__getitem__, it.op.args)
     kwargs = tree_map_only(Thunk, it.vars.__getitem__, it.op.kwargs)
     return render_fcall(func_name, *args, **kwargs)
+
+
+def _applies(op: Thunk, typ: type) -> bool:
+    "Whether `op` applies an `Op` of `typ`."
+    return isinstance(op, OpThunk) and isinstance(op.op, typ)
 
 
 def _is_module_op(it: RhsItem) -> bool:
@@ -66,17 +71,32 @@ def _call_rhs(it: RhsItem) -> str:
     return _fcall(render_torch_func_name(it.op.func), it)
 
 
+@RHS_RULES.register(lambda it: _applies(it.op, CallOp))
+def _call_op_rhs(it: RhsItem) -> str:
+    "`torch.func(...)`."
+    assert isinstance(it.op, OpThunk) and isinstance(it.op.op, CallOp)
+    return _fcall(render_torch_func_name(it.op.op.func), it)
+
+
 def _ref(op: Thunk, it: RhsItem) -> str:
     "The name of `op`, effects are `None` (no LHS, so not named)."
     return "None" if isinstance(op, EffectMixin) else it.vars[op]
 
 
-@RHS_RULES.register(lambda it: isinstance(it.op, GatherThunk))
-def _gather_rhs(it: RhsItem) -> str:
+@RHS_RULES.register(lambda it: _applies(it.op, TupleGatherOp))
+def _tuple_gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
-    assert isinstance(it.op, GatherThunk)
-    names = [_ref(o, it) for o in it.op.ops]
+    assert isinstance(it.op, OpThunk)
+    names = [_ref(o, it) for o in it.op.args]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
+
+
+@RHS_RULES.register(lambda it: _applies(it.op, DictGatherOp))
+def _dict_gather_rhs(it: RhsItem) -> str:
+    "`frozendict(a=a, b=b, ...)`."
+    assert isinstance(it.op, OpThunk)
+    names = {k: _ref(v, it) for k, v in it.op.kwargs.items()}
+    return render_fcall("frozendict", **names)
 
 
 def _is_input(it: RhsItem) -> bool:

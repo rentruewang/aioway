@@ -3,7 +3,7 @@
 """
 Tracers that record torch calls as a `Thunk` graph.
 
-Each recorded call becomes a `CallThunk` / `ModuleCallThunk`,
+Each recorded call becomes a `call_thunk` / `ModuleCallThunk`,
 whose tensor arguments are replaced by the `Thunk`s that produced them.
 
 Tensors that no recorded call produced (the inputs) are held by `tensor_thunk`s,
@@ -32,11 +32,11 @@ from aioway._pytrees import (
 from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
-    CallThunk,
     ModuleCallThunk,
     OpFunc,
     OpThunk,
     Thunk,
+    call_thunk,
     func_input_thunk,
     is_value_thunk,
     tensor_thunk,
@@ -76,7 +76,7 @@ class OpHist:
     Shared by the torch call tracers and the module tracer.
     """
 
-    history: list[CallThunk] = dcls.field(default_factory=list)
+    history: list[Thunk] = dcls.field(default_factory=list)
     """
     The history encountered.
     """
@@ -97,16 +97,16 @@ class OpHist:
     def __len__(self) -> int:
         return len(self.history)
 
-    def __getitem__(self, idx: int) -> CallThunk:
+    def __getitem__(self, idx: int) -> Thunk:
         return self.history[idx]
 
-    def thunk[O: CallThunk](
+    def thunk(
         self,
-        cls: type[O],
+        cls: cabc.Callable[..., Thunk],
         func: cabc.Callable,
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
-    ) -> O:
+    ) -> Thunk:
         "Build the `cls` thunk, with tensors in the arguments replaced by `Thunk`s."
 
         return cls(
@@ -115,7 +115,7 @@ class OpHist:
             kwargs=tree_map_only(torch.Tensor, self._op_of, kwargs),
         )
 
-    def append(self, thunk: CallThunk, result: typing.Any) -> None:
+    def append(self, thunk: Thunk, result: typing.Any) -> None:
         outputs = _build_result_ops(thunk, result)
 
         # Check if the keys already exists,
@@ -194,7 +194,7 @@ class _TorchCallOpDag(OpHist, abc.ABC):
 
         # Only track the function if it is point of interest.
         if self._track_call(call.func):
-            thunk_op = self.thunk(CallThunk, call.func, call.args, call.kwargs)
+            thunk_op = self.thunk(call_thunk, call.func, call.args, call.kwargs)
             self.append(thunk_op, result)
 
         return result
@@ -336,13 +336,11 @@ def _is_leaf_module(module: nn.Module) -> bool:
 # Helper functions for the graph ====
 
 
-def _build_result_ops(
-    thunk: CallThunk, result: typing.Any
-) -> AnyDict[torch.Tensor, Thunk]:
+def _build_result_ops(thunk: Thunk, result: typing.Any) -> AnyDict[torch.Tensor, Thunk]:
     """
     The `Thunk` of each tensor in `result`.
 
-    Nested tensors are extracted from `thunk` by their own `CallThunk`.
+    Nested tensors are extracted from `thunk` by their own `call_thunk`.
     """
 
     ops: AnyDict[torch.Tensor, Thunk] = any_dict()
@@ -360,21 +358,21 @@ def _build_result_ops(
     return ops
 
 
-def _getter_op(op: Thunk, path: KeyPath) -> CallThunk:
-    "The `CallThunk` extracting the element at `path` of `op`'s result."
+def _getter_op(op: Thunk, path: KeyPath) -> Thunk:
+    "The `call_thunk` extracting the element at `path` of `op`'s result."
 
     if len(path) != 1:
-        return CallThunk(func=key_get, args=(op, path), kwargs={})
+        return call_thunk(func=key_get, args=(op, path), kwargs={})
 
     [key] = path
 
     if isinstance(key, SequenceKey):
-        return CallThunk(func=operator.getitem, args=(op, key.idx), kwargs={})
+        return call_thunk(func=operator.getitem, args=(op, key.idx), kwargs={})
 
     if isinstance(key, MappingKey):
-        return CallThunk(func=operator.getitem, args=(op, key.key), kwargs={})
+        return call_thunk(func=operator.getitem, args=(op, key.key), kwargs={})
 
     if isinstance(key, GetAttrKey):
-        return CallThunk(func=getattr, args=(op, key.name), kwargs={})
+        return call_thunk(func=getattr, args=(op, key.name), kwargs={})
 
     raise NotImplementedError(f"Unknown key function {key=}")

@@ -1,30 +1,48 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`GatherThunk`: pull several `Thunk`s at once, session-run style."
+"Gathers: pull several `Thunk`s at once, session-run style."
 
 import typing
 
-from .ops import Thunk
+from .ops import Op, OpThunk, Thunk
 
-__all__ = ["GatherThunk"]
+__all__ = ["TupleGatherOp", "DictGatherOp", "tuple_gather_thunk", "dict_gather_thunk"]
 
 
-class GatherThunk(Thunk[tuple]):
+class TupleGatherOp(Op[tuple]):
     """
-    Run `ops`, and return their values as a tuple.
-    A `TupleTSpec`, pure if all `ops` are.
+    Return the values of the `Thunk`s it is applied on (positional), as a tuple.
+    A `TupleTSpec`, pure if all inputs are.
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any tspec is accepted, including `UnitTSpec` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
     Todo:
-        Considering a new base for it (mixed pure / effect), for now plain `Thunk`.
+        Considering a new base for it (mixed pure / effect), for now plain `Op`.
     """
 
-    ops: tuple[Thunk, ...]
-    "The `Thunk`s to pull, in order."
+    @typing.override
+    def forward(self, *values) -> tuple:
+        return values
+
+
+class DictGatherOp(Op[frozendict]):
+    "`TupleGatherOp`, but keyword inputs and a `frozendict` output."
 
     @typing.override
-    def execute(self) -> tuple:
-        return tuple(op() for op in self.ops)
+    def forward(self, **values) -> frozendict:
+        return frozendict(values)
+
+
+# Utilities ====
+
+
+def tuple_gather_thunk(*ops: Thunk) -> OpThunk[tuple]:
+    "`ops` gathered as a tuple, as a `Thunk`."
+    return TupleGatherOp().thunk(*ops)
+
+
+def dict_gather_thunk(**ops: Thunk) -> OpThunk[frozendict]:
+    "`ops` gathered as a `frozendict`, as a `Thunk`."
+    return DictGatherOp().thunk(**ops)

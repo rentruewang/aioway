@@ -22,7 +22,7 @@ from rich import pretty
 from aioway._signs import call_param
 
 # %%
-from aioway.ops import CallThunk, OpFunc, func_input_thunk
+from aioway.ops import OpFunc, call_thunk, func_input_thunk
 from aioway.t import tensor_tspec
 
 pretty.install()
@@ -41,10 +41,10 @@ pretty.install()
 x = func_input_thunk(call_param("x"), tensor_tspec())
 y = func_input_thunk(call_param("y"), tensor_tspec())
 
-summed = CallThunk(func=torch.add, args=(x, y), kwargs={})
-product = CallThunk(func=torch.mul, args=(summed, x), kwargs={})
-difference = CallThunk(func=torch.sub, args=(product, summed), kwargs={})
-activated = CallThunk(func=torch.relu, args=(difference,), kwargs={})
+summed = call_thunk(func=torch.add, args=(x, y), kwargs={})
+product = call_thunk(func=torch.mul, args=(summed, x), kwargs={})
+difference = call_thunk(func=torch.sub, args=(product, summed), kwargs={})
+activated = call_thunk(func=torch.relu, args=(difference,), kwargs={})
 
 func = OpFunc(activated)
 
@@ -84,8 +84,8 @@ x = func_input_thunk(call_param("x"), tensor_tspec())
 y = func_input_thunk(call_param("y"), tensor_tspec())
 
 hidden = ModuleCallThunk(func=linear, args=(x,), kwargs={})
-activated = CallThunk(func=torch.relu, args=(hidden,), kwargs={})
-summed = CallThunk(func=torch.add, args=(activated, y), kwargs={})
+activated = call_thunk(func=torch.relu, args=(hidden,), kwargs={})
+summed = call_thunk(func=torch.add, args=(activated, y), kwargs={})
 normed = ModuleCallThunk(func=norm, args=(summed,), kwargs={})
 out = ModuleCallThunk(func=linear, args=(normed,), kwargs={})
 
