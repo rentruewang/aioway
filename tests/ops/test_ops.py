@@ -6,7 +6,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import GatherOp, TensorOp, Thunk, ValueOp
+from aioway.ops import GatherOp, Thunk, ValueOp, tensor_op
 from aioway.t import fake_mode
 
 _T = torch.zeros(3)
@@ -24,9 +24,9 @@ class Case:
 def _cases():
     yield Case("val", ValueOp(1).thunk(), ValueOp(1).thunk(), True)
     yield Case("val_diff", ValueOp(1).thunk(), ValueOp(2).thunk(), False)
-    yield Case("tensor", TensorOp(_T).thunk(), TensorOp(_T).thunk(), True)
+    yield Case("tensor", tensor_op(_T).thunk(), tensor_op(_T).thunk(), True)
     yield Case(
-        "tensor_clone", TensorOp(_T).thunk(), TensorOp(_T.clone()).thunk(), False
+        "tensor_clone", tensor_op(_T).thunk(), tensor_op(_T.clone()).thunk(), False
     )
     yield Case("tdict", ValueOp(_TD).thunk(), ValueOp(_TD).thunk(), True)
     yield Case("tdict_clone", ValueOp(_TD).thunk(), ValueOp(_TD.clone()).thunk(), False)
@@ -47,11 +47,10 @@ def _cases():
     )
     yield Case(
         "op_field",
-        ValueOp(TensorOp(_T).thunk()).thunk(),
-        ValueOp(TensorOp(_T).thunk()).thunk(),
+        ValueOp(tensor_op(_T).thunk()).thunk(),
+        ValueOp(tensor_op(_T).thunk()).thunk(),
         True,
     )
-    yield Case("type_diff", ValueOp(_T).thunk(), TensorOp(_T).thunk(), False)
 
 
 @pytest.fixture(params=_cases(), ids=lambda c: c.name)
@@ -66,8 +65,8 @@ def test_eq_hash(case: Case):
 
 def test_content_dep():
     left, right = (
-        GatherOp().thunk(TensorOp(_T).thunk()),
-        GatherOp().thunk(TensorOp(_T.clone()).thunk()),
+        GatherOp().thunk(tensor_op(_T).thunk()),
+        GatherOp().thunk(tensor_op(_T.clone()).thunk()),
     )
     assert left != right
     assert left.content == right.content
@@ -76,11 +75,10 @@ def test_content_dep():
 def test_content_diff():
     assert ValueOp(1).thunk().content == ValueOp(1).thunk().content
     assert ValueOp(1).thunk().content != ValueOp(2).thunk().content
-    assert ValueOp(_T).thunk().content != TensorOp(_T).thunk().content
 
 
 def test_content_new_tensor():
     with fake_mode():
         a, b = torch.zeros(3), torch.zeros(3)
-    assert TensorOp(a).thunk().content == TensorOp(a).thunk().content
-    assert TensorOp(a).thunk().content != TensorOp(b).thunk().content
+    assert tensor_op(a).thunk().content == tensor_op(a).thunk().content
+    assert tensor_op(a).thunk().content != tensor_op(b).thunk().content

@@ -19,8 +19,7 @@ from aioway._signs import (
 from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Op, Thunk
-from .vars import ValueOp
+from .ops import Op, Thunk, ValueOp
 lazy from .codes import render_op_module
 
 __all__ = ["OpFunc", "OpFuncModule", "OpFuncEnv", "FuncInputOp", "func_input"]

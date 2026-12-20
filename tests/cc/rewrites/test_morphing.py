@@ -12,15 +12,16 @@ from aioway.ops import (
     ModuleCallOp,
     ModuleOp,
     OpFunc,
-    TensorOp,
     Thunk,
+    ValueOp,
+    tensor_op,
     wrap_nn_op,
 )
 from aioway.t import fake_mode
 
 
 def x() -> Thunk:
-    return TensorOp(torch.randn(2, 4)).thunk()
+    return tensor_op(torch.randn(2, 4)).thunk()
 
 
 def block(input: Thunk, *middle: nn.Module) -> Thunk:
@@ -79,7 +80,7 @@ def test_rewrite_deepens():
 
 def test_rewrite_inside_chain():
     # A `Linear` before the block, a `Tanh` after it.
-    stem = wrap_nn_op(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)).thunk())
+    stem = wrap_nn_op(nn.Linear(3, 4), tensor_op(torch.randn(2, 3)).thunk())
     root = wrap_nn_op(nn.Tanh(), block(stem))
 
     result = deeper(root)
@@ -145,8 +146,8 @@ def test_rewrite_keeps_input():
 
     result = deeper(root)
 
-    [before] = [o for o in root.post_order() if isinstance(o.op, TensorOp)]
-    [after] = [o for o in result.post_order() if isinstance(o.op, TensorOp)]
+    [before] = [o for o in root.post_order() if isinstance(o.op, ValueOp)]
+    [after] = [o for o in result.post_order() if isinstance(o.op, ValueOp)]
     assert after is before
 
 

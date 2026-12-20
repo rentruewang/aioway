@@ -8,11 +8,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import (
-    TensorOp,
-    Thunk,
-    ValueOp,
-)
+from aioway.ops import Thunk, ValueOp, tensor_op
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -29,7 +25,7 @@ from aioway.t import ItemTSpec, float_tensor_tspec, int_tensor_tspec
 
 
 def _tensor(*shape: int) -> Thunk:
-    return TensorOp(torch.randn(*shape)).thunk()
+    return tensor_op(torch.randn(*shape)).thunk()
 
 
 def _ops():
@@ -37,7 +33,7 @@ def _ops():
     yield SameShapeOp(nn.ReLU()).thunk(_tensor(8, 4))
     yield ViewOp(nn.Flatten()).thunk(_tensor(8, 2, 3))
     yield EmbeddingOp(nn.Embedding(10, 4)).thunk(
-        TensorOp(torch.randint(0, 10, (8,))).thunk()
+        tensor_op(torch.randint(0, 10, (8,))).thunk()
     )
     yield SoftmaxOp(nn.Softmax(dim=1)).thunk(_tensor(8, 4))
     yield GridLayerOp(nn.Conv1d(3, 5, kernel_size=3)).thunk(_tensor(8, 3, 16))
@@ -71,11 +67,11 @@ class TestUnary:
 # Scores ====
 
 
-class _TypedTensorOp(TensorOp):
+class _TypedTensorOp(ValueOp[torch.Tensor]):
     "A tensor with a given tspec, standing in for a `Thunk` whose tspec is specific."
 
     def __init__(self, tensor: torch.Tensor, tspec: ItemTSpec) -> None:
-        super().__init__(tensor)
+        super().__init__(tensor, typ=torch.Tensor)
         self.tspec = tspec
 
 
@@ -136,7 +132,7 @@ class TestLoss:
 
     def test_generic_tensor_input(self, score: Thunk):
         # `tensor()` is the fallback: accepted until the tspec is inferred.
-        _replace_first_input(score, TensorOp(torch.randn(8, 4)).thunk())
+        _replace_first_input(score, tensor_op(torch.randn(8, 4)).thunk())
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)

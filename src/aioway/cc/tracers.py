@@ -35,9 +35,10 @@ from aioway.ops import (
     ModuleCallOp,
     Op,
     OpFunc,
-    TensorOp,
     Thunk,
+    ValueOp,
     func_input,
+    tensor_op,
 )
 from aioway.t import (
     DecomposeAtenMode,
@@ -136,7 +137,10 @@ class OpHist:
     @property
     def inputs(self) -> list[torch.Tensor]:
         "The traced tensors bound to `exec`'s parameters, in signature order."
-        return [typing.cast(TensorOp, p.op).tensor for p in self._signature_inputs()]
+        return [
+            typing.cast(ValueOp[torch.Tensor], p.op).value
+            for p in self._signature_inputs()
+        ]
 
     @property
     def exec(self) -> OpFunc:
@@ -160,7 +164,7 @@ class OpHist:
         return [
             op
             for op in self.output.post_order()
-            if isinstance(op.op, TensorOp) and op in free
+            if isinstance(op.op, ValueOp) and op in free
         ]
 
     def _thunk_of(self, tensor: torch.Tensor) -> Thunk:
@@ -170,7 +174,7 @@ class OpHist:
             return self.output_index[tensor]
 
         if tensor not in self.input_index:
-            self.input_index[tensor] = TensorOp(tensor).thunk()
+            self.input_index[tensor] = tensor_op(tensor).thunk()
 
         return self.input_index[tensor]
 

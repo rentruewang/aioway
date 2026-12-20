@@ -17,6 +17,8 @@ lazy from .execs import executor
 
 __all__ = [
     "Op",
+    "ValueOp",
+    "tensor_op",
     "Thunk",
     "EffectMixin",
     "OpTSpecMismatch",
@@ -69,6 +71,22 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
         leaves, spec = tree_flatten([attrs[n] for n in names])
         yield spec
         yield from map(_leaf_key, leaves)
+
+
+class ValueOp[T = object](Op[T]):
+    "Returns `value`."
+
+    def __init__(self, value: T, typ: type[T] = object) -> None:
+        super().__init__()
+        assert isinstance(value, typ), type(value)
+        self.value = value
+
+    def forward(self) -> T:
+        return self.value
+
+
+def tensor_op(tensor: torch.Tensor) -> ValueOp[torch.Tensor]:
+    return ValueOp(tensor, torch.Tensor)
 
 
 class EffectMixin:

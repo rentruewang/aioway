@@ -16,7 +16,6 @@ from aioway.ops import (
     ModuleCallOp,
     Op,
     OpFunc,
-    TensorOp,
     Thunk,
     TrainStepOp,
     ValueOp,
@@ -24,6 +23,7 @@ from aioway.ops import (
     executor,
     func_input,
     set_executor,
+    tensor_op,
 )
 from aioway.ops.layers import LinearOp, SameShapeLossOp
 from aioway.t import float_tensor_tspec, int_tensor_tspec
@@ -153,13 +153,14 @@ def test_dag_build_order():
     model = nn.Linear(2, 1)
     x, x2 = torch.randn(4, 2), torch.randn(4, 2)
     loss = SameShapeLossOp(nn.MSELoss()).thunk(
-        LinearOp(model).thunk(TensorOp(x).thunk()), TensorOp(torch.zeros(4, 1)).thunk()
+        LinearOp(model).thunk(tensor_op(x).thunk()),
+        tensor_op(torch.zeros(4, 1)).thunk(),
     )
 
     # Built before / after the step: they see the old / new weights.
-    before = LinearOp(model).thunk(TensorOp(x2).thunk())
+    before = LinearOp(model).thunk(tensor_op(x2).thunk())
     step = TrainStepOp(model, torch.optim.SGD(model.parameters(), lr=1.0)).thunk(loss)
-    after = LinearOp(model).thunk(TensorOp(x2.clone()).thunk())
+    after = LinearOp(model).thunk(tensor_op(x2.clone()).thunk())
 
     with torch.no_grad():
         old = model(x2)
