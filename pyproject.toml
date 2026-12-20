@@ -26,6 +26,8 @@ dependencies = [
     "loguru>=0.7",
     "optree>=0.20",
     "accelerate>=1",
+    # Include this until `torchrl` supports 3.15 officially on PyPI.
+    "torchrl @ git+https://github.com/pytorch/rl@v0.15.0",
 ]
 
 [project.optional-dependencies]
