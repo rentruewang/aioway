@@ -11,9 +11,9 @@ from torch import testing as tt
 
 from aioway.ops import (
     ScoreThunk,
-    TensorThunk,
     Thunk,
-    ValueThunk,
+    tensor_thunk,
+    value_thunk,
 )
 from aioway.ops.layers import (
     ClassLossThunk,
@@ -30,15 +30,15 @@ from aioway.t import ItemTSpec, float_tensor_tspec, int_tensor_tspec
 # Layers ====
 
 
-def _tensor(*shape: int) -> TensorThunk:
-    return TensorThunk(torch.randn(*shape))
+def _tensor(*shape: int) -> Thunk:
+    return tensor_thunk(torch.randn(*shape))
 
 
 def _ops():
     yield LinearThunk(nn.Linear(4, 3), _tensor(8, 4))
     yield SameShapeThunk(nn.ReLU(), _tensor(8, 4))
     yield ViewThunk(nn.Flatten(), _tensor(8, 2, 3))
-    yield EmbeddingThunk(nn.Embedding(10, 4), TensorThunk(torch.randint(0, 10, (8,))))
+    yield EmbeddingThunk(nn.Embedding(10, 4), tensor_thunk(torch.randint(0, 10, (8,))))
     yield SoftmaxThunk(nn.Softmax(dim=1), _tensor(8, 4))
     yield GridLayerThunk(nn.Conv1d(3, 5, kernel_size=3), _tensor(8, 3, 16))
 
@@ -144,11 +144,11 @@ class TestLoss:
 
     def test_any_input(self, score: ScoreThunk):
         # `ANY` is a super tspec: accepted.
-        _replace_first_input(score, ValueThunk(torch.randn(8, 4)))
+        _replace_first_input(score, value_thunk(torch.randn(8, 4)))
 
     def test_generic_tensor_input(self, score: ScoreThunk):
         # `tensor()` is the fallback: accepted until the tspec is inferred.
-        _replace_first_input(score, TensorThunk(torch.randn(8, 4)))
+        _replace_first_input(score, tensor_thunk(torch.randn(8, 4)))
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)

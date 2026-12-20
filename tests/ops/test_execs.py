@@ -16,13 +16,13 @@ from aioway.ops import (
     GatherThunk,
     ModuleCallThunk,
     OpFunc,
-    TensorThunk,
     Thunk,
     TrainStepThunk,
-    ValueThunk,
     direct_op_exec,
     executor,
     set_executor,
+    tensor_thunk,
+    value_thunk,
 )
 from aioway.ops._utils import exec_nested_ops
 from aioway.ops.layers import LinearThunk, SameShapeLossThunk
@@ -145,13 +145,15 @@ def test_dag_build_order():
     model = nn.Linear(2, 1)
     x, x2 = torch.randn(4, 2), torch.randn(4, 2)
     loss = SameShapeLossThunk(
-        nn.MSELoss(), LinearThunk(model, TensorThunk(x)), TensorThunk(torch.zeros(4, 1))
+        nn.MSELoss(),
+        LinearThunk(model, tensor_thunk(x)),
+        tensor_thunk(torch.zeros(4, 1)),
     )
 
     # Built before / after the step: they see the old / new weights.
-    before = LinearThunk(model, TensorThunk(x2))
+    before = LinearThunk(model, tensor_thunk(x2))
     step = TrainStepThunk(loss, model, torch.optim.SGD(model.parameters(), lr=1.0))
-    after = LinearThunk(model, TensorThunk(x2.clone()))
+    after = LinearThunk(model, tensor_thunk(x2.clone()))
 
     with torch.no_grad():
         old = model(x2)
@@ -263,7 +265,7 @@ def test_func_module():
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
     f = OpFunc(SumCountThunk(0, [inp("x"), inp("x")]))
-    g = f.apply(ValueThunk(1))
+    g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.
     assert g.signature == call_sign_from_names([])

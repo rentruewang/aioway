@@ -6,7 +6,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import TensorThunk, Thunk, ValueThunk
+from aioway.ops import GatherThunk, Thunk, tensor_thunk, value_thunk
 from aioway.t import fake_mode
 
 _T = torch.zeros(3)
@@ -22,23 +22,31 @@ class Case:
 
 
 def _cases():
-    yield Case("val", ValueThunk(1), ValueThunk(1), True)
-    yield Case("val_diff", ValueThunk(1), ValueThunk(2), False)
-    yield Case("tensor", TensorThunk(_T), TensorThunk(_T), True)
-    yield Case("tensor_clone", TensorThunk(_T), TensorThunk(_T.clone()), False)
-    yield Case("tdict", ValueThunk(_TD), ValueThunk(_TD), True)
-    yield Case("tdict_clone", ValueThunk(_TD), ValueThunk(_TD.clone()), False)
+    yield Case("val", value_thunk(1), value_thunk(1), True)
+    yield Case("val_diff", value_thunk(1), value_thunk(2), False)
+    yield Case("tensor", tensor_thunk(_T), tensor_thunk(_T), True)
+    yield Case("tensor_clone", tensor_thunk(_T), tensor_thunk(_T.clone()), False)
+    yield Case("tdict", value_thunk(_TD), value_thunk(_TD), True)
+    yield Case("tdict_clone", value_thunk(_TD), value_thunk(_TD.clone()), False)
     yield Case(
-        "tdict_shared", ValueThunk(_TD), ValueThunk(_TD.clone(recurse=False)), True
+        "tdict_shared",
+        value_thunk(_TD),
+        value_thunk(_TD.clone(recurse=False)),
+        True,
     )
-    yield Case("nested", ValueThunk({"a": (_T, 1)}), ValueThunk({"a": (_T, 1)}), True)
+    yield Case("nested", value_thunk({"a": (_T, 1)}), value_thunk({"a": (_T, 1)}), True)
     yield Case(
-        "nested_diff", ValueThunk({"a": (_T, 1)}), ValueThunk({"a": (_T, 2)}), False
+        "nested_diff",
+        value_thunk({"a": (_T, 1)}),
+        value_thunk({"a": (_T, 2)}),
+        False,
     )
     yield Case(
-        "op_field", ValueThunk(TensorThunk(_T)), ValueThunk(TensorThunk(_T)), True
+        "op_field",
+        value_thunk(tensor_thunk(_T)),
+        value_thunk(tensor_thunk(_T)),
+        True,
     )
-    yield Case("type_diff", ValueThunk(_T), TensorThunk(_T), False)
 
 
 @pytest.fixture(params=_cases(), ids=lambda c: c.name)
@@ -52,19 +60,19 @@ def test_eq_hash(case: Case):
 
 
 def test_content_dep():
-    left, right = ValueThunk(TensorThunk(_T)), ValueThunk(TensorThunk(_T.clone()))
+    left = GatherThunk((tensor_thunk(_T),))
+    right = GatherThunk((tensor_thunk(_T.clone()),))
     assert left != right
     assert left.content == right.content
 
 
 def test_content_diff():
-    assert ValueThunk(1).content == ValueThunk(1).content
-    assert ValueThunk(1).content != ValueThunk(2).content
-    assert ValueThunk(_T).content != TensorThunk(_T).content
+    assert value_thunk(1).content == value_thunk(1).content
+    assert value_thunk(1).content != value_thunk(2).content
 
 
 def test_content_new_tensor():
     with fake_mode():
         a, b = torch.zeros(3), torch.zeros(3)
-    assert TensorThunk(a).content == TensorThunk(a).content
-    assert TensorThunk(a).content != TensorThunk(b).content
+    assert tensor_thunk(a).content == tensor_thunk(a).content
+    assert tensor_thunk(a).content != tensor_thunk(b).content

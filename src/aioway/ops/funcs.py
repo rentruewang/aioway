@@ -18,9 +18,8 @@ from aioway._signs import (
 from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Thunk
+from .ops import Thunk, value_thunk
 from .thunks import ModuleThunk
-from .vars import ValueThunk
 lazy from .codes import render_op_module
 
 __all__ = ["OpFunc", "OpFuncModule", "OpFuncEnv", "FuncInputThunk"]
@@ -82,7 +81,7 @@ class OpFunc:
         Apply the function onto some `Thunk`s, merging into a bigger expression tree.
 
         Accepts the same signature as the `__call__` method, with `Thunk`s or values.
-        A `Thunk` is not checked, a value is checked and wrapped in `ValueThunk`.
+        A `Thunk` is not checked, a value is checked and wrapped in a `ValueOp`.
         """
 
         bound = self.signature.bind(*args, **kwargs)
@@ -100,7 +99,7 @@ class OpFunc:
             # Allows directly wrapping values.
             else:
                 tspec.assert_is_in(arg)
-                memo[node] = ValueThunk(arg)
+                memo[node] = value_thunk(arg)
 
         new = self.output.replace(memo)
         return type(self)(new, self.__name__)
@@ -200,7 +199,7 @@ class OpFuncEnv(OpExec):
     """
 
     def __call__(self, op: Thunk) -> typing.Any:
-        # Mapping from `FuncInputThunk` to a `ValueThunk`.
+        # Mapping from `FuncInputThunk` to a `ValueOp`.
         input_mapping: dict[Thunk, Thunk] = {}
         for sub_op in op.post_order():
             if not isinstance(sub_op, FuncInputThunk):
@@ -208,7 +207,7 @@ class OpFuncEnv(OpExec):
 
             # Perform checks here.
             sub_op.tspec.assert_is_in(value := self.bounded[sub_op.name])
-            input_mapping[sub_op] = ValueThunk(value)
+            input_mapping[sub_op] = value_thunk(value)
 
         # Replace placeholder with concrete values.
         replaced = op.replace(input_mapping)

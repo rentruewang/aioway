@@ -18,6 +18,12 @@ lazy from .execs import executor
 
 __all__ = [
     "Op",
+    "ValueOp",
+    "ConstOp",
+    "tensor_op",
+    "value_thunk",
+    "tensor_thunk",
+    "is_value_thunk",
     "Thunk",
     "OpThunk",
     "EffectMixin",
@@ -66,6 +72,29 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
         """
 
         return self.parameters()
+
+
+class ValueOp[T = object](Op[T]):
+    "Returns its input `value`, a `typ`."
+
+    def __init__(self, typ: type[T] = object) -> None:
+        super().__init__()
+        self.typ = typ
+
+    def forward(self, value: T) -> T:
+        assert isinstance(value, self.typ), type(value)
+        return value
+
+
+class ConstOp[T = object](Op[T]):
+    "Returns `value`, a constant."
+
+    def __init__(self, value: T) -> None:
+        super().__init__()
+        self.value = value
+
+    def forward(self) -> T:
+        return self.value
 
 
 _STAMPS = itertools.count()
@@ -312,3 +341,25 @@ def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
+
+
+# Utilities ====
+
+
+def tensor_op() -> ValueOp[torch.Tensor]:
+    return ValueOp(torch.Tensor)
+
+
+def value_thunk(value: typing.Any) -> OpThunk:
+    "`value`, as a `Thunk`."
+    return ValueOp().thunk(value)
+
+
+def tensor_thunk(tensor: torch.Tensor) -> OpThunk[torch.Tensor]:
+    "`tensor`, as a `Thunk`."
+    return tensor_op().thunk(tensor)
+
+
+def is_value_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+    "Whether `thunk` applies a `ValueOp`."
+    return isinstance(thunk, OpThunk) and isinstance(thunk.op, ValueOp)

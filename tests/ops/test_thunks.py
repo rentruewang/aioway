@@ -11,7 +11,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway._signs import CallSign
-from aioway.ops import CallThunk, ModuleCallThunk, TensorThunk
+from aioway.ops import CallThunk, ModuleCallThunk, tensor_thunk
 from aioway.ops._utils import exec_nested_ops
 
 
@@ -47,34 +47,34 @@ def call_cases():
         "add",
         operator.add,
         torch.tensor(3),
-        TensorThunk(torch.tensor(1)),
-        TensorThunk(torch.tensor(2)),
+        tensor_thunk(torch.tensor(1)),
+        tensor_thunk(torch.tensor(2)),
     )
     yield Case(
         "kwargs",
         _sub,
         torch.tensor(3),
-        TensorThunk(torch.tensor(5)),
-        b=TensorThunk(torch.tensor(2)),
+        tensor_thunk(torch.tensor(5)),
+        b=tensor_thunk(torch.tensor(2)),
     )
     yield Case(
         "torch_add",
         torch.add,
         torch.full((3,), 3.0),
-        TensorThunk(torch.ones(3)),
-        TensorThunk(torch.full((3,), 2.0)),
+        tensor_thunk(torch.ones(3)),
+        tensor_thunk(torch.full((3,), 2.0)),
     )
     yield Case(
         "torch_relu",
         torch.relu,
         torch.tensor([0.0, 0.0, 2.0]),
-        TensorThunk(torch.tensor([-1.0, 0.0, 2.0])),
+        tensor_thunk(torch.tensor([-1.0, 0.0, 2.0])),
     )
     yield Case(
         "torch_sum",
         torch.sum,
         torch.tensor([3.0, 12.0]),
-        TensorThunk(torch.arange(6.0).reshape(2, 3)),
+        tensor_thunk(torch.arange(6.0).reshape(2, 3)),
         dim=1,
     )
 
@@ -82,7 +82,7 @@ def call_cases():
 def module_cases():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
-    yield Case("linear", layer, layer(x), TensorThunk(x))
+    yield Case("linear", layer, layer(x), tensor_thunk(x))
 
 
 def all_cases():
