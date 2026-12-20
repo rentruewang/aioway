@@ -220,9 +220,12 @@ class OpThunk[T = typing.Any](Thunk[T]):
         Evaluate the deps, then call `op`.
         """
 
-        is_op = lambda obj: isinstance(obj, Thunk)
+        is_thunk = lambda obj: isinstance(obj, Thunk)
         args, kwargs = tree_map_only(
-            Thunk, lambda t: t(), (self.args, self.kwargs), is_leaf=is_op
+            Thunk,
+            lambda t: t(),
+            [self.args, self.kwargs],
+            is_leaf=is_thunk,
         )
         return self.op(*args, **kwargs)
 
