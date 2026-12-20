@@ -7,14 +7,13 @@ A list `ndim` deep is dim `-ndim` of a tensor, or `batch_size[-ndim]` of a tenso
 
 import dataclasses as dcls
 import enum
-from collections import abc as cabc
 
 import tensordict as td
 import torch
 
 from aioway.t.attrs import ShapeGlob
 
-from .extends import ABCEnumMeta, Refine, SearchExtends
+from .extends import Refine
 from .tspecs import (
     AnyTSpec,
     KindTSpec,
@@ -24,7 +23,7 @@ from .tspecs import (
 __all__ = ["AxisOrdering", "LengthRefine", "ListKindTSpec", "SeqTSpec"]
 
 
-class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
+class AxisOrdering(enum.Enum):
     "What kind of order a list dim has. Batch dims have none."
 
     PLAIN = "plain"
@@ -38,15 +37,6 @@ class AxisOrdering(SearchExtends, enum.Enum, metaclass=ABCEnumMeta):
 
     DISTRIBUTION = "distribution"
     "Sums to 1."
-
-    def _extends_bases(self) -> cabc.Sequence[AxisOrdering]:
-        match self:
-            case AxisOrdering.PLAIN:
-                return []
-            case AxisOrdering.TEMPORAL:
-                return [AxisOrdering.SPATIAL]
-            case _:
-                return [AxisOrdering.PLAIN]
 
 
 class LengthRefine(Refine):
@@ -77,9 +67,6 @@ class ListKindTSpec(KindTSpec):
             self.inner.shape_glob.dims if isinstance(self.inner, KindTSpec) else ()
         )
         return ShapeGlob((self.length, *inner_dims))
-
-    def _peel(self) -> KindTSpec | None:
-        return self.inner if isinstance(self.inner, KindTSpec) else None
 
     def is_in(self, obj, /) -> bool:
         if not isinstance(obj, torch.Tensor) and not td.is_tensor_collection(obj):

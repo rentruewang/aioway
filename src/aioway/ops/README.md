@@ -30,16 +30,10 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 
 Each `Thunk` declares `__required_tspecs__`, the `TSpec` it requires of each of `__deps__`.
 
-On creation, `_static_check_tspec` compares each dependency's `__tspec__` to the requirement:
-
-1. A sub tspec (`<=`) is valid.
-2. A super tspec (`>`) may be valid, so it's checked on run time.
-3. Otherwise, `OpTSpecMismatch` is raised.
-
-Case 2 is checked on run time, in 2 passes:
+No static check (no subtyping), requirements are checked on run time, in 2 passes:
 
 1. `TSpecReqs.collect` collects, for each producer `Thunk`,
-   what its consumers require of it (case 2 only).
+   what its consumers require of it.
 2. `TSpecReqs.check` checks a producer's result against its own `__tspec__`,
    and every requirement collected for it, right after it's executed.
 

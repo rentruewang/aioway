@@ -8,12 +8,10 @@ import torch
 
 from aioway.ops import GatherThunk, TensorThunk, Thunk
 from aioway.t import (
-    NotNullTSpec,
     TupleTSpec,
     UnitTSpec,
     dict_tspec,
     float_tensor_tspec,
-    int_range_tspec,
     int_tensor_tspec,
     tuple_tspec,
 )
@@ -59,13 +57,6 @@ def test_dict_ok(obj):
 )
 def test_dict_bad(obj):
     assert obj not in dict_tspec({"a": F}, optional={"b": I})
-
-
-def test_sub():
-    assert tuple_tspec(int_range_tspec(0, 9)).is_sub(tuple_tspec(I))
-    assert tuple_tspec(I).is_sub(NotNullTSpec())
-    assert not tuple_tspec(I).is_sub(tuple_tspec(I, I))
-    assert not dict_tspec({"a": F}).is_sub(dict_tspec({"b": F}))
 
 
 class Noop(Thunk):

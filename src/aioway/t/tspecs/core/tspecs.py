@@ -5,12 +5,11 @@
 import abc
 import dataclasses as dcls
 import typing
-from collections import abc as cabc
 
 from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 
-from .extends import ComposedSearchExtends, Extends, Refines
+from .extends import Refines
 lazy from .logics import AndTSpec, NotTSpec, OrTSpec
 
 __all__ = [
@@ -37,7 +36,7 @@ class _TSpecDclsMixin:
         _ = dcls.dataclass(frozen=True)(cls)
 
 
-class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
+class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
     """
     The base type for `TSpec`s.
 
@@ -64,21 +63,6 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
 
     def __contains__(self, value: T) -> bool:
         return self.is_in(value)
-
-    @property
-    def __tspec_fields__(self) -> cabc.Mapping[str, typing.Any]:
-        """
-        The fields used for covariance comparison (type args).
-
-        Default to dataclass fields.
-        """
-
-        return {f.name: getattr(self, f.name) for f in dcls.fields(self)}
-
-    def _is_sub(self, tspec: typing.Any, /) -> bool:
-        "Strict sub tspec. Default: only under `AnyTSpec`, the top."
-
-        return isinstance(tspec, AnyTSpec)
 
     @typing.final
     def assert_is_in(self, obj: T, /) -> None:
@@ -153,10 +137,9 @@ class NotNullTSpec(ShapeMixin, TSpec):
         return is_tensor_container(obj)
 
 
-class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
+class KindTSpec[T = typing.Any](ShapeMixin, TSpec[T]):
     """
-    The base of the 4 kinds: item, seq, set, tree. A kind only compares to its own class.
-    Leading dims are batch: extra outer levels are peeled first, e.g. `grid(2, 3, 5).is_sub(grid(3, 5))`.
+    The base of the 4 kinds: item, seq, set, tree.
     """
 
     refine: Refines = dcls.field(default=Refines(), kw_only=True)
@@ -167,31 +150,6 @@ class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
         "No list dims by default (item, struct, dict, tree). Seq / set add theirs."
 
         return ShapeGlob.empty()
-
-    def _peel(self) -> KindTSpec | None:
-        "The level inside, if this level can leak into the batch (seq / set)."
-
-        return None
-
-    def _is_sub(self, tspec: typing.Any, /) -> bool:
-        if isinstance(tspec, AnyTSpec) or type(tspec) is NotNullTSpec:
-            return True
-
-        if not isinstance(tspec, KindTSpec):
-            return False
-
-        # Don't compare the first few dimensions.
-        # It's treated as batch in this check.
-        ours: KindTSpec | None = self
-        while ours is not None and ours.ndim > tspec.ndim:
-            ours = ours._peel()
-
-        # Fewer dims, cannot be sub.
-        if ours is None:
-            return False
-
-        # More dims, compare inner / fields.
-        return ours == tspec or super()._is_sub(tspec)
 
     def is_in(self, obj: T, /) -> bool:
         return super().is_in(obj) and self.refine.is_in(obj)

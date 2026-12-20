@@ -5,11 +5,8 @@ import torch
 
 from aioway.t import (
     AndTSpec,
-    AnyTSpec,
     OrTSpec,
-    float_tensor_tspec,
     int_range_tspec,
-    int_tensor_tspec,
 )
 
 LOW = int_range_tspec(0, 1)
@@ -69,15 +66,3 @@ def test_flat_mixed():
     # Only same op flattens.
     assert ((LOW & HIGH) | LOW) == OrTSpec((AndTSpec((LOW, HIGH)), LOW))
     assert ((LOW | HIGH) & LOW) == AndTSpec((OrTSpec((LOW, HIGH)), LOW))
-
-
-def test_sub_not():
-    assert (~int_tensor_tspec()).is_sub(~LOW)
-    assert not (~LOW).is_sub(~int_tensor_tspec())
-    assert (~LOW).is_sub(AnyTSpec())
-
-
-def test_sub():
-    assert (LOW | HIGH).is_sub(int_tensor_tspec())
-    assert not (LOW | float_tensor_tspec()).is_sub(int_tensor_tspec())
-    assert (LOW & float_tensor_tspec()).is_sub(LOW)

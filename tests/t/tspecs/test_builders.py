@@ -40,8 +40,3 @@ from aioway.t import (
 def test_builder(tspec, ok, bad):
     assert ok in tspec
     assert bad not in tspec
-
-
-def test_rates():
-    assert not wave_tspec(16000).is_sub(wave_tspec(8000))
-    assert not wave_tspec(8000).is_sub(wave_tspec(16000))

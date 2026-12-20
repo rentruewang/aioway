@@ -6,7 +6,7 @@ import typing
 
 from aioway.t.overrides import has_real
 
-from .tspecs import AnyTSpec, TSpec
+from .tspecs import TSpec
 
 __all__ = ["AndTSpec", "OrTSpec", "NotTSpec"]
 
@@ -23,10 +23,6 @@ class AndTSpec(TSpec):
     def is_in(self, obj: typing.Any, /) -> bool:
         return all(tspec.is_in(obj) for tspec in self.tspecs)
 
-    def _is_sub(self, tspec: typing.Any, /) -> bool:
-        # Under `tspec` if any part is (AND is more narrow).
-        return any(d.is_sub(tspec) for d in self.tspecs) or super()._is_sub(tspec)
-
 
 class OrTSpec(TSpec):
     "Valid if valid for any of `tspecs`."
@@ -39,10 +35,6 @@ class OrTSpec(TSpec):
 
     def is_in(self, obj: typing.Any, /) -> bool:
         return any(tspec.is_in(obj) for tspec in self.tspecs)
-
-    def _is_sub(self, tspec: typing.Any, /) -> bool:
-        # Under `tspec` if every part is (OR is more broad).
-        return all(d.is_sub(tspec) for d in self.tspecs) or super()._is_sub(tspec)
 
 
 class NotTSpec(TSpec):
@@ -60,10 +52,3 @@ class NotTSpec(TSpec):
             return super().is_in(obj)
 
         return super().is_in(obj) and not self.tspec.is_in(obj)
-
-    def _is_sub(self, tspec: typing.Any, /) -> bool:
-        # `~a <= ~b` iff `b <= a`.
-        if isinstance(tspec, NotTSpec):
-            return tspec.tspec.is_sub(self.tspec)
-
-        return isinstance(tspec, AnyTSpec)
