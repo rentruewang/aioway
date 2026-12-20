@@ -64,10 +64,8 @@ def test_eq_hash(case: Case):
 
 
 def test_content_dep():
-    left, right = (
-        GatherOp().thunk(tensor_op(_T).thunk()),
-        GatherOp().thunk(tensor_op(_T.clone()).thunk()),
-    )
+    left = GatherOp().thunk(tensor_op(_T).thunk())
+    right = GatherOp().thunk(tensor_op(_T.clone()).thunk())
     assert left != right
     assert left.content == right.content
 
