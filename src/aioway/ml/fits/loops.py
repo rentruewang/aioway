@@ -15,12 +15,12 @@ from aioway.ops import (
     CallThunk,
     ClipGradNormThunk,
     DagOpExec,
-    FuncInputThunk,
     GatherThunk,
     ModuleCallThunk,
     OpFunc,
     StepThunk,
     Thunk,
+    func_input_thunk,
 )
 from aioway.t import Pair
 
@@ -143,6 +143,6 @@ def _set_training_mode(model: nn.Module, to: bool):
         model.train(was)
 
 
-def _input(name: str) -> FuncInputThunk:
+def _input(name: str) -> Thunk:
     "A placeholder for the step function's `name` argument."
-    return FuncInputThunk(param=call_param(name))
+    return func_input_thunk(call_param(name))

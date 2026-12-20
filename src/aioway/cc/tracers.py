@@ -33,11 +33,11 @@ from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
     CallThunk,
-    FuncInputThunk,
     ModuleCallThunk,
     OpFunc,
     OpThunk,
     Thunk,
+    func_input_thunk,
     is_value_thunk,
     tensor_thunk,
 )
@@ -156,8 +156,8 @@ class OpHist:
 
         mapping: dict[Thunk, Thunk] = {}
         for idx, placeholder in enumerate(self._signature_inputs()):
-            mapping[placeholder] = FuncInputThunk(
-                param=call_param(f"t{idx}"), tspec=tensor_tspec()
+            mapping[placeholder] = func_input_thunk(
+                call_param(f"t{idx}"), tensor_tspec()
             )
 
         return OpFunc(self.output.replace(mapping))

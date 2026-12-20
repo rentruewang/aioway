@@ -12,7 +12,7 @@ import typing
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
-from aioway.ops.funcs import FuncInputThunk
+from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import GatherThunk
 from aioway.ops.ops import EffectMixin, Thunk
 from aioway.ops.thunks import CallThunk, ModuleCallThunk
@@ -80,7 +80,7 @@ def _gather_rhs(it: RhsItem) -> str:
 
 
 def _is_input(it: RhsItem) -> bool:
-    return isinstance(it.op, FuncInputThunk)
+    return is_func_input_thunk(it.op)
 
 
 # E.g. the output is an input.
