@@ -15,7 +15,7 @@ from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
 from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
 from aioway.ops.ops import EffectMixin, OpThunk, Thunk
-from aioway.ops.thunks import CallOp, CallThunk, ModuleCallThunk
+from aioway.ops.thunks import CallOp, ModuleOp, module_op
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
@@ -41,7 +41,7 @@ class RhsItem(typing.NamedTuple):
 
 def _fcall(func_name: str, it: RhsItem) -> str:
     "`func(...)`, for ops that are a single call."
-    assert isinstance(it.op, CallThunk | OpThunk)
+    assert isinstance(it.op, OpThunk)
     args = tree_map_only(Thunk, it.vars.__getitem__, it.op.args)
     kwargs = tree_map_only(Thunk, it.vars.__getitem__, it.op.kwargs)
     return render_fcall(func_name, *args, **kwargs)
@@ -53,26 +53,19 @@ def _applies(op: Thunk, typ: type) -> bool:
 
 
 def _is_module_op(it: RhsItem) -> bool:
-    return isinstance(it.op, ModuleCallThunk) and it.members is not None
+    return _applies(it.op, ModuleOp) and it.members is not None
 
 
-# Modules first, `ModuleCallThunk` is a `CallThunk`.
+# Modules first, `ModuleOp` is a `CallOp`.
 @RHS_RULES.register(_is_module_op)
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
-    assert isinstance(it.op, ModuleCallThunk) and it.members is not None
-    return _fcall("self." + it.members.get_or_name(it.op.net), it)
-
-
-@RHS_RULES.register(lambda it: isinstance(it.op, CallThunk))
-def _call_rhs(it: RhsItem) -> str:
-    "`torch.func(...)`."
-    assert isinstance(it.op, CallThunk)
-    return _fcall(render_torch_func_name(it.op.func), it)
+    assert it.members is not None
+    return _fcall("self." + it.members.get_or_name(module_op(it.op).func), it)
 
 
 @RHS_RULES.register(lambda it: _applies(it.op, CallOp))
-def _call_op_rhs(it: RhsItem) -> str:
+def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
     assert isinstance(it.op, OpThunk) and isinstance(it.op.op, CallOp)
     return _fcall(render_torch_func_name(it.op.op.func), it)

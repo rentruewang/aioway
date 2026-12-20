@@ -3,7 +3,7 @@
 """
 Tracers that record torch calls as a `Thunk` graph.
 
-Each recorded call becomes a `call_thunk` / `ModuleCallThunk`,
+Each recorded call becomes a `call_thunk` / `call_thunk`,
 whose tensor arguments are replaced by the `Thunk`s that produced them.
 
 Tensors that no recorded call produced (the inputs) are held by `tensor_thunk`s,
@@ -32,7 +32,6 @@ from aioway._pytrees import (
 from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
-    ModuleCallThunk,
     OpFunc,
     OpThunk,
     Thunk,
@@ -270,7 +269,7 @@ class ModuleOpHist(OpHist):
     def module_forward_hook(
         self, module: nn.Module, input: tuple[torch.Tensor, ...], output: torch.Tensor
     ) -> None:
-        thunk = self.thunk(ModuleCallThunk, module, input, {})
+        thunk = self.thunk(call_thunk, module, input, {})
         self.append(thunk, output)
 
 
@@ -315,7 +314,7 @@ class ModuleOpTracker:
         if not _is_leaf_module(module):
             return
 
-        call = self.hist.thunk(ModuleCallThunk, module, input, {})
+        call = self.hist.thunk(call_thunk, module, input, {})
 
         self.hist.append(call, output)
 

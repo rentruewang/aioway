@@ -19,7 +19,7 @@ from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
 from .ops import Op, OpThunk, Thunk, value_thunk
-from .thunks import ModuleThunk
+from .thunks import is_module_thunk, module_op
 lazy from .codes import render_op_module
 
 __all__ = [
@@ -193,7 +193,7 @@ class OpFuncModule(nn.Module):
 
         self.func = func
         self.module_list = nn.ModuleList(
-            op.net for op in func._all_thunks() if isinstance(op, ModuleThunk)
+            module_op(op).func for op in func._all_thunks() if is_module_thunk(op)
         )
 
     def forward(self, *args, **kwargs) -> typing.Any:

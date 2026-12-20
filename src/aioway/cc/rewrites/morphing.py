@@ -3,12 +3,11 @@
 "`NetMorphLinearDeeper` on `Thunk` trees instead of `nn.Sequential`."
 
 import dataclasses as dcls
-import typing
 
 import torch
 from torch import nn
 
-from aioway.ops import ModuleThunk, Thunk
+from aioway.ops import OpThunk, Thunk, is_module_thunk, module_op
 
 from .rewrites import Rewrite
 
@@ -21,7 +20,7 @@ class NetMorphLinearOpDeeper(Rewrite):
     Deepens `Linear -> *middle -> Linear` in a `Thunk` tree into
     `Linear -> *middle -> identity Linear -> *middle -> Linear`.
 
-    Like `NetMorphLinearSeqDeeper`, but on `ModuleThunk`s.
+    Like `NetMorphLinearSeqDeeper`, but on `ModuleOp` `Thunk`s.
     The `Thunk`s up to the middle are kept, so others depending on them are unchanged.
     """
 
@@ -38,16 +37,16 @@ class NetMorphLinearOpDeeper(Rewrite):
 
         return NotImplemented
 
-    def _query(self, op: Thunk) -> list[ModuleThunk] | None:
+    def _query(self, op: Thunk) -> list[OpThunk] | None:
         "The chain ending at `op`, innermost first."
 
         return _TypeChain((nn.Linear, *self.middle, nn.Linear))(op)
 
-    def _map(self, chain: list[ModuleThunk]) -> Thunk:
+    def _map(self, chain: list[OpThunk]) -> Thunk:
         "The deeper replacement of the chain's last `Thunk`."
 
         first, *middle, last = chain
-        inserted = identity_init_linear(first.net)
+        inserted = identity_init_linear(module_op(first).func)
 
         # Stack the identity and the middles again on the kept part.
         [x] = last.__deps__
@@ -61,7 +60,7 @@ class NetMorphLinearOpDeeper(Rewrite):
 @dcls.dataclass(frozen=True)
 class _TypeChain:
     """
-    Match a chain of `ModuleThunk`s `a(b(c(...)))`, like `nn.Sequential`.
+    Match a chain of `ModuleOp` `Thunk`s `a(b(c(...)))`, like `nn.Sequential`.
 
     Modules are matched with `isinstance`, e.g. `(nn.Linear, nn.ReLU)`.
     Each `Thunk` in the chain must have a single dependency.
@@ -70,14 +69,14 @@ class _TypeChain:
     pattern: tuple[type[nn.Module], ...]
     "The module types of the chain, from the innermost (applied first)."
 
-    def __call__(self, end: Thunk, /) -> list[ModuleThunk] | None:
+    def __call__(self, end: Thunk, /) -> list[OpThunk] | None:
         "The chain ending at `end`, innermost first, `None` if no match."
 
-        reverse_chain: list[ModuleThunk] = []
+        reverse_chain: list[OpThunk] = []
         op = end
 
         for typ in reversed(self.pattern):
-            if not isinstance(op, ModuleThunk) or not isinstance(op.net, typ):
+            if not is_module_thunk(op) or not isinstance(module_op(op).func, typ):
                 return None
 
             deps = op.__deps__
@@ -96,11 +95,9 @@ def _rebase(op: Thunk, dep: Thunk) -> Thunk:
     return op.replace({old: dep})
 
 
-def _with_module(op: ModuleThunk, module: nn.Module) -> ModuleThunk:
+def _with_module(op: OpThunk, module: nn.Module) -> OpThunk:
     "`op` with its module replaced by `module`."
-    (name,) = [f.name for f in dcls.fields(op) if getattr(op, f.name) is op.net]
-    changes: dict[str, typing.Any] = {name: module}
-    return dcls.replace(op, **changes)
+    return dcls.replace(op, op=type(module_op(op))(module))
 
 
 @torch.no_grad()

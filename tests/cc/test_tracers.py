@@ -10,7 +10,6 @@ from torch import testing as tt
 from aioway.cc import TorchFuncOpDag, fake_aten_op_dag, track_module_ops
 from aioway.ops import (
     CallOp,
-    ModuleCallThunk,
     OpThunk,
     Thunk,
     tensor_thunk,
@@ -22,11 +21,8 @@ from aioway.t import fake_mode, is_aten_op
 
 def _func(thunk: Thunk):
     "The function a recorded call calls."
-    if isinstance(thunk, OpThunk) and isinstance(thunk.op, CallOp):
-        return thunk.op.func
-
-    assert isinstance(thunk, ModuleCallThunk)
-    return thunk.func
+    assert isinstance(thunk, OpThunk) and isinstance(thunk.op, CallOp)
+    return thunk.op.func
 
 
 @pytest.fixture(params=["func", "aten"])
