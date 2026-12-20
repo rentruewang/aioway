@@ -14,7 +14,6 @@ from aioway.ops import (
     BackwardThunk,
     ClipGradNormThunk,
     DagOpExec,
-    ModuleCallThunk,
     OpFunc,
     StepThunk,
     Thunk,
@@ -71,7 +70,7 @@ class Train:
     def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> OpFunc:
         "`(input, target) -> (None, loss)`, with the backward and step as effects."
 
-        logits = ModuleCallThunk(model, (_input("input"),), {})
+        logits = call_thunk(model, (_input("input"),), {})
         value = call_thunk(loss, (logits, _input("target")), {})
 
         # The backward + step part.
@@ -124,7 +123,7 @@ class Eval:
     def eval_step(self, model: nn.Module, loss) -> OpFunc:
         "`(input, target) -> (logits, loss)`, no effects."
 
-        logits = ModuleCallThunk(model, (_input("input"),), {})
+        logits = call_thunk(model, (_input("input"),), {})
         value = call_thunk(loss, (logits, _input("target")), {})
         return OpFunc(tuple_gather_thunk(logits, value), "eval_step")
 

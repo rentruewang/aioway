@@ -5,17 +5,16 @@
 import abc
 import typing
 
-import torch
 from torch import nn
 
-from .ops import Thunk
-from .scores import ScoreThunk
-from .thunks import ModuleThunk
+from .ops import OpThunk, Thunk
+from .scores import ScoreOp
+from .thunks import ModuleOp
 
-__all__ = ["SupportedModuleThunk", "wrap_nn_op"]
+__all__ = ["SupportedModuleOp", "wrap_nn_op"]
 
-_SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleThunk]] = {}
-"`nn.Module` type -> the `Thunk` type that supports it, registered by `SUPPORTS`."
+_SUPPORT_NN_TO_OP: dict[type[nn.Module], type[SupportedModuleOp[typing.Any]]] = {}
+"`nn.Module` type -> the `Op` type that supports it, registered by `SUPPORTS`."
 
 # Type categories for `nn.*` ====
 
@@ -178,15 +177,21 @@ CLASS_LOSSES: tuple[type[nn.Module], ...] = (
 # Base class ====
 
 
-class SupportedModuleThunk(ModuleThunk, abc.ABC):
+class SupportedModuleOp[M: nn.Module = nn.Module](ModuleOp[M], abc.ABC):
     """
-    A `ModuleThunk` that only accepts the `nn.Module` types in `SUPPORTS`.
+    A `ModuleOp` that only accepts the `nn.Module` types in `SUPPORTS`.
 
-    Subclasses defining `SUPPORTS` are registered for `wrap_nn`.
+    Subclasses defining `SUPPORTS` are registered for `wrap_nn_op`.
     """
 
     SUPPORTS: typing.ClassVar[tuple[type[nn.Module], ...]]
-    "The `nn.Module` types this `Thunk` accepts, checked on instantiation."
+    "The `nn.Module` types this `Op` accepts, checked on instantiation."
+
+    def __init__(self, func: M) -> None:
+        if not isinstance(func, self.SUPPORTS):
+            raise TypeError(f"{type(self).__name__} does not support {type(func)}.")
+
+        super().__init__(func)
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
@@ -199,53 +204,25 @@ class SupportedModuleThunk(ModuleThunk, abc.ABC):
 
             _SUPPORT_NN_TO_OP[nn_type] = cls
 
-    def __post_init__(self) -> None:
-        if not isinstance(self.net, self.SUPPORTS):
-            raise TypeError(f"{type(self).__name__} does not support {type(self.net)}.")
 
-
-def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> SupportedModuleThunk:
+def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> OpThunk:
     """
-    Wrap `module` applied to `inputs` in the `Thunk` that supports it.
+    Apply `module` on `inputs`, lazily, with the `Op` that supports it.
 
     The closest registered base class of `module` is used, e.g. `nn.ZeroPad2d` by `nn.ConstantPad2d`.
     """
 
     for nn_type in type(module).__mro__:
         if nn_type in _SUPPORT_NN_TO_OP:
-            op_type: typing.Any = _SUPPORT_NN_TO_OP[nn_type]
-            return op_type(module, *inputs)
+            return _SUPPORT_NN_TO_OP[nn_type](module).thunk(*inputs)
 
-    raise TypeError(f"No `Thunk` supports {type(module)}.")
+    raise TypeError(f"No `Op` supports {type(module)}.")
 
 
 # Unary ====
 
 
-class _UnaryModuleThunkMixin[M: nn.Module](
-    SupportedModuleThunk, Thunk[torch.Tensor], abc.ABC
-):
-    """
-    A `nn.Module` applied to one input: `(input: tensor) -> tensor`.
-    """
-
-    module: M
-    "The module."
-
-    input: Thunk[torch.Tensor]
-    "The `Thunk` producing the module's input."
-
-    @typing.override
-    def execute(self) -> torch.Tensor:
-        return self.module(self.input())
-
-    @property
-    @typing.override
-    def net(self) -> M:
-        return self.module
-
-
-class LinearThunk(_UnaryModuleThunkMixin[nn.Module]):
+class LinearOp(SupportedModuleOp):
     """
     A linear layer: `(input: float tensor) -> float tensor`.
 
@@ -255,7 +232,7 @@ class LinearThunk(_UnaryModuleThunkMixin[nn.Module]):
     SUPPORTS = LINEARS
 
 
-class SameShapeThunk(_UnaryModuleThunkMixin[nn.Module]):
+class SameShapeOp(SupportedModuleOp):
     """
     A `torch.nn` layer whose output has the input's shape:
     `(input: float tensor) -> float tensor`.
@@ -266,7 +243,7 @@ class SameShapeThunk(_UnaryModuleThunkMixin[nn.Module]):
     SUPPORTS = ACTIVATIONS + DROPOUTS + NORMS + ENCODERS
 
 
-class ViewThunk(_UnaryModuleThunkMixin[nn.Module]):
+class ViewOp(SupportedModuleOp):
     """
     A `torch.nn` layer that views the input in another shape, values unchanged:
     `(input: tensor) -> tensor`.
@@ -277,7 +254,7 @@ class ViewThunk(_UnaryModuleThunkMixin[nn.Module]):
     SUPPORTS = VIEWS
 
 
-class EmbeddingThunk(_UnaryModuleThunkMixin[nn.Embedding]):
+class EmbeddingOp(SupportedModuleOp[nn.Embedding]):
     """
     A `nn.Embedding`: `(input: int tensor) -> float tensor`.
     """
@@ -285,7 +262,7 @@ class EmbeddingThunk(_UnaryModuleThunkMixin[nn.Embedding]):
     SUPPORTS = EMBEDDINGS
 
 
-class SoftmaxThunk(_UnaryModuleThunkMixin[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
+class SoftmaxOp(SupportedModuleOp[nn.Softmax | nn.Softmin | nn.LogSoftmax]):
     """
     A `nn.Softmax`, `nn.Softmin` or `nn.LogSoftmax`: `(input: float tensor) -> float tensor`,
     where the output (`exp` of it for `nn.LogSoftmax`) sums to 1 along `dim`.
@@ -296,10 +273,10 @@ class SoftmaxThunk(_UnaryModuleThunkMixin[nn.Softmax | nn.Softmin | nn.LogSoftma
     @property
     def dim(self) -> int | None:
         "The dimension that sums to 1."
-        return self.module.dim
+        return self.func.dim
 
 
-class GridLayerThunk(_UnaryModuleThunkMixin[nn.Module]):
+class GridLayerOp(SupportedModuleOp):
     """
     A convolution, pooling, padding or upsampling layer:
     `(input: float grid) -> float grid`.
@@ -314,37 +291,13 @@ class GridLayerThunk(_UnaryModuleThunkMixin[nn.Module]):
 # Losses ====
 
 
-class _LossThunkMixin[M: nn.Module](ScoreThunk, SupportedModuleThunk, abc.ABC):
+class _LossOp(ScoreOp, SupportedModuleOp, abc.ABC):
     """
-    A `torch.nn` loss module, applied to the input `Thunk`s.
-    """
-
-    module: M
-    "The loss module."
-
-    @property
-    @typing.override
-    def net(self) -> M:
-        return self.module
-
-
-class _BinaryLossThunkMixin(_LossThunkMixin[nn.Module], abc.ABC):
-    """
-    A loss of `(input, target) -> loss`.
+    A `torch.nn` loss module of `(input, target) -> loss`.
     """
 
-    input: Thunk[torch.Tensor]
-    "The prediction."
 
-    target: Thunk[torch.Tensor]
-    "The target."
-
-    @typing.override
-    def execute(self) -> torch.Tensor:
-        return self.module(self.input(), self.target())
-
-
-class SameShapeLossThunk(_BinaryLossThunkMixin):
+class SameShapeLossOp(_LossOp):
     """
     `(input: float tensor, target: float tensor) -> loss`, same shapes.
 
@@ -354,7 +307,7 @@ class SameShapeLossThunk(_BinaryLossThunkMixin):
     SUPPORTS = SAME_SHAPE_LOSSES
 
 
-class ClassLossThunk(_BinaryLossThunkMixin):
+class ClassLossOp(_LossOp):
     """
     `(input: float [B, C, *d], target: int [B, *d]) -> loss`.
 

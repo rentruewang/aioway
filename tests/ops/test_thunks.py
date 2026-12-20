@@ -11,7 +11,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway._signs import CallSign
-from aioway.ops import ModuleCallThunk, OpThunk, call_thunk, tensor_thunk
+from aioway.ops import OpThunk, call_thunk, module_op_of, tensor_thunk
 from aioway.ops._utils import exec_nested_ops
 
 
@@ -101,10 +101,10 @@ def call_expr(request: pytest.FixtureRequest) -> OpThunk:
 
 
 @pytest.fixture(params=module_cases(), ids=_case_id)
-def module_expr(request: pytest.FixtureRequest) -> ModuleCallThunk:
+def module_expr(request: pytest.FixtureRequest) -> OpThunk:
     case: Case = request.param
     assert isinstance(case.func, nn.Module)
-    return ModuleCallThunk(func=case.func, args=case.args, kwargs=case.kwargs)
+    return call_thunk(func=case.func, args=case.args, kwargs=case.kwargs)
 
 
 @pytest.fixture(params=all_cases(), ids=_case_id)
@@ -114,18 +114,18 @@ def any_case(request: pytest.FixtureRequest) -> Case:
 
 @pytest.fixture
 def any_expr(any_case: Case) -> OpThunk:
-    cls: typing.Any = (
-        ModuleCallThunk if isinstance(any_case.func, nn.Module) else call_thunk
-    )
-    return cls(func=any_case.func, args=any_case.args, kwargs=any_case.kwargs)
+    return call_thunk(func=any_case.func, args=any_case.args, kwargs=any_case.kwargs)
 
 
 def test_call(any_expr: OpThunk, any_case: Case):
     tt.assert_close(any_expr(), any_case.expected)
 
 
-def test_module_call(module_expr: ModuleCallThunk):
-    tt.assert_close(module_expr(), module_expr.func(*exec_nested_ops(module_expr.args)))
+def test_module_call(module_expr: OpThunk):
+    tt.assert_close(
+        module_expr(),
+        module_op_of(module_expr).func(*exec_nested_ops(module_expr.args)),
+    )
 
 
 def test_inputs_nested(call_expr: OpThunk):
@@ -137,5 +137,5 @@ def test_inputs_nested(call_expr: OpThunk):
 
 
 def test_sign(any_expr):
-    sign = any_expr.op.sign if isinstance(any_expr, OpThunk) else any_expr.sign
+    sign = any_expr.op.sign
     assert isinstance(sign, CallSign)

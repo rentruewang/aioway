@@ -75,7 +75,7 @@ func(torch.ones(3), torch.full((3,), 2.0))
 # %%
 from torch import nn
 
-from aioway.ops import ModuleCallThunk, render_op_module
+from aioway.ops import call_thunk, render_op_module
 
 linear = nn.Linear(3, 3)
 norm = nn.LayerNorm(3)
@@ -83,11 +83,11 @@ norm = nn.LayerNorm(3)
 x = func_input_thunk(call_param("x"), tensor_tspec())
 y = func_input_thunk(call_param("y"), tensor_tspec())
 
-hidden = ModuleCallThunk(func=linear, args=(x,), kwargs={})
+hidden = call_thunk(func=linear, args=(x,), kwargs={})
 activated = call_thunk(func=torch.relu, args=(hidden,), kwargs={})
 summed = call_thunk(func=torch.add, args=(activated, y), kwargs={})
-normed = ModuleCallThunk(func=norm, args=(summed,), kwargs={})
-out = ModuleCallThunk(func=linear, args=(normed,), kwargs={})
+normed = call_thunk(func=norm, args=(summed,), kwargs={})
+out = call_thunk(func=linear, args=(normed,), kwargs={})
 
 module_func = OpFunc(out)
 

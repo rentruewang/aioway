@@ -8,13 +8,13 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    ModuleCallThunk,
-    ModuleThunk,
     OpFunc,
     OpThunk,
     Thunk,
     call_thunk,
+    is_module_thunk,
     is_value_thunk,
+    module_op_of,
     tensor_thunk,
     wrap_nn_op,
 )
@@ -41,7 +41,7 @@ def add(left: Thunk, right: Thunk) -> OpThunk:
 
 
 def types(op: Thunk) -> list[type[nn.Module]]:
-    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleThunk)]
+    return [type(module_op_of(o).func) for o in op.post_order() if is_module_thunk(o)]
 
 
 def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
@@ -58,9 +58,9 @@ def test_rule_no_match():
 
 def test_rule_single_dep():
     # `join` reads both branches, so no chain runs through it.
-    first = ModuleCallThunk(func=nn.Linear(4, 4), args=(x(),), kwargs={})
-    join = ModuleCallThunk(func=nn.Bilinear(4, 4, 4), args=(first, x()), kwargs={})
-    root = ModuleCallThunk(func=nn.Linear(4, 4), args=(join,), kwargs={})
+    first = call_thunk(func=nn.Linear(4, 4), args=(x(),), kwargs={})
+    join = call_thunk(func=nn.Bilinear(4, 4, 4), args=(first, x()), kwargs={})
+    root = call_thunk(func=nn.Linear(4, 4), args=(join,), kwargs={})
 
     assert NetMorphLinearOpDeeper(middle=(nn.Bilinear,))(root) is NotImplemented
 
@@ -96,7 +96,9 @@ def test_rewrite_inside_chain():
         nn.Tanh,
     ]
 
-    inserted = [o.net for o in result.post_order() if isinstance(o, ModuleThunk)][3]
+    inserted = [
+        module_op_of(o).func for o in result.post_order() if is_module_thunk(o)
+    ][3]
     assert (inserted.in_features, inserted.out_features) == (8, 8)
 
 
@@ -121,9 +123,9 @@ def test_rewrite_keeps_value():
 
 
 def test_rewrite_thunks():
-    h = ModuleCallThunk(func=nn.Linear(4, 8), args=(x(),), kwargs={})
-    h = ModuleCallThunk(func=nn.ReLU(), args=(h,), kwargs={})
-    root = ModuleCallThunk(func=nn.Linear(8, 4), args=(h,), kwargs={})
+    h = call_thunk(func=nn.Linear(4, 8), args=(x(),), kwargs={})
+    h = call_thunk(func=nn.ReLU(), args=(h,), kwargs={})
+    root = call_thunk(func=nn.Linear(8, 4), args=(h,), kwargs={})
 
     result = deeper(root)
 
