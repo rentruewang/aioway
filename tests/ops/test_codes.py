@@ -47,7 +47,7 @@ def test_effect_renders(members, idx):
 
 def test_dict_gather_renders():
     ins = {k: func_input_thunk(call_param(k), NotNullTSpec()) for k in "ab"}
-    func = OpFunc(dict_gather_thunk(ins))
+    func = OpFunc(dict_gather_thunk(**ins))
     assert "return frozendict(a=a, b=b)" in str(func)
 
     one, two = torch.tensor(1), torch.tensor(2)

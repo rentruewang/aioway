@@ -97,7 +97,7 @@ def test_bad_args_raise(add: Cmd):
 
 
 def test_gather_output():
-    pair = op_cmd(OpFunc(tuple_gather_thunk((_inp("a"), _inp("b"))), "pair"))
+    pair = op_cmd(OpFunc(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
     a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
     tt.assert_close(a, torch.tensor([0.0, 2.0]))
     tt.assert_close(b, torch.zeros(2))
@@ -129,7 +129,7 @@ class TestMaterialize:
         tt.assert_close(eager[-1], lazy[6])
 
     def test_gather(self):
-        pair = op_cmd(OpFunc(tuple_gather_thunk((_inp("a"), _inp("b"))), "pair"))
+        pair = op_cmd(OpFunc(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
         lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])

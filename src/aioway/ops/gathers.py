@@ -3,7 +3,6 @@
 "Gathers: pull several `Thunk`s at once, session-run style."
 
 import typing
-from collections import abc as cabc
 
 from .ops import Op, OpThunk, Thunk
 
@@ -39,11 +38,11 @@ class DictGatherOp(Op[frozendict]):
 # Utilities ====
 
 
-def tuple_gather_thunk(ops: tuple[Thunk, ...]) -> OpThunk[tuple]:
+def tuple_gather_thunk(*ops: Thunk) -> OpThunk[tuple]:
     "`ops` gathered as a tuple, as a `Thunk`."
     return TupleGatherOp().thunk(*ops)
 
 
-def dict_gather_thunk(ops: cabc.Mapping[str, Thunk]) -> OpThunk[frozendict]:
+def dict_gather_thunk(**ops: Thunk) -> OpThunk[frozendict]:
     "`ops` gathered as a `frozendict`, as a `Thunk`."
     return DictGatherOp().thunk(**ops)

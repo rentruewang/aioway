@@ -159,7 +159,7 @@ def test_dag_build_order():
         old = model(x2)
 
     with set_executor(DagOpExec()):
-        got_after, _, got_before = tuple_gather_thunk((after, step, before))()
+        got_after, _, got_before = tuple_gather_thunk(after, step, before)()
 
     with torch.no_grad():
         new = model(x2)

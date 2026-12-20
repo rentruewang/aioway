@@ -66,8 +66,8 @@ def test_eq_hash(case: Case):
 
 
 def test_content_dep():
-    left = tuple_gather_thunk((tensor_thunk(_T),))
-    right = tuple_gather_thunk((tensor_thunk(_T.clone()),))
+    left = tuple_gather_thunk(tensor_thunk(_T))
+    right = tuple_gather_thunk(tensor_thunk(_T.clone()))
     assert left != right
     assert left.content == right.content
 
@@ -85,5 +85,5 @@ def test_content_new_tensor():
 
 
 def test_dict_gather():
-    op = dict_gather_thunk({"a": value_thunk(1), "b": value_thunk(2)})
+    op = dict_gather_thunk(a=value_thunk(1), b=value_thunk(2))
     assert op() == frozendict(a=1, b=2)

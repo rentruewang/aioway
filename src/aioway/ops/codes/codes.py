@@ -121,10 +121,12 @@ class VarName:
         `tensor_<n>` for tensors, the `Op`'s lowercase type name for `Thunk`s,
         the lowercase type name for others.
         """
-        typ = torch.Tensor if isinstance(var, torch.Tensor) else type(var)
-
-        if isinstance(var, OpThunk):
+        if isinstance(var, torch.Tensor):
+            typ = torch.Tensor
+        elif isinstance(var, OpThunk):
             typ = type(var.op)
+        else:
+            typ = type(var)
 
         prefix = typ.__name__.lower()
         next_int = next(self._count)
