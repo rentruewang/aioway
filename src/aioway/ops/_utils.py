@@ -8,7 +8,7 @@ import typing
 import torch
 from torch import nn
 
-from aioway._pytrees import tree_flatten, tree_map_only
+from aioway._pytrees import tree_map_only
 from aioway._utils import UnhashableKey
 
 from .ops import Thunk
@@ -70,11 +70,10 @@ def module_eq(a: nn.Module, b: nn.Module) -> bool:
 
 
 def module_hash(module: nn.Module) -> int:
-    "Consistent with `module_eq`. Unhashable config hashes by type."
+    "Consistent with `module_eq`. Config is skipped, it may be unhashable."
 
-    config = tuple(map(_try_hash, _config_key(module)))
     children = tuple((k, module_hash(c)) for k, c in module.named_children())
-    return hash((type(module), _tensor_ids(module), config, children))
+    return hash((type(module), _tensor_ids(module), children))
 
 
 @dcls.dataclass(frozen=True, slots=True, eq=False)
@@ -98,15 +97,6 @@ def _tensor_ids(module: nn.Module) -> tuple[tuple[str, int], ...]:
     return tuple((k, id(v)) for k, v in tensors())
 
 
-def _config_key(module: nn.Module) -> tuple[typing.Any, ...]:
-    # Flattened, s.t. tensors (also in tensordicts) compare by identity.
-    leaves, spec = tree_flatten(module_config(module))
-    wrapped = (UnhashableKey(l) if isinstance(l, torch.Tensor) else l for l in leaves)
-    return (spec, *wrapped)
-
-
-def _try_hash(obj: typing.Any) -> int:
-    try:
-        return hash(obj)
-    except TypeError:
-        return hash(type(obj))
+def _config_key(module: nn.Module) -> dict[str, typing.Any]:
+    # Tensors by identity, `==` on them is elementwise.
+    return tree_map_only(torch.Tensor, UnhashableKey, module_config(module))

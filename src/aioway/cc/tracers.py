@@ -6,7 +6,7 @@ Tracers that record torch calls as a `Thunk` graph.
 Each recorded call becomes a `CallThunk` / `ModuleCallThunk`,
 whose tensor arguments are replaced by the `Thunk`s that produced them.
 
-Tensors that no recorded call produced (the inputs) are held by `tensor_op` `Thunk`s,
+Tensors that no recorded call produced (the inputs) are held by `tensor_thunk`s,
 and become the parameters `t0`, `t1`, ... of `OpHist.exec`.
 """
 
@@ -38,8 +38,8 @@ from aioway.ops import (
     OpFunc,
     OpThunk,
     Thunk,
-    ValueOp,
-    tensor_op,
+    is_value_thunk,
+    tensor_thunk,
 )
 from aioway.t import (
     DecomposeAtenMode,
@@ -90,7 +90,7 @@ class OpHist:
 
     input_index: AnyDict[torch.Tensor, Thunk] = dcls.field(default_factory=any_dict)
     """
-    The `tensor_op` placeholder of each tensor used but not produced,
+    The `tensor_thunk` placeholder of each tensor used but not produced,
     in order of first use.
     """
 
@@ -167,9 +167,7 @@ class OpHist:
 
         free = set(self.input_index.values())
         return [
-            op
-            for op in self.output.post_order()
-            if isinstance(op, OpThunk) and isinstance(op.op, ValueOp) and op in free
+            op for op in self.output.post_order() if is_value_thunk(op) and op in free
         ]
 
     def _op_of(self, tensor: torch.Tensor) -> Thunk:
@@ -179,7 +177,7 @@ class OpHist:
             return self.output_index[tensor]
 
         if tensor not in self.input_index:
-            self.input_index[tensor] = tensor_op().thunk(tensor)
+            self.input_index[tensor] = tensor_thunk(tensor)
 
         return self.input_index[tensor]
 

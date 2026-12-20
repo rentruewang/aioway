@@ -21,6 +21,8 @@ __all__ = [
     "ValueOp",
     "ConstOp",
     "tensor_op",
+    "tensor_thunk",
+    "is_value_thunk",
     "Thunk",
     "OpThunk",
     "EffectMixin",
@@ -92,10 +94,6 @@ class ConstOp[T = object](Op[T]):
 
     def forward(self) -> T:
         return self.value
-
-
-def tensor_op() -> ValueOp[torch.Tensor]:
-    return ValueOp(torch.Tensor)
 
 
 _STAMPS = itertools.count()
@@ -342,3 +340,20 @@ def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
+
+
+# Utilities ====
+
+
+def tensor_op() -> ValueOp[torch.Tensor]:
+    return ValueOp(torch.Tensor)
+
+
+def tensor_thunk(tensor: torch.Tensor) -> OpThunk[torch.Tensor]:
+    "`tensor`, as a `Thunk`."
+    return tensor_op().thunk(tensor)
+
+
+def is_value_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+    "Whether `thunk` applies a `ValueOp`."
+    return isinstance(thunk, OpThunk) and isinstance(thunk.op, ValueOp)

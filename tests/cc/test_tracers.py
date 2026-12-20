@@ -8,7 +8,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway.cc import TorchFuncOpDag, fake_aten_op_dag, track_module_ops
-from aioway.ops import ValueOp, tensor_op
+from aioway.ops import ValueOp, tensor_thunk
 from aioway.ops._utils import exec_nested_ops
 from aioway.t import fake_mode, is_aten_op
 
@@ -137,7 +137,7 @@ def test_module_structured_outputs(pack, unpack):
 
 def test_exec_nested_ops_nested():
     tree = (
-        [tensor_op().thunk(torch.ones(2)), 3],
+        [tensor_thunk(torch.ones(2)), 3],
         {"key": ValueOp().thunk(torch.zeros(1))},
     )
 
