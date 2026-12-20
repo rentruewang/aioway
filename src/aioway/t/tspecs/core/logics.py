@@ -3,9 +3,10 @@
 "Logic tspecs: `AndTSpec`, `OrTSpec`, `NotTSpec`, built with `&`, `|`, `~` on `TSpec`s."
 
 import typing
-from collections import abc as cabc
 
-from .tspecs import AnyTSpec, InvalidValueForTSpec, TSpec
+from aioway.t.overrides import has_real
+
+from .tspecs import AnyTSpec, TSpec
 
 __all__ = ["AndTSpec", "OrTSpec", "NotTSpec"]
 
@@ -19,13 +20,8 @@ class AndTSpec(TSpec):
     def __str__(self) -> str:
         return "(" + " & ".join(map(str, self.tspecs)) + ")"
 
-    def check_type(self, obj: typing.Any, /) -> None:
-        for tspec in self.tspecs:
-            tspec.check_type(obj)
-
-    def check_data(self, obj: typing.Any, /) -> None:
-        for tspec in self.tspecs:
-            tspec.check_data(obj)
+    def is_in(self, obj: typing.Any, /) -> bool:
+        return all(tspec.is_in(obj) for tspec in self.tspecs)
 
     def _is_sub(self, tspec: typing.Any, /) -> bool:
         # Under `tspec` if any part is (AND is more narrow).
@@ -41,12 +37,8 @@ class OrTSpec(TSpec):
     def __str__(self) -> str:
         return "(" + " | ".join(map(str, self.tspecs)) + ")"
 
-    def check_type(self, obj: typing.Any, /) -> None:
-        _any([lambda d=d: d.check_type(obj) for d in self.tspecs])
-
-    def check_data(self, obj: typing.Any, /) -> None:
-        # Type and data must pass on the same part.
-        _any([lambda d=d: d.check(obj) for d in self.tspecs])
+    def is_in(self, obj: typing.Any, /) -> bool:
+        return any(tspec.is_in(obj) for tspec in self.tspecs)
 
     def _is_sub(self, tspec: typing.Any, /) -> bool:
         # Under `tspec` if every part is (OR is more broad).
@@ -62,10 +54,12 @@ class NotTSpec(TSpec):
     def __str__(self) -> str:
         return f"~{self.tspec}"
 
-    def check_data(self, obj: typing.Any, /) -> None:
-        # Fake values can't be rejected for sure, so all in `check_data`.
-        if obj in self.tspec:
-            raise InvalidValueForTSpec(f"{obj!r} is in {self.tspec}")
+    def is_in(self, obj: typing.Any, /) -> bool:
+        # Fake values can't be rejected for sure (value checks pass on fake).
+        if not has_real(obj):
+            return super().is_in(obj)
+
+        return super().is_in(obj) and not self.tspec.is_in(obj)
 
     def _is_sub(self, tspec: typing.Any, /) -> bool:
         # `~a <= ~b` iff `b <= a`.
@@ -73,18 +67,3 @@ class NotTSpec(TSpec):
             return tspec.tspec.is_sub(self.tspec)
 
         return isinstance(tspec, AnyTSpec)
-
-
-def _any(checks: cabc.Sequence[cabc.Callable[[], None]]) -> None:
-    "Pass if any check passes, else raise all errors."
-
-    errors: list[InvalidValueForTSpec] = []
-    for check in checks:
-        try:
-            check()
-        except InvalidValueForTSpec as e:
-            errors.append(e)
-        else:
-            return
-
-    raise InvalidValueForTSpec(f"None passed: {errors}")

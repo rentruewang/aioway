@@ -6,7 +6,6 @@ from aioway.t.cols import TNode
 
 from .tspecs import (
     AnyTSpec,
-    InvalidValueForTSpec,
     KindTSpec,
     TSpec,
 )
@@ -23,17 +22,9 @@ class TreeTSpec(KindTSpec[TNode]):
     def __str__(self) -> str:
         return f"Tree[{self.data}]"
 
-    def check_type(self, obj: TNode, /) -> None:
+    def is_in(self, obj: TNode, /) -> bool:
         if not isinstance(obj, TNode):
-            raise InvalidValueForTSpec(f"expected a TNode, got {type(obj).__name__}")
+            return False
 
-        for node in obj.post_order():
-            self.data.check_type(node.data)
-
-        super().check_type(obj)
-
-    def check_data(self, obj: TNode, /) -> None:
-        for node in obj.post_order():
-            self.data.check_data(node.data)
-
-        super().check_data(obj)
+        nodes = obj.post_order()
+        return all(self.data.is_in(node.data) for node in nodes) and super().is_in(obj)

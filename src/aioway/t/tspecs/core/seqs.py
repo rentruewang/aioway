@@ -17,7 +17,6 @@ from aioway.t.attrs import ShapeGlob
 from .extends import ABCEnumMeta, Refine, SearchExtends
 from .tspecs import (
     AnyTSpec,
-    InvalidValueForTSpec,
     KindTSpec,
     TSpec,
 )
@@ -82,32 +81,21 @@ class ListKindTSpec(KindTSpec):
     def _peel(self) -> KindTSpec | None:
         return self.inner if isinstance(self.inner, KindTSpec) else None
 
-    def check_type(self, obj, /) -> None:
+    def is_in(self, obj, /) -> bool:
         if not isinstance(obj, torch.Tensor) and not td.is_tensor_collection(obj):
-            raise InvalidValueForTSpec(
-                f"expected a tensor or tensordict, got {type(obj)=}"
-            )
+            return False
 
         dims = tuple(obj.shape)
         ndim = self.ndim
 
-        if len(dims) < ndim:
-            raise InvalidValueForTSpec(f"needs {ndim} dims, got {dims}")
-
-        self._check_length(dims[-ndim])
+        if len(dims) < ndim or not self._length_ok(dims[-ndim]):
+            return False
 
         # Homogeneous, so the same over the whole obj.
-        self.inner.check_type(obj)
-        super().check_type(obj)
+        return self.inner.is_in(obj) and super().is_in(obj)
 
-    def check_data(self, obj, /) -> None:
-        # Values don't change when a dim is peeled.
-        self.inner.check_data(obj)
-        super().check_data(obj)
-
-    def _check_length(self, length: int) -> None:
-        if self.length != -1 and length != self.length:
-            raise InvalidValueForTSpec(f"length {length}, expected {self.length}")
+    def _length_ok(self, length: int) -> bool:
+        return self.length in (-1, length)
 
 
 class SeqTSpec(ListKindTSpec):

@@ -5,6 +5,7 @@ import typing
 
 from aioway.ops.ops import Thunk, check_sub
 from aioway.t import TSpec
+from aioway.t.faten import RouteFatenMode
 
 __all__ = ["TSpecReqs"]
 
@@ -51,13 +52,12 @@ class TSpecReqs:
 
         return cls(reqs)
 
-    def check(self, op: Thunk, result) -> None:
+    def check_result(self, op: Thunk, result) -> None:
         "Check `result` of `op` against its tspec, and what its consumers require of it."
 
-        op.__tspec__.check(result)
+        # Results may be fake: value checks need `RouteFatenMode`.
+        with RouteFatenMode().activate():
+            op.__tspec__.assert_is_in(result)
 
-        if op not in self.reqs:
-            return
-
-        for req in self.reqs[op]:
-            req.check(result)
+            for req in self.reqs.get(op, []):
+                req.assert_is_in(result)

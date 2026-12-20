@@ -13,8 +13,8 @@ __all__ = [
     "CollectionTSpec",
     "TupleTSpec",
     "DictTSpec",
-    "check_exact_items",
-    "check_optional_items",
+    "has_exact_items",
+    "has_optional_items",
 ]
 
 
@@ -38,14 +38,13 @@ class CollectionTSpec[T = typing.Any](
 
         raise NotImplementedError
 
-    def check_type(self, obj: T, /) -> None:
-        check_exact_items(self._items(obj), self.__tspec_fields__)
+    def is_in(self, obj: T, /) -> bool:
+        try:
+            items = self._items(obj)
+        except InvalidValueForTSpec:
+            return False
 
-    def check_data(self, obj: T, /) -> None:
-        items = self._items(obj)
-
-        for key, tspec in self.__tspec_fields__.items():
-            tspec.check_data(items[key])
+        return has_exact_items(items, self.__tspec_fields__)
 
 
 class TupleTSpec(CollectionTSpec[tuple]):
@@ -91,20 +90,13 @@ class DictTSpec(CollectionTSpec[cabc.Mapping]):
     def __tspec_fields__(self) -> cabc.Mapping[str, TSpec]:
         return self.fields
 
-    def check_type(self, obj: cabc.Mapping, /) -> None:
-        check_optional_items(self._items(obj), self.fields, self.optional)
+    def is_in(self, obj: cabc.Mapping, /) -> bool:
+        try:
+            items = self._items(obj)
+        except InvalidValueForTSpec:
+            return False
 
-    def check_data(self, obj: cabc.Mapping, /) -> None:
-        items = self._items(obj)
-
-        for key, tspec in self._present(items):
-            tspec.check_data(items[key])
-
-    def _present(self, items: cabc.Mapping) -> list[tuple[str, TSpec]]:
-        "Required keys, and the optional keys present in `items`."
-
-        opt = [(k, d) for k, d in self.optional.items() if k in items]
-        return [*self.fields.items(), *opt]
+        return has_optional_items(items, self.fields, self.optional)
 
     def _items(self, obj: cabc.Mapping, /) -> cabc.Mapping[str, typing.Any]:
         if not isinstance(obj, cabc.Mapping):
@@ -116,28 +108,25 @@ class DictTSpec(CollectionTSpec[cabc.Mapping]):
 # Check utils ====
 
 
-def check_exact_items(
+def has_exact_items(
     items: cabc.Mapping[str, typing.Any], fields: cabc.Mapping[str, TSpec]
-) -> None:
-    "`items` has exactly the keys of `fields`, each item `check_type`d by its tspec."
+) -> bool:
+    "`items` has exactly the keys of `fields`, each item in its tspec."
 
-    if items.keys() != fields.keys():
-        raise InvalidValueForTSpec(f"keys {list(items)}, expected {list(fields)}")
-
-    for key, tspec in fields.items():
-        tspec.check_type(items[key])
+    return items.keys() == fields.keys() and all(
+        tspec.is_in(items[key]) for key, tspec in fields.items()
+    )
 
 
-def check_optional_items(
+def has_optional_items(
     items: cabc.Mapping[str, typing.Any],
     fields: cabc.Mapping[str, TSpec],
     optional: cabc.Mapping[str, TSpec],
-) -> None:
+) -> bool:
     "`items` has all keys of `fields`, `optional` keys checked if present, other keys allowed."
 
-    if missing := fields.keys() - items.keys():
-        raise InvalidValueForTSpec(f"missing keys {sorted(missing)}")
-
-    for key, tspec in [*fields.items(), *optional.items()]:
-        if key in items:
-            tspec.check_type(items[key])
+    return fields.keys() <= items.keys() and all(
+        tspec.is_in(items[key])
+        for key, tspec in [*fields.items(), *optional.items()]
+        if key in items
+    )

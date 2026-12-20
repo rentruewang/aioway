@@ -18,17 +18,8 @@ class SetTSpec(ListKindTSpec):
     def __str__(self) -> str:
         return f"Set[{self.inner}, {self.length}]"
 
-    def check_type(self, obj, /) -> None:
+    def is_in(self, obj, /) -> bool:
         if not isinstance(obj, TSet):
-            return super().check_type(obj)
+            return super().is_in(obj)
 
-        self._check_length(len(obj))
-        for item in obj:
-            self.inner.check_type(item)
-
-    def check_data(self, obj, /) -> None:
-        if not isinstance(obj, TSet):
-            return super().check_data(obj)
-
-        for item in obj:
-            self.inner.check_data(item)
+        return self._length_ok(len(obj)) and all(self.inner.is_in(item) for item in obj)

@@ -9,7 +9,6 @@ from collections import abc as cabc
 
 from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
-from aioway.t.overrides import has_real
 
 from .extends import ComposedSearchExtends, Extends, Refines
 lazy from .logics import AndTSpec, NotTSpec, OrTSpec
@@ -25,9 +24,9 @@ __all__ = [
 ]
 
 
-class InvalidValueForTSpec(ValueError):
+class InvalidValueForTSpec(AssertionError):
     """
-    This error is raised if the value is not accepted.
+    Raised by `assert_is_in` if the value is not accepted. An `AssertionError`, like torchrl.
     """
 
 
@@ -64,12 +63,7 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
         return NotTSpec(self)
 
     def __contains__(self, value: T) -> bool:
-        try:
-            self.check(value)
-        except InvalidValueForTSpec:
-            return False
-        else:
-            return True
+        return self.is_in(value)
 
     @property
     def __tspec_fields__(self) -> cabc.Mapping[str, typing.Any]:
@@ -87,30 +81,21 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
         return isinstance(tspec, AnyTSpec)
 
     @typing.final
-    def check(self, obj: T, /) -> None:
+    def assert_is_in(self, obj: T, /) -> None:
+        "Raises `InvalidValueForTSpec` (an `AssertionError`) if not `is_in`. Override `is_in`, not this."
+
+        if not self.is_in(obj):
+            raise InvalidValueForTSpec(f"{type(obj).__name__} is not in {self}")
+
+    def is_in(self, obj: T, /) -> bool:
         """
-        Check if `obj` is valid: `check_type`, then `check_data` if `obj` has real values.
+        If `obj` is valid. Default: a tensor or none container.
 
-        Raises `InvalidValueForTSpec` if not. Override `check_type` / `check_data`, not this.
-        """
-
-        self.check_type(obj)
-
-        if has_real(obj):
-            self.check_data(obj)
-
-    def check_type(self, obj: T, /) -> None:
-        """
-        Checks that can be run on fake values. Default: a tensor or none container.
+        Value checks need real data: for fake values, callers enter `RouteFatenMode` explicitly
+        (value comparisons are then `True`, shape / dtype are still checked).
         """
 
-        if obj is not None and not is_tensor_or_none_container(obj):
-            raise InvalidValueForTSpec(f"Not a tensor or none container: {type(obj)=}.")
-
-    def check_data(self, obj: T, /) -> None:
-        """
-        Checks that should be run on real values.
-        """
+        return obj is None or is_tensor_or_none_container(obj)
 
 
 class ShapeMixin:
@@ -164,8 +149,8 @@ class NotNullTSpec(ShapeMixin, TSpec):
     def __str__(self) -> str:
         return "NOT_NULL"
 
-    def check_type(self, obj, /) -> None:
-        _check_tensors(obj)
+    def is_in(self, obj, /) -> bool:
+        return is_tensor_container(obj)
 
 
 class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
@@ -182,9 +167,6 @@ class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
         "No list dims by default (item, struct, dict, tree). Seq / set add theirs."
 
         return ShapeGlob.empty()
-
-    def check_type(self, obj: T, /) -> None:
-        _check_tensors(obj)
 
     def _peel(self) -> KindTSpec | None:
         "The level inside, if this level can leak into the batch (seq / set)."
@@ -211,13 +193,8 @@ class KindTSpec[T = typing.Any](ComposedSearchExtends, ShapeMixin, TSpec[T]):
         # More dims, compare inner / fields.
         return ours == tspec or super()._is_sub(tspec)
 
-    def check_type(self, obj: T, /) -> None:
-        super().check_type(obj)
-        self.refine.check_type(obj)
-
-    def check_data(self, obj: T, /) -> None:
-        super().check_data(obj)
-        self.refine.check_data(obj)
+    def is_in(self, obj: T, /) -> bool:
+        return super().is_in(obj) and self.refine.is_in(obj)
 
 
 class UnitTSpec(TSpec[None]):
@@ -228,9 +205,8 @@ class UnitTSpec(TSpec[None]):
     def __str__(self) -> str:
         return "UNIT"
 
-    def check_type(self, obj: None, /) -> None:
-        if obj is not None:
-            raise InvalidValueForTSpec(f"Expected None, got {type(obj)=}.")
+    def is_in(self, obj: None, /) -> bool:
+        return obj is None
 
 
 # Some other tspec implementations ====
@@ -243,11 +219,6 @@ class AnyTSpec(TSpec):
 
     def __str__(self) -> str:
         return "ANY"
-
-
-def _check_tensors(obj: typing.Any) -> None:
-    if not is_tensor_container(obj):
-        raise InvalidValueForTSpec(f"Not a tensor container: {type(obj)=}.")
 
 
 def _flatten(cls: type[AndTSpec | OrTSpec], tspec: typing.Any) -> tuple[TSpec, ...]:
