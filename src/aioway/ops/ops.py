@@ -61,7 +61,7 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
         Since tensors are the only resources we care about, it's a set of tensors.
 
         There are used for scheduling the effects (implicit dependencies),
-        so inputs are exluded, because they are already explicit dependencies.
+        so inputs are excluded, because they are already explicit dependencies.
         """
 
         return self.parameters()
