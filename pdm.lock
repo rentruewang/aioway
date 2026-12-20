@@ -5,7 +5,7 @@
 groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:c3617eb5fcf918ffc4e7ca269d7a6b29ec0492686b5404b2e92e36640ac851dd"
+content_hash = "sha256:3274edcdad8bcb3cb217aa5aa6e7992c1b43a27847e6963b32348858e4a84e3b"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
@@ -1181,6 +1181,21 @@ dependencies = [
 ]
 files = [
     {file = "hnswlib-0.8.0.tar.gz", hash = "sha256:cb6d037eedebb34a7134e7dc78966441dfd04c9cf5ee93911be911ced951c44c"},
+]
+
+[[package]]
+name = "hoptorch"
+version = "0.1.4"
+requires_python = ">=3.10"
+summary = "Compatibility helpers for PyTorch higher-order operators."
+groups = ["default"]
+dependencies = [
+    "pyvers>=0.2.2",
+    "torch>=2.7",
+]
+files = [
+    {file = "hoptorch-0.1.4-py3-none-any.whl", hash = "sha256:fc0b49e5a8b2370db8b47185fedaf91b3c6cf7f6e726079bb02aca6dbf8bb04f"},
+    {file = "hoptorch-0.1.4.tar.gz", hash = "sha256:958e22455460342f195c63f989543da6fcc66337b2f8fca1980454209d36d450"},
 ]
 
 [[package]]
@@ -4014,6 +4029,25 @@ files = [
     {file = "torch-2.15.0-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:ed708117f2f0162dbbd958dbd2654c16c99ad4c8ac14ccc4617dc76f029b8a8d"},
     {file = "torch-2.15.0-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:9024cbf347dce95759bcde1411ef59b7cdb9ef0a846f4f24f356a17f8cf16f7d"},
     {file = "torch-2.15.0-cp315-cp315t-win_amd64.whl", hash = "sha256:c521a00891e92aba2f34717671c268acd0bde26444623efcceaeaf51c87b3b36"},
+]
+
+[[package]]
+name = "torchrl"
+version = "0.15.0"
+requires_python = ">=3.10"
+git = "https://github.com/pytorch/rl"
+ref = "v0.15.0"
+revision = "a711ef99d29f31ce6bc49ce5da499ddd87b4b1f8"
+summary = "A modular, primitive-first, python-first PyTorch library for Reinforcement Learning"
+groups = ["default"]
+dependencies = [
+    "cloudpickle",
+    "hoptorch>=0.1.4",
+    "numpy",
+    "packaging",
+    "pyvers>=0.2.3",
+    "tensordict<0.16.0,>=0.15.2",
+    "torch>=2.11.0a0",
 ]
 
 [[package]]
