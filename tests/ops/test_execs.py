@@ -15,7 +15,6 @@ from aioway.ops import (
     DagOpExec,
     FuncInputThunk,
     GatherThunk,
-    LazyCacheOpExec,
     ModuleCallThunk,
     OpFunc,
     TensorThunk,
@@ -57,10 +56,10 @@ class SumCountThunk(Thunk):
         return torch.tensor(self.value) + sum(exec_nested_ops(self.children))
 
 
-type CachedExec = LazyCacheOpExec | DagOpExec
+type CachedExec = DagOpExec
 
 
-@pytest.fixture(params=[LazyCacheOpExec, DagOpExec], ids=lambda c: c.__name__)
+@pytest.fixture(params=[DagOpExec], ids=lambda c: c.__name__)
 def exec_cls(request: pytest.FixtureRequest) -> type[CachedExec]:
     "The executors that execute each `Thunk` at most once per evaluation."
     return request.param
@@ -100,13 +99,6 @@ def test_cached_per_evaluation(exec_cls: type[CachedExec]):
         assert op() == 1
         assert op() == 1
     assert op.calls == 2
-
-
-def test_lazy_cache_cleanup():
-    cache = LazyCacheOpExec()
-    with set_executor(cache):
-        SumCountThunk(1)()
-    assert len(cache) == 0
 
 
 def test_cached_shared_dep(exec_cls: type[CachedExec]):
