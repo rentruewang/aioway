@@ -95,7 +95,7 @@ class TSpecCheckOpExec(OpExec):
 
     def _checked(self, op: Thunk) -> typing.Any:
         result = self.fallback(op)
-        self.reqs.check(op, result)
+        self.reqs.check_result(op, result)
         return result
 
 

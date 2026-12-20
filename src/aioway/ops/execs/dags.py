@@ -190,7 +190,7 @@ class DagOpExec(OpExec):
                 result = node.execute()
 
                 # Checked once, against every consumer's requirement.
-                reqs.check(node, result)
+                reqs.check_result(node, result)
                 self._results[node] = result
 
         return self._results[op]

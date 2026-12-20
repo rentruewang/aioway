@@ -4,14 +4,11 @@
 
 import abc
 import dataclasses as dcls
-import functools
 import typing
 from collections import abc as cabc
 
 from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
-from aioway.t.overrides import has_real
-lazy from aioway.t.faten import RouteFatenMode
 
 from .extends import ComposedSearchExtends, Extends, Refines
 lazy from .logics import AndTSpec, NotTSpec, OrTSpec
@@ -33,32 +30,6 @@ class InvalidValueForTSpec(AssertionError):
     """
 
 
-_ROUTING = False
-"If `_fake_passes` already routes, nested `is_in`s run as is."
-
-
-def _fake_passes[F: cabc.Callable](is_in: F, /) -> F:
-    """
-    On fake values, run `is_in` with data dependent ops routed (`RouteFatenMode`):
-    value comparisons (`.item()` on bools) are `True`, shape / dtype logic runs as is.
-    """
-
-    @functools.wraps(is_in)
-    def wrapper(self, obj, /):
-        global _ROUTING
-        if _ROUTING or has_real(obj):
-            return is_in(self, obj)
-
-        current, _ROUTING = _ROUTING, True
-        try:
-            with RouteFatenMode().activate():
-                return bool(is_in(self, obj))
-        finally:
-            _ROUTING = current
-
-    return typing.cast(F, wrapper)
-
-
 @typing.dataclass_transform(frozen_default=True, field_specifiers=(dcls.field,))
 class _TSpecDclsMixin:
     def __init_subclass__(cls, **kwargs) -> None:
@@ -75,13 +46,6 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
 
     For instance, images, videos, texts, trees etc.
     """
-
-    def __init_subclass__(cls, **kwargs) -> None:
-        super().__init_subclass__(**kwargs)
-
-        # Every `is_in` is safe on fake values.
-        if "is_in" in vars(cls):
-            cls.is_in = _fake_passes(vars(cls)["is_in"])
 
     def __and__(self, other: TSpec, /) -> TSpec:
         "Valid for both, see `AndTSpec`."
@@ -127,7 +91,8 @@ class TSpec[T = typing.Any](Extends, _TSpecDclsMixin, abc.ABC):
         """
         If `obj` is valid. Default: a tensor or none container.
 
-        On fake values, value comparisons are `True` (see `_fake_passes`), shape / dtype are checked.
+        Value checks need real data: for fake values, callers enter `RouteFatenMode` explicitly
+        (value comparisons are then `True`, shape / dtype are still checked).
         """
 
         return obj is None or is_tensor_or_none_container(obj)

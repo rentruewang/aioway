@@ -18,6 +18,7 @@ from aioway.ops import (
     hf_fake_mode,
 )
 from aioway.t import all_fake
+from aioway.t.faten import RouteFatenMode
 
 
 def test_all_heads(heads):
@@ -77,7 +78,9 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
         op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=head.auto)
         out = op()
 
-    op.__tspec__.assert_is_in(out)
+    # Fake outputs: value checks need `RouteFatenMode`.
+    with RouteFatenMode().activate():
+        op.__tspec__.assert_is_in(out)
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -90,7 +93,9 @@ def test_fake_forward_detr(timm, inputs):
         op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=auto)
         out = op()
 
-    op.__tspec__.assert_is_in(out)
+    # Fake outputs: value checks need `RouteFatenMode`.
+    with RouteFatenMode().activate():
+        op.__tspec__.assert_is_in(out)
 
 
 @pytest.mark.parametrize(
@@ -131,4 +136,6 @@ def test_fake_generate(gen, inputs):
         )
         out = op()
 
-    op.__tspec__.assert_is_in(out)
+    # Fake outputs: value checks need `RouteFatenMode`.
+    with RouteFatenMode().activate():
+        op.__tspec__.assert_is_in(out)
