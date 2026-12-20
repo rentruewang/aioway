@@ -19,7 +19,7 @@ from aioway._signs import (
 from aioway.t import NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Thunk, check_sub, strict_tspec_mode
+from .ops import Thunk
 from .thunks import ModuleThunk
 from .vars import ValueThunk
 lazy from .codes import render_op_module
@@ -83,7 +83,7 @@ class OpFunc:
         Apply the function onto some `Thunk`s, merging into a bigger expression tree.
 
         Accepts the same signature as the `__call__` method, with `Thunk`s or values.
-        A `Thunk` is checked statically (`check_sub`), a value is checked and wrapped in `ValueThunk`.
+        A `Thunk` is not checked, a value is checked and wrapped in `ValueThunk`.
         """
 
         bound = self.signature.bind(*args, **kwargs)
@@ -95,9 +95,7 @@ class OpFunc:
             arg = bound[node.name]
             tspec = params[node.name].annotation
 
-            # Raise if strict.
             if isinstance(arg, Thunk):
-                check_sub(arg.__tspec__, tspec, strict_tspec_mode())
                 memo[node] = arg
 
             # Allows directly wrapping values.

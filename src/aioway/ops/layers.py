@@ -247,13 +247,7 @@ class _UnaryModuleThunkMixin[M: nn.Module](
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
-        tspec = self.input.__tspec__
-
-        # A super tspec (e.g. `ANY`) is narrowed.
-        if not tspec.is_sub(tensor_tspec()):
-            tspec = tensor_tspec()
-
-        return self._layer_tspec(tspec)
+        return self._layer_tspec(self.input.__tspec__)
 
     @typing.override
     def execute(self) -> torch.Tensor:

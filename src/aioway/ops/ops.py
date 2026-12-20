@@ -1,7 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
-import contextlib as ctxl
 import dataclasses as dcls
 import functools
 import typing
@@ -20,37 +19,11 @@ __all__ = [
     "is_effect",
     "OpTSpecMismatch",
     "OpReplacer",
-    "strict_tspec_mode",
-    "strict_tspec_inference",
-    "check_sub",
 ]
 
 
 class OpTSpecMismatch(ValueError):
     "The exception is raised by `__tspec__` to signal `Thunk` is invalid."
-
-
-_strict_mode = False
-"Strict: a dep must be a sub tspec. Loose: anything else is checked on run time."
-
-
-def strict_tspec_mode() -> bool:
-    "Whether the tspec inference is strict, see `_strict_mode`."
-
-    return _strict_mode
-
-
-@ctxl.contextmanager
-def strict_tspec_inference(strict: bool = True) -> cabc.Generator[None]:
-    "Temporarily set the strict mode of the tspec checks."
-
-    global _strict_mode
-
-    before, _strict_mode = _strict_mode, strict
-    try:
-        yield
-    finally:
-        _strict_mode = before
 
 
 @typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
@@ -73,11 +46,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
     """
 
     __match_args__: typing.ClassVar[tuple[str, ...]]
-
-    __strict_tspec__: bool = dcls.field(
-        default_factory=strict_tspec_mode, init=False, compare=False, repr=False
-    )
-    "Whether built in strict mode, s.t. the static check holds regardless of the mode on run time."
 
     def __post_init__(self) -> None:
         # Instantiate the tspec, also performs checks.
@@ -151,18 +119,13 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
 
     def _static_check_tspec(self) -> None:
         """
-        Check the tspecs of `__deps__` against `__required_tspecs__`.
-
-        See `check_sub`.
+        Check `__deps__` and `__required_tspecs__` have the same length.
         """
 
         deps, required = self.__deps__, self.__required_tspecs__
 
         if len(deps) != len(required):
             raise OpTSpecMismatch(f"{len(deps)=} != {len(required)=}")
-
-        for dep, req in zip(deps, required):
-            check_sub(dep.__tspec__, req, self.__strict_tspec__)
 
     @abc.abstractmethod
     def _infer_tspec(self) -> TSpec:
@@ -322,23 +285,3 @@ def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
-
-
-def check_sub(actual: TSpec, required: TSpec, strict: bool) -> bool:
-    """
-    Statically check `actual` against `required`.
-
-    Returns:
-        `True` if a sub tspec, `False` if not (loose only, checked on run time).
-
-    Raises:
-        OpTSpecMismatch: if not a sub tspec in strict mode.
-    """
-
-    if actual.is_sub(required):
-        return True
-
-    if strict:
-        raise OpTSpecMismatch(f"expected {required}, got {actual}")
-
-    return False

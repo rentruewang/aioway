@@ -10,12 +10,10 @@ from torch import nn
 from torch import testing as tt
 
 from aioway.ops import (
-    OpTSpecMismatch,
     ScoreThunk,
     TensorThunk,
     Thunk,
     ValueThunk,
-    strict_tspec_inference,
 )
 from aioway.ops.layers import (
     ClassLossThunk,
@@ -159,10 +157,6 @@ class TestLoss:
     def test_generic_tensor_input(self, score: ScoreThunk):
         # `tensor()` is the fallback: accepted until the tspec is inferred.
         _replace_first_input(score, TensorThunk(torch.randn(8, 4)))
-
-    def test_int_input_for_float(self, score: ScoreThunk):
-        with strict_tspec_inference(), pytest.raises(OpTSpecMismatch):
-            _replace_first_input(score, _ints(torch.randint(0, 3, (8, 4))))
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)

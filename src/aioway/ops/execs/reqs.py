@@ -3,7 +3,7 @@
 import dataclasses as dcls
 import typing
 
-from aioway.ops.ops import Thunk, check_sub
+from aioway.ops.ops import Thunk
 from aioway.t import TSpec
 from aioway.t.faten import RouteFatenMode
 
@@ -32,19 +32,9 @@ class TSpecReqs:
             if consumer in seen_consumers:
                 continue
 
-            # If built in strict mode: every dep is a sub tspec,
-            # so the value is already checked by self, no need to check again by req.
-            if consumer.__strict_tspec__:
-                continue
-
             seen_consumers.add(consumer)
 
             for producer, req in zip(consumer.__deps__, consumer.__required_tspecs__):
-                # When in loose mode, if the output tspec is already a sub type of requirement,
-                # no need to perform checks (because it would also satisfy strict mode).
-                if check_sub(producer.__tspec__, req, strict=False):
-                    continue
-
                 if producer not in reqs:
                     reqs[producer] = []
 

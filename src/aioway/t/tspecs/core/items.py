@@ -17,7 +17,7 @@ from aioway.t._utils import tcol_to_tdict
 from aioway.t.attrs import DTypeFamily, parse_attr
 
 from .extends import Fields, Refine, TypeReq
-from .tspecs import InvalidValueForTSpec, KindTSpec, NotNullTSpec, TSpec
+from .tspecs import InvalidValueForTSpec, KindTSpec, TSpec
 
 __all__ = [
     "DTypeRefine",
@@ -60,9 +60,6 @@ class RangeRefine(Refine):
 
 class ItemTSpec(KindTSpec[torch.Tensor]):
     "A tensor, one element per example. Any shape: it's all batch."
-
-    def _extends_bases(self) -> cabc.Sequence[TSpec]:
-        return [NotNullTSpec()]
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
         return isinstance(obj, torch.Tensor) and super().is_in(obj)
