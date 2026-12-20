@@ -9,17 +9,11 @@ from collections import abc as cabc
 import torch
 from torch import nn
 
-from aioway._pytrees import (
-    GetAttrKey,
-    PyTreeDictMixin,
-    tree_flatten,
-    tree_leaves,
-    tree_map_only,
-)
+from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
 from aioway.t import is_tensor_container
 
-lazy from ._utils import ModuleKey, module_config
+lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
 
 __all__ = [
@@ -36,15 +30,21 @@ class OpTSpecMismatch(ValueError):
     "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
 
 
-class Op[T = typing.Any](PyTreeDictMixin, nn.Module, abc.ABC):
+class Op[T = typing.Any](nn.Module, abc.ABC):
     """
     A function: config in `__init__` (modules are submodules), the body in `forward`.
 
     Called eagerly on real values, or lazily with `thunk`.
-    A pytree node: its config (attributes, submodules) are the children, compared in `Thunk` keys.
+
+    Unlike `nn.Module`, `Op` compares by content.
+    So 2 "identical" `Op` registered in the same module it might be deduplicated.
     """
 
-    _PY_TREE_KEY = GetAttrKey
+    def __eq__(self, other) -> bool:
+        return isinstance(other, nn.Module) and module_eq(self, other)
+
+    def __hash__(self) -> int:
+        return module_hash(self)
 
     @abc.abstractmethod
     def forward(self, *args, **kwargs) -> T:
@@ -65,28 +65,6 @@ class Op[T = typing.Any](PyTreeDictMixin, nn.Module, abc.ABC):
         """
 
         return self.parameters()
-
-    @typing.override
-    def _tree_dict(self) -> dict[str, typing.Any]:
-        "Config and submodules, by name. Submodules are `ModuleKey` leaves."
-
-        attrs = module_config(self) | dict(self.named_children())
-        return {name: attrs[name] for name in sorted(attrs)}
-
-    @property
-    @typing.override
-    def _tree_context(self) -> None:
-        return None
-
-    @classmethod
-    @typing.override
-    def _tree_from_dict(cls, mapping: dict[str, typing.Any], context) -> typing.Self:
-        # Not `__init__`, its arguments can differ from the attributes.
-        op = cls.__new__(cls)
-        nn.Module.__init__(op)
-        for name, value in mapping.items():
-            setattr(op, name, value)
-        return op
 
 
 _STAMPS = itertools.count()
@@ -280,9 +258,7 @@ class OpReplacer:
         changes: dict[str, typing.Any] = {}
         for old in _field_ops(op):
             # Convert also nested `Thunk`s in containers.
-            new = _FieldOps(
-                old.name, tree_map_only(Thunk, self, old.value, is_leaf=_is_leaf)
-            )
+            new = _FieldOps(old.name, tree_map_only(Thunk, self, old.value))
 
             # Replacement has happened.
             olds, news = old.ops, new.ops
@@ -309,7 +285,8 @@ class _FieldOps:
         "The `Thunk`s nested in `value`, found by pytree."
 
         def leaves():
-            for leaf in tree_leaves(self.value, is_leaf=_is_leaf):
+            is_op = lambda f: isinstance(f, Thunk)
+            for leaf in tree_leaves(self.value, is_leaf=is_op):
                 if isinstance(leaf, Thunk):
                     yield leaf
 
@@ -333,8 +310,3 @@ def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
         yield _FieldOps(field.name, value)
-
-
-def _is_leaf(obj: typing.Any) -> bool:
-    "`Thunk`s and `Op`s are not descended into, when looking for deps."
-    return isinstance(obj, Thunk | Op)

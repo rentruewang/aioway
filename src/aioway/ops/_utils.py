@@ -65,7 +65,8 @@ def module_eq(a: nn.Module, b: nn.Module) -> bool:
     if _config_key(a) != _config_key(b):
         return False
 
-    ca, cb = dict(a.named_children()), dict(b.named_children())
+    ca = dict(a.named_children())
+    cb = dict(b.named_children())
     return ca.keys() == cb.keys() and all(module_eq(ca[k], cb[k]) for k in ca)
 
 
