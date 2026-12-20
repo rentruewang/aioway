@@ -133,7 +133,7 @@ def _topo_sort(op: Thunk) -> list[Thunk]:
     # Build the dependency graph.
     graph = {node: list(node.__deps__) for node in ops}
 
-    # If a new tensor in `sync`
+    # If a new tensor in `sync` is already seen in `last`: add an edge.
     last: dict[int, Thunk] = {}
     for node in sorted(ops, key=lambda n: n.__stamp__):
 
