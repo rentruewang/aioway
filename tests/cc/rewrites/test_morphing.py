@@ -8,19 +8,19 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    CallThunk,
-    ModuleCallThunk,
-    ModuleThunk,
+    CallOp,
+    ModuleCallOp,
+    ModuleOp,
     OpFunc,
-    TensorThunk,
+    TensorOp,
     Thunk,
     wrap_nn_op,
 )
 from aioway.t import fake_mode
 
 
-def x() -> TensorThunk:
-    return TensorThunk(torch.randn(2, 4))
+def x() -> Thunk:
+    return TensorOp(torch.randn(2, 4)).thunk()
 
 
 def block(input: Thunk, *middle: nn.Module) -> Thunk:
@@ -34,12 +34,12 @@ def block(input: Thunk, *middle: nn.Module) -> Thunk:
     return wrap_nn_op(nn.Linear(8, 4), h)
 
 
-def add(left: Thunk, right: Thunk) -> CallThunk:
-    return CallThunk(func=torch.add, args=(left, right), kwargs={})
+def add(left: Thunk, right: Thunk) -> Thunk:
+    return CallOp(torch.add).thunk(left, right)
 
 
 def types(op: Thunk) -> list[type[nn.Module]]:
-    return [type(o.net) for o in op.post_order() if isinstance(o, ModuleThunk)]
+    return [type(o.op.module) for o in op.post_order() if isinstance(o.op, ModuleOp)]
 
 
 def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
@@ -56,9 +56,9 @@ def test_rule_no_match():
 
 def test_rule_single_dep():
     # `join` reads both branches, so no chain runs through it.
-    first = ModuleCallThunk(func=nn.Linear(4, 4), args=(x(),), kwargs={})
-    join = ModuleCallThunk(func=nn.Bilinear(4, 4, 4), args=(first, x()), kwargs={})
-    root = ModuleCallThunk(func=nn.Linear(4, 4), args=(join,), kwargs={})
+    first = ModuleCallOp(nn.Linear(4, 4)).thunk(x())
+    join = ModuleCallOp(nn.Bilinear(4, 4, 4)).thunk(first, x())
+    root = ModuleCallOp(nn.Linear(4, 4)).thunk(join)
 
     assert NetMorphLinearOpDeeper(middle=(nn.Bilinear,))(root) is NotImplemented
 
@@ -79,7 +79,7 @@ def test_rewrite_deepens():
 
 def test_rewrite_inside_chain():
     # A `Linear` before the block, a `Tanh` after it.
-    stem = wrap_nn_op(nn.Linear(3, 4), TensorThunk(torch.randn(2, 3)))
+    stem = wrap_nn_op(nn.Linear(3, 4), TensorOp(torch.randn(2, 3)).thunk())
     root = wrap_nn_op(nn.Tanh(), block(stem))
 
     result = deeper(root)
@@ -94,7 +94,9 @@ def test_rewrite_inside_chain():
         nn.Tanh,
     ]
 
-    inserted = [o.net for o in result.post_order() if isinstance(o, ModuleThunk)][3]
+    inserted = [o.op.module for o in result.post_order() if isinstance(o.op, ModuleOp)][
+        3
+    ]
     assert (inserted.in_features, inserted.out_features) == (8, 8)
 
 
@@ -119,9 +121,9 @@ def test_rewrite_keeps_value():
 
 
 def test_rewrite_thunks():
-    h = ModuleCallThunk(func=nn.Linear(4, 8), args=(x(),), kwargs={})
-    h = ModuleCallThunk(func=nn.ReLU(), args=(h,), kwargs={})
-    root = ModuleCallThunk(func=nn.Linear(8, 4), args=(h,), kwargs={})
+    h = ModuleCallOp(nn.Linear(4, 8)).thunk(x())
+    h = ModuleCallOp(nn.ReLU()).thunk(h)
+    root = ModuleCallOp(nn.Linear(8, 4)).thunk(h)
 
     result = deeper(root)
 
@@ -143,8 +145,8 @@ def test_rewrite_keeps_input():
 
     result = deeper(root)
 
-    [before] = [o for o in root.post_order() if isinstance(o, TensorThunk)]
-    [after] = [o for o in result.post_order() if isinstance(o, TensorThunk)]
+    [before] = [o for o in root.post_order() if isinstance(o.op, TensorOp)]
+    [after] = [o for o in result.post_order() if isinstance(o.op, TensorOp)]
     assert after is before
 
 
@@ -160,7 +162,7 @@ def test_rewrite_keeps_other_branch():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result.op, CallOp)
     assert result.args[1] is root.args[1]
 
 
@@ -169,7 +171,7 @@ def test_rewrite_first_branch_only():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result.op, CallOp)
     assert len(types(result.args[0])) == 5
     assert result.args[1] is root.args[1]
 
@@ -180,7 +182,7 @@ def test_rewrite_keeps_sharing():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result.op, CallOp)
     assert result.args[0] is result.args[1]
     assert len(types(result.args[0])) == 5
 
@@ -193,6 +195,6 @@ def test_rewrite_keeps_side_consumer():
 
     result = deeper(root)
 
-    assert isinstance(result, CallThunk)
+    assert isinstance(result.op, CallOp)
     assert result.args[1] is root.args[1]
     tt.assert_close(result(), root())

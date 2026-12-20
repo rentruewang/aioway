@@ -5,7 +5,7 @@ import torch
 from torch import nn, optim
 from torch import testing as tt
 
-from aioway.ops import BackwardThunk, CallThunk, StepThunk, TensorThunk, TrainStepThunk
+from aioway.ops import BackwardOp, CallOp, StepOp, TensorOp, Thunk, TrainStepOp
 
 
 @pytest.fixture
@@ -13,9 +13,9 @@ def model():
     return nn.Linear(3, 2)
 
 
-def loss_of(model: nn.Module) -> CallThunk:
-    x = TensorThunk(torch.rand(4, 3))
-    return CallThunk(lambda x: model(x).pow(2).sum(), (x,), {})
+def loss_of(model: nn.Module) -> Thunk:
+    x = TensorOp(torch.rand(4, 3)).thunk()
+    return CallOp(lambda x: model(x).pow(2).sum()).thunk(x)
 
 
 def params_of(model: nn.Module) -> list[torch.Tensor]:
@@ -23,17 +23,17 @@ def params_of(model: nn.Module) -> list[torch.Tensor]:
 
 
 def test_backward_sets_grads(model):
-    assert BackwardThunk(loss_of(model), model)() is None
+    assert BackwardOp(model).thunk(loss_of(model))() is None
     assert all(p.grad is not None for p in model.parameters())
 
 
 def test_backward_no_accumulate(model):
     loss = loss_of(model)
 
-    BackwardThunk(loss, model)()
+    BackwardOp(model).thunk(loss)()
     first = [p.grad.clone() for p in model.parameters()]
 
-    BackwardThunk(loss, model)()
+    BackwardOp(model).thunk(loss)()
     second = [p.grad.clone() for p in model.parameters()]
 
     for f, s in zip(first, second):
@@ -42,9 +42,9 @@ def test_backward_no_accumulate(model):
 
 def test_step_updates(model):
     before = params_of(model)
-    backward = BackwardThunk(loss_of(model), model)
+    backward = BackwardOp(model).thunk(loss_of(model))
 
-    assert StepThunk(backward, optim.SGD(model.parameters(), lr=0.1))() is None
+    assert StepOp(optim.SGD(model.parameters(), lr=0.1)).thunk(backward)() is None
 
     for b, a in zip(before, params_of(model)):
         assert not torch.equal(b, a)
@@ -54,7 +54,9 @@ def test_train_step_updates(model):
     before = params_of(model)
 
     assert (
-        TrainStepThunk(loss_of(model), model, optim.SGD(model.parameters(), lr=0.1))()
+        TrainStepOp(model, optim.SGD(model.parameters(), lr=0.1)).thunk(
+            loss_of(model)
+        )()
         is None
     )
 

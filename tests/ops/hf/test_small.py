@@ -9,7 +9,7 @@ import torch
 import transformers as T
 from torch import nn
 
-from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdThunk, HfGenThunk, ValueThunk
+from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdOp, HfGenOp, ValueOp
 from aioway.t import tokens_tspec
 
 _NO_TINY = {T.AutoModelForDecision}
@@ -41,15 +41,14 @@ def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
 
     model = head.auto.from_pretrained(head.repo).eval()
     assert _weights_on_device(model, only_cuda)
-    op = HfFwdThunk(
-        ValueThunk(T.BatchFeature(inputs(head.autos, model.config))),
-        model=model,
-        head=head.auto,
+    op = HfFwdOp(model, head.autos).thunk(
+        ValueOp(T.BatchFeature(inputs(head.autos, model.config))).thunk()
     )
     out = op()
 
     # Real mode: `assert_is_in` checks the values too.
-    op.sig.output.assert_is_in(out)
+    assert isinstance(fwd := op.op, HfFwdOp)
+    fwd.sig.output.assert_is_in(out)
 
 
 def test_small_generate(head, inputs, only_cuda):
@@ -63,8 +62,8 @@ def test_small_generate(head, inputs, only_cuda):
     ins = inputs(head.autos, model.config)
     ins = {k: v for k, v in ins.items() if not k.startswith("decoder_")}
     settings = {"max_new_tokens": 2, "pad_token_id": 0, "decoder_start_token_id": 0}
-    op = HfGenThunk(
-        ValueThunk(T.BatchFeature(ins)), model=model, head=head.auto, settings=settings
+    op = HfGenOp(model, head.autos, settings).thunk(
+        ValueOp(T.BatchFeature(ins)).thunk()
     )
     out = op()
 

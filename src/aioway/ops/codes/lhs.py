@@ -34,7 +34,7 @@ def _return(it: LhsItem) -> str:
 
 
 # Effects return `None`, no LHS.
-@LHS_RULES.register(lambda it: isinstance(it.op, EffectMixin))
+@LHS_RULES.register(lambda it: isinstance(it.op.op, EffectMixin))
 def _effect(it: LhsItem) -> str:
     return ""
 

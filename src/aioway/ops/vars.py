@@ -1,47 +1,30 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import typing
 
 import torch
 
-from .ops import Thunk
+from .ops import Op
 
-__all__ = ["ValueThunk", "TensorThunk"]
+__all__ = ["ValueOp", "TensorOp"]
 
 
-class ValueThunk[T](Thunk[T]):
-    """
-    The `Thunk` that wraps any value.
-    """
+class ValueOp[T](Op[T]):
+    "Returns `value`, any value."
 
-    value: T
-    "Any value that is wrapped."
+    def __init__(self, value: T) -> None:
+        super().__init__()
+        self.value = value
 
-    @typing.override
-    def execute(self) -> T:
+    def forward(self) -> T:
         return self.value
 
-    @property
-    @typing.override
-    def __deps__(self) -> tuple[()]:
-        return ()
 
+class TensorOp(Op[torch.Tensor]):
+    "Returns `tensor`."
 
-class TensorThunk(Thunk[torch.Tensor]):
-    """
-    The `Thunk` that just holds a `torch.Tensor`.
-    """
+    def __init__(self, tensor: torch.Tensor) -> None:
+        super().__init__()
+        self.tensor = tensor
 
-    tensor: torch.Tensor
-    """
-    The tensor that this `Thunk` holds.
-    """
-
-    @typing.override
-    def execute(self) -> torch.Tensor:
+    def forward(self) -> torch.Tensor:
         return self.tensor
-
-    @property
-    @typing.override
-    def __deps__(self) -> tuple[()]:
-        return ()

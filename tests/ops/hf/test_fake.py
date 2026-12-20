@@ -12,9 +12,9 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 from aioway.ops import (
     HEAD_RULES,
     Autos,
-    HfFwdThunk,
-    HfGenThunk,
-    ValueThunk,
+    HfFwdOp,
+    HfGenOp,
+    ValueOp,
     hf_fake_mode,
 )
 from aioway.t import all_fake, tokens_tspec
@@ -75,12 +75,13 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
 
     with head.forward():
         ins = inputs(head.autos, model.config)
-        op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=head.auto)
+        op = HfFwdOp(model, head.autos).thunk(ValueOp(T.BatchFeature(ins)).thunk())
         out = op()
 
     # Fake outputs: value checks need `RouteFatenMode`.
     with RouteFatenMode().activate():
-        op.sig.output.assert_is_in(out)
+        assert isinstance(fwd := op.op, HfFwdOp)
+        fwd.sig.output.assert_is_in(out)
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -90,12 +91,15 @@ def test_fake_forward_detr(timm, inputs):
     with hf_fake_mode():
         model = auto.from_config(CONFIG_MAPPING["detr"]()).eval()
         ins = inputs(Autos(auto, T.AutoImageProcessor), model.config)
-        op = HfFwdThunk(ValueThunk(T.BatchFeature(ins)), model=model, head=auto)
+        op = HfFwdOp(model, Autos(auto, T.AutoImageProcessor)).thunk(
+            ValueOp(T.BatchFeature(ins)).thunk()
+        )
         out = op()
 
     # Fake outputs: value checks need `RouteFatenMode`.
     with RouteFatenMode().activate():
-        op.sig.output.assert_is_in(out)
+        assert isinstance(fwd := op.op, HfFwdOp)
+        fwd.sig.output.assert_is_in(out)
 
 
 @pytest.mark.parametrize(
@@ -128,15 +132,11 @@ def test_fake_generate(gen, inputs):
         ins = inputs(gen.autos, model.config)
         ins = {k: v for k, v in ins.items() if not k.startswith("decoder_")}
         settings = {"max_new_tokens": 2, "pad_token_id": 0, "decoder_start_token_id": 0}
-        op = HfGenThunk(
-            ValueThunk(T.BatchFeature(ins)),
-            model=model,
-            head=gen.auto,
-            settings=settings,
+        op = HfGenOp(model, gen.autos, settings).thunk(
+            ValueOp(T.BatchFeature(ins)).thunk()
         )
         out = op()
 
     # Fake outputs: value checks need `RouteFatenMode`.
-    vocab = model.config.get_text_config().vocab_size
     with RouteFatenMode().activate():
-        tokens_tspec(vocab).assert_is_in(out)
+        tokens_tspec(model.config.get_text_config().vocab_size).assert_is_in(out)

@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from aioway.ml import FaissIdx, HnswlibIdx, SearchThunk
-from aioway.ops import TensorThunk
+from aioway.ml import FaissIdx, HnswlibIdx, SearchOp
+from aioway.ops import TensorOp
 
 
 @pytest.fixture(
@@ -19,6 +19,6 @@ def idx(request):
 
 
 def test_call(idx):
-    d, i = SearchThunk(idx, TensorThunk(torch.eye(4)[:2]))()
+    d, i = SearchOp(idx).thunk(TensorOp(torch.eye(4)[:2]).thunk())()
     assert d.shape == i.shape == (2, 1)
     assert i[:, 0].tolist() == [0, 1]

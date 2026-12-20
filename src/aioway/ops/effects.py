@@ -1,7 +1,8 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Effect `Thunk`s for training: backward and optimizer step."
+"Effect `Op`s for training: backward and optimizer step."
 
+import abc
 import typing
 from collections import abc as cabc
 
@@ -9,97 +10,66 @@ import torch
 from torch import nn, optim
 from torch.nn import utils as nn_utils
 
-from .ops import EffectMixin, Thunk
+from .ops import EffectMixin, Op
 
-__all__ = ["BackwardThunk", "ClipGradNormThunk", "StepThunk", "TrainStepThunk"]
-
-
-class BackwardThunk(EffectMixin, Thunk):
-    """
-    Set `module`'s parameter grads to `None`, then backward from `loss`.
-    """
-
-    loss: Thunk[torch.Tensor]
-    "The loss to backward from."
-
-    module: nn.Module
-    "The module whose parameter grads are reset."
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.module.parameters()
-
-    @typing.override
-    def execute(self) -> None:
-        _backward(self.loss(), self.module)
+__all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]
 
 
-class ClipGradNormThunk(EffectMixin, Thunk):
-    """
-    Clip `module`'s gradient norm to `max_norm`, after `backward`.
-    """
+class _EffectOp(EffectMixin, Op[None], abc.ABC):
+    "Returns nothing (`UnitTSpec`)."
 
-    backward: Thunk
-    "The backward to run after (explicit edge)."
 
-    module: nn.Module
-    "The module whose grads are clipped."
+class _ModuleEffectOp(_EffectOp, abc.ABC):
+    "Changes `module`'s params (or their grads), synced by default (`parameters()`)."
 
-    max_norm: float
-    "The max gradient norm."
+    def __init__(self, module: nn.Module) -> None:
+        super().__init__()
+        self.module = module
 
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.module.parameters()
 
-    @typing.override
-    def execute(self) -> None:
-        self.backward()
+class BackwardOp(_ModuleEffectOp):
+    "`(loss: tensor) -> None`: set `module`'s parameter grads to `None`, then backward from `loss`."
+
+    def forward(self, loss: torch.Tensor) -> None:
+        _backward(loss, self.module)
+
+
+class ClipGradNormOp(_ModuleEffectOp):
+    "`(backward: unit) -> None`: clip `module`'s gradient norm to `max_norm`, after `backward`."
+
+    def __init__(self, module: nn.Module, max_norm: float) -> None:
+        super().__init__(module)
+        self.max_norm = max_norm
+
+    def forward(self, backward: None) -> None:
         nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
 
 
-class StepThunk(EffectMixin, Thunk):
-    """
-    Step the optimizer, after `backward`.
-    """
+class StepOp(_EffectOp):
+    "`(backward: unit) -> None`: step the optimizer, after `backward`."
 
-    backward: Thunk
-    "The backward to run after (explicit edge)."
+    def __init__(self, optimizer: optim.Optimizer) -> None:
+        super().__init__()
+        self.optimizer = optimizer
 
-    optimizer: optim.Optimizer
-    "The optimizer to step."
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return (p for g in self.optimizer.param_groups for p in g["params"])
-
-    @typing.override
-    def execute(self) -> None:
-        self.backward()
+    def forward(self, backward: None) -> None:
         self.optimizer.step()
 
-
-class TrainStepThunk(EffectMixin, Thunk):
-    """
-    One training step on a batch: `BackwardThunk` then `StepThunk`, fused.
-    """
-
-    loss: Thunk[torch.Tensor]
-    "The loss to backward from."
-
-    module: nn.Module
-    "The module whose parameter grads are reset."
-
-    optimizer: optim.Optimizer
-    "The optimizer to step."
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.module.parameters()
+        # No submodule, so not `parameters()`.
+        return (p for g in self.optimizer.param_groups for p in g["params"])
 
-    @typing.override
-    def execute(self) -> None:
-        _backward(self.loss(), self.module)
+
+class TrainStepOp(_ModuleEffectOp):
+    "`(loss: tensor) -> None`: `BackwardOp` then `StepOp`, fused."
+
+    def __init__(self, module: nn.Module, optimizer: optim.Optimizer) -> None:
+        super().__init__(module)
+        self.optimizer = optimizer
+
+    def forward(self, loss: torch.Tensor) -> None:
+        _backward(loss, self.module)
         self.optimizer.step()
 
 

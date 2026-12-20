@@ -8,7 +8,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway.cc import TorchFuncOpDag, fake_aten_op_dag, track_module_ops
-from aioway.ops import TensorThunk, ValueThunk
+from aioway.ops import TensorOp, ValueOp
 from aioway.ops._utils import exec_nested_ops
 from aioway.t import fake_mode, is_aten_op
 
@@ -67,7 +67,9 @@ def test_captures_input_tensors(tracer, fn):
 def test_aten_records_only_aten_ops(fn):
     dag = trace(fake_aten_op_dag(), fn)
 
-    assert all(is_aten_op(thunk.func) for thunk in dag.history)
+    assert all(
+        is_aten_op(typing.cast(typing.Any, thunk.op).func) for thunk in dag.history
+    )
 
 
 def test_module_traced_matches_eager(model):
@@ -83,7 +85,9 @@ def test_module_records_only_leaves(model):
         model(torch.zeros(3, 4))
 
     leaves = [m for m in model.modules() if not list(m.children())]
-    assert [thunk.func for thunk in hist.history] == leaves
+    assert [
+        typing.cast(typing.Any, thunk.op).module for thunk in hist.history
+    ] == leaves
 
 
 class Pair(typing.NamedTuple):
@@ -136,7 +140,10 @@ def test_module_structured_outputs(pack, unpack):
 
 
 def test_exec_nested_ops_nested():
-    tree = ([TensorThunk(torch.ones(2)), 3], {"key": ValueThunk(torch.zeros(1))})
+    tree = (
+        [TensorOp(torch.ones(2)).thunk(), 3],
+        {"key": ValueOp(torch.zeros(1)).thunk()},
+    )
 
     [tensor, num], mapping = exec_nested_ops(tree)
 

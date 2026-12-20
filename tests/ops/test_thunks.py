@@ -11,7 +11,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway._signs import CallSign
-from aioway.ops import CallThunk, ModuleCallThunk, TensorThunk
+from aioway.ops import CallOp, ModuleCallOp, TensorOp, Thunk
 from aioway.ops._utils import exec_nested_ops
 
 
@@ -47,34 +47,34 @@ def call_cases():
         "add",
         operator.add,
         torch.tensor(3),
-        TensorThunk(torch.tensor(1)),
-        TensorThunk(torch.tensor(2)),
+        TensorOp(torch.tensor(1)).thunk(),
+        TensorOp(torch.tensor(2)).thunk(),
     )
     yield Case(
         "kwargs",
         _sub,
         torch.tensor(3),
-        TensorThunk(torch.tensor(5)),
-        b=TensorThunk(torch.tensor(2)),
+        TensorOp(torch.tensor(5)).thunk(),
+        b=TensorOp(torch.tensor(2)).thunk(),
     )
     yield Case(
         "torch_add",
         torch.add,
         torch.full((3,), 3.0),
-        TensorThunk(torch.ones(3)),
-        TensorThunk(torch.full((3,), 2.0)),
+        TensorOp(torch.ones(3)).thunk(),
+        TensorOp(torch.full((3,), 2.0)).thunk(),
     )
     yield Case(
         "torch_relu",
         torch.relu,
         torch.tensor([0.0, 0.0, 2.0]),
-        TensorThunk(torch.tensor([-1.0, 0.0, 2.0])),
+        TensorOp(torch.tensor([-1.0, 0.0, 2.0])).thunk(),
     )
     yield Case(
         "torch_sum",
         torch.sum,
         torch.tensor([3.0, 12.0]),
-        TensorThunk(torch.arange(6.0).reshape(2, 3)),
+        TensorOp(torch.arange(6.0).reshape(2, 3)).thunk(),
         dim=1,
     )
 
@@ -82,7 +82,7 @@ def call_cases():
 def module_cases():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
-    yield Case("linear", layer, layer(x), TensorThunk(x))
+    yield Case("linear", layer, layer(x), TensorOp(x).thunk())
 
 
 def all_cases():
@@ -95,16 +95,16 @@ def _case_id(case: Case) -> str:
 
 
 @pytest.fixture(params=call_cases(), ids=_case_id)
-def call_expr(request: pytest.FixtureRequest) -> CallThunk:
+def call_expr(request: pytest.FixtureRequest) -> Thunk:
     case: Case = request.param
-    return CallThunk(func=case.func, args=case.args, kwargs=case.kwargs)
+    return CallOp(case.func).thunk(*case.args, **case.kwargs)
 
 
 @pytest.fixture(params=module_cases(), ids=_case_id)
-def module_expr(request: pytest.FixtureRequest) -> ModuleCallThunk:
+def module_expr(request: pytest.FixtureRequest) -> Thunk:
     case: Case = request.param
     assert isinstance(case.func, nn.Module)
-    return ModuleCallThunk(func=case.func, args=case.args, kwargs=case.kwargs)
+    return ModuleCallOp(case.func).thunk(*case.args, **case.kwargs)
 
 
 @pytest.fixture(params=all_cases(), ids=_case_id)
@@ -113,28 +113,27 @@ def any_case(request: pytest.FixtureRequest) -> Case:
 
 
 @pytest.fixture
-def any_expr(any_case: Case) -> CallThunk:
-    cls: typing.Any = (
-        ModuleCallThunk if isinstance(any_case.func, nn.Module) else CallThunk
-    )
-    return cls(func=any_case.func, args=any_case.args, kwargs=any_case.kwargs)
+def any_expr(any_case: Case) -> Thunk:
+    cls: typing.Any = ModuleCallOp if isinstance(any_case.func, nn.Module) else CallOp
+    return cls(any_case.func).thunk(*any_case.args, **any_case.kwargs)
 
 
-def test_call(any_expr: CallThunk, any_case: Case):
+def test_call(any_expr: Thunk, any_case: Case):
     tt.assert_close(any_expr(), any_case.expected)
 
 
-def test_module_call(module_expr: ModuleCallThunk):
-    tt.assert_close(module_expr(), module_expr.func(*exec_nested_ops(module_expr.args)))
+def test_module_call(module_expr: Thunk):
+    assert isinstance(op := module_expr.op, ModuleCallOp)
+    tt.assert_close(module_expr(), op.module(*exec_nested_ops(module_expr.args)))
 
 
-def test_inputs_nested(call_expr: CallThunk):
-    outer = CallThunk(func=lambda x: x, args=(call_expr,), kwargs={})
+def test_inputs_nested(call_expr: Thunk):
+    outer = CallOp(lambda x: x).thunk(call_expr)
 
     found = list(outer.__deps__)
     assert len(found) == 1
     assert found[0] is call_expr
 
 
-def test_sign(any_expr: CallThunk):
-    assert isinstance(any_expr.sign, CallSign)
+def test_sign(any_expr: Thunk):
+    assert isinstance(any_expr.op.sign, CallSign)

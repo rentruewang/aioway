@@ -5,10 +5,14 @@ TSpecs (`aioway.t.tspecs`) are the types / signatures of `Thunk`s.
 
 Like SQL, `Thunk`s are trees that only exist on RHS.
 
+An `Op` is a function (an `nn.Module`: config in `__init__`, body in `forward`), callable eagerly.
+`op.thunk(*args, **kwargs)` applies it lazily: a `Thunk` (`op`, `args`, `kwargs`), the only `Thunk` class.
+`Thunk`s in `args` / `kwargs` (any pytree) are its deps.
+
 # Execution
 
 Since we want to keep the design ergonomic,
-every `Thunk` defines its own computation as a method,
+every `Thunk` computes `op(*evaluated args)`,
 and we pretend it's a simple recursion on the dependencies.
 
 But since it's not a simple tree, some execution should cache the `Thunk`'s output,
@@ -29,13 +33,13 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 # TSpec checks
 
 `Thunk`s do not infer or check tspecs (gradual typing: unannotated is unchecked).
-Only bound values are checked, against `FuncInputThunk.tspec` when an `OpFunc` is called.
+Only bound values are checked, against `FuncInputOp.tspec` when an `OpFunc` is called.
 Checks at signatures (enforcement points) come later.
 
 # Effects
 
-Effect `Thunk`s (`EffectMixin`) return nothing and change state, e.g. params.
-`sync()` are the tensors it uses in place (not deps; module `Thunk`s: their params).
+Effect `Op`s (`EffectMixin`) return nothing and change state, e.g. params.
+`sync()` are the tensors an `Op` uses in place (not args; default: its own params).
 Each `Thunk` gets a `__stamp__` (build order). `DagOpExec` runs `Thunk`s sharing a `sync` tensor
 in stamp order, so a `Thunk` built after an optimizer step sees the new weights.
 Other executors run deps on demand and only follow data dependencies.

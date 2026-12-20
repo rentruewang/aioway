@@ -15,7 +15,7 @@ from rich import syntax
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import FuncInputThunk, OpFunc
+from aioway.ops.funcs import FuncInputOp, OpFunc
 from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
@@ -157,8 +157,9 @@ class _FunctionRenderer:
     def __call__(self):
         "Render the function."
         # Name each input after its parameter in the signature.
-        for op in self.inputs:
-            self.vars[op] = op.param.name
+        for input in self.inputs:
+            assert isinstance(op := input.op, FuncInputOp)
+            self.vars[input] = op.param.name
 
         L.logger.debug("Prepare walking the {} instructions.", len(self.instrs))
 
@@ -207,13 +208,13 @@ class _FunctionRenderer:
         return [
             op
             for op in self.ops
-            if not isinstance(op, FuncInputThunk) or op is self.outputs
+            if not isinstance(op.op, FuncInputOp) or op is self.outputs
         ]
 
     @property
-    def inputs(self) -> list[FuncInputThunk]:
+    def inputs(self) -> list[Thunk]:
         "The function's inputs."
-        return [op for op in self.ops if isinstance(op, FuncInputThunk)]
+        return [op for op in self.ops if isinstance(op.op, FuncInputOp)]
 
     @property
     def outputs(self):

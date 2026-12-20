@@ -1,46 +1,31 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
-import typing
 from collections import abc as cabc
 
-import torch
 from torch import nn
 
 from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
 
-from ._utils import exec_nested_ops
-from .ops import Thunk
+from .ops import Op
 
-__all__ = ["CallThunk", "ModuleCallThunk", "ModuleThunk", "nn_forward_sign"]
+__all__ = [
+    "CallOp",
+    "ModuleOp",
+    "ModuleCallOp",
+    "nn_forward_sign",
+]
 
 
-class CallThunk[F: cabc.Callable](Thunk):
-    """
-    The base class denoting a function call.
-    """
+class CallOp[F: cabc.Callable](Op):
+    "Calls `func`."
 
-    func: F
-    """
-    The function that the module stores.
-    """
+    def __init__(self, func: F) -> None:
+        super().__init__()
+        self.func = func
 
-    args: tuple[typing.Any, ...]
-    """
-    The arguments tuple.
-    """
-
-    kwargs: dict[str, typing.Any]
-    """
-    The mapping storing kwargs.
-    """
-
-    @typing.override
-    def execute(self):
-        args = exec_nested_ops(self.args)
-        kwargs = exec_nested_ops(self.kwargs)
-
+    def forward(self, *args, **kwargs):
         return self.func(*args, **kwargs)
 
     @property
@@ -48,39 +33,23 @@ class CallThunk[F: cabc.Callable](Thunk):
         return call_sign_from_callable(self.func)
 
 
-class ModuleThunk(Thunk[typing.Any], abc.ABC):
-    """
-    A marker that the `Thunk` is an `nn.Module`.
-    """
+class ModuleOp(Op, abc.ABC):
+    "An `Op` wrapping an `nn.Module`."
 
-    @property
-    @abc.abstractmethod
-    def net(self) -> nn.Module:
-        """
-        The underlying `nn.Module`.
-        """
-        raise NotImplementedError
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.net.parameters()
+    def __init__(self, module: nn.Module) -> None:
+        super().__init__()
+        self.module = module
 
 
-class ModuleCallThunk(CallThunk[nn.Module], ModuleThunk):
-    """
-    The `nn.Module` version of `CallThunk`.
-    """
+class ModuleCallOp(ModuleOp):
+    "Calls `module`."
 
-    func: nn.Module
-    "The `nn.Module` held by the expression."
+    def forward(self, *args, **kwargs):
+        return self.module(*args, **kwargs)
 
     @property
     def sign(self) -> CallSign:
-        return nn_forward_sign(self.func)
-
-    @property
-    def net(self) -> nn.Module:
-        return self.func
+        return nn_forward_sign(self.module)
 
 
 def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:

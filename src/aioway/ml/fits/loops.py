@@ -7,20 +7,19 @@ import torch
 from rich import progress
 from torch import nn, optim
 
-from aioway._signs import call_param
 from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
-    BackwardThunk,
-    CallThunk,
-    ClipGradNormThunk,
+    BackwardOp,
+    CallOp,
+    ClipGradNormOp,
     DagOpExec,
-    FuncInputThunk,
-    GatherThunk,
-    ModuleCallThunk,
+    GatherOp,
+    ModuleCallOp,
     OpFunc,
-    StepThunk,
+    StepOp,
     Thunk,
+    func_input,
 )
 from aioway.t import Pair
 
@@ -71,16 +70,16 @@ class Train:
     def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> OpFunc:
         "`(input, target) -> (None, loss)`, with the backward and step as effects."
 
-        logits = ModuleCallThunk(model, (_input("input"),), {})
-        value = CallThunk(loss, (logits, _input("target")), {})
+        logits = ModuleCallOp(model).thunk(_input("input"))
+        value = CallOp(loss).thunk(logits, _input("target"))
 
         # The backward + step part.
-        backward: Thunk = BackwardThunk(value, model)
+        backward: Thunk = BackwardOp(model).thunk(value)
         if self.max_grad_norm is not None:
-            backward = ClipGradNormThunk(backward, model, self.max_grad_norm)
-        step = StepThunk(backward, optimizer)
+            backward = ClipGradNormOp(model, self.max_grad_norm).thunk(backward)
+        step = StepOp(optimizer).thunk(backward)
 
-        return OpFunc(GatherThunk((step, value)), "train_step")
+        return OpFunc(GatherOp().thunk(step, value), "train_step")
 
 
 # Eval ====
@@ -124,9 +123,9 @@ class Eval:
     def eval_step(self, model: nn.Module, loss) -> OpFunc:
         "`(input, target) -> (logits, loss)`, no effects."
 
-        logits = ModuleCallThunk(model, (_input("input"),), {})
-        value = CallThunk(loss, (logits, _input("target")), {})
-        return OpFunc(GatherThunk((logits, value)), "eval_step")
+        logits = ModuleCallOp(model).thunk(_input("input"))
+        value = CallOp(loss).thunk(logits, _input("target"))
+        return OpFunc(GatherOp().thunk(logits, value), "eval_step")
 
 
 # helpers ====
@@ -143,6 +142,6 @@ def _set_training_mode(model: nn.Module, to: bool):
         model.train(was)
 
 
-def _input(name: str) -> FuncInputThunk:
+def _input(name: str) -> Thunk:
     "A placeholder for the step function's `name` argument."
-    return FuncInputThunk(param=call_param(name))
+    return func_input(name)

@@ -1,8 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`HfFwdThunk`: HF `forward` on a dict of kwargs."
+"`HfFwdOp`: HF `forward` on a dict of kwargs."
 
-import dataclasses as dcls
 import inspect
 import typing
 
@@ -12,11 +11,12 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.ops import OpTSpecMismatch, Thunk
+from aioway.ops.ops import Op, OpTSpecMismatch
 
+from .autos import Autos
 from .rules import HEAD_RULES, HeadSignIO
 
-__all__ = ["HfFwdThunk"]
+__all__ = ["HfFwdOp"]
 
 
 def _register_dict(cls: typing.Any) -> None:
@@ -33,34 +33,29 @@ _register_dict(T.BatchEncoding)
 _register_dict(T.BatchFeature)
 
 
-class HfFwdThunk(Thunk):
+class HfFwdOp(Op):
     """
     An HF head's `forward` on `x`, a dict of `forward` kwargs (e.g. a tokenizer's `BatchEncoding`).
-    Keys `forward` doesn't take are dropped. Contract from `HEAD_RULES[head]`.
+    Keys `forward` doesn't take are dropped. Contract from `HEAD_RULES[autos.model]`.
     """
 
-    x: Thunk
-    "The input e.g. BatchEncoding as an object not unpacked signautre."
-
-    model: nn.Module = dcls.field(kw_only=True)
-    "The huggingface module."
-
-    head: type = dcls.field(kw_only=True)
-    "The `AutoModelFor*` class, e.g. from `Autos.model`."
+    def __init__(self, model: nn.Module, autos: Autos) -> None:
+        super().__init__()
+        self.model = model
+        self.autos = autos
 
     @property
     def sig(self) -> HeadSignIO:
-        if (rule := HEAD_RULES.get(self.head)) is None:
-            raise OpTSpecMismatch(f"{self.head.__name__} has no signature yet")
+        if (rule := HEAD_RULES.get(self.autos.model)) is None:
+            raise OpTSpecMismatch(f"{self.autos.model.__name__} has no signature yet")
 
         return rule(self.model.config)
 
-    @typing.override
-    def execute(self) -> td.TensorDict | torch.Tensor:
+    def forward(self, x) -> td.TensorDict | torch.Tensor:
         # Skip using `.bind` because it checks the argument.
         # Basically this allows missing keys. `x` unpacked here.
         params = inspect.signature(self.model.forward).parameters
-        out = self.model(**{k: v for k, v in self.x().items() if k in params})
+        out = self.model(**{k: v for k, v in x.items() if k in params})
 
         # A bare tensor `forward` (e.g. Decision): its output tspec is a tensor tspec.
         if isinstance(out, torch.Tensor):

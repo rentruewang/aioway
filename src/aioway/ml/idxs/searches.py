@@ -1,33 +1,29 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`SearchThunk`: the nearest neighbors in an `Idx`."
-
-import typing
+"`SearchOp`: the nearest neighbors in an `Idx`."
 
 import torch
 
-from aioway.ops import Thunk
+from aioway.ops import Op
 
 from .idxs import Idx
 
-__all__ = ["SearchThunk"]
+__all__ = ["SearchOp"]
 
 
-class SearchThunk(Thunk[tuple[torch.Tensor, torch.Tensor]]):
+class SearchOp(Op[tuple[torch.Tensor, torch.Tensor]]):
     """
     The `k` nearest neighbors of `query` in `idx`:
     `(query: float [b, dim]) -> (dist: float [b, k], idx: int [b, k])`.
     """
 
-    idx: Idx
-    "The index to search, filled by `create_idx`."
+    def __init__(self, idx: Idx, k: int = 1) -> None:
+        super().__init__()
+        self.idx = idx
+        "The index to search, filled by `create_idx`."
 
-    query: Thunk[torch.Tensor]
-    "The `Thunk` producing the queries, `[b, dim]`."
+        self.k = k
+        "The number of neighbors."
 
-    k: int = 1
-    "The number of neighbors."
-
-    @typing.override
-    def execute(self) -> tuple[torch.Tensor, torch.Tensor]:
-        return self.idx.search(self.query(), self.k)
+    def forward(self, query: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.idx.search(query, self.k)
