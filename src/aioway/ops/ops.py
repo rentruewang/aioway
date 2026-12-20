@@ -104,7 +104,10 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         return tuple(gen())
 
     def sync(self) -> cabc.Iterable[torch.Tensor]:
-        "Tensors used in place (not deps), e.g. params. `Thunk`s sharing one run in build order."
+        """
+        The mod/ref set in compiler. Merged (since we do not need extensive reordering).
+        Since tensors are the only resources we care about, it's a set of tensors.
+        """
 
         return ()
 
