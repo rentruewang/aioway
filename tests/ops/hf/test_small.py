@@ -9,7 +9,7 @@ import torch
 import transformers as T
 from torch import nn
 
-from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdThunk, HfGenThunk, ValueOp
+from aioway.ops import GEN_HEADS, HEAD_RULES, HfFwdThunk, HfGenThunk, value_thunk
 from aioway.t import tokens_tspec
 
 _NO_TINY = {T.AutoModelForDecision}
@@ -42,7 +42,7 @@ def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
     model = head.auto.from_pretrained(head.repo).eval()
     assert _weights_on_device(model, only_cuda)
     op = HfFwdThunk(
-        ValueOp().thunk(T.BatchFeature(inputs(head.autos, model.config))),
+        value_thunk(T.BatchFeature(inputs(head.autos, model.config))),
         model=model,
         head=head.auto,
     )
@@ -64,7 +64,7 @@ def test_small_generate(head, inputs, only_cuda):
     ins = {k: v for k, v in ins.items() if not k.startswith("decoder_")}
     settings = {"max_new_tokens": 2, "pad_token_id": 0, "decoder_start_token_id": 0}
     op = HfGenThunk(
-        ValueOp().thunk(T.BatchFeature(ins)),
+        value_thunk(T.BatchFeature(ins)),
         model=model,
         head=head.auto,
         settings=settings,

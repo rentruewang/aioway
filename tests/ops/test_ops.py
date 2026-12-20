@@ -6,7 +6,7 @@ import pytest
 import tensordict as td
 import torch
 
-from aioway.ops import GatherThunk, Thunk, ValueOp, tensor_thunk
+from aioway.ops import GatherThunk, Thunk, tensor_thunk, value_thunk
 from aioway.t import fake_mode
 
 _T = torch.zeros(3)
@@ -22,31 +22,29 @@ class Case:
 
 
 def _cases():
-    yield Case("val", ValueOp().thunk(1), ValueOp().thunk(1), True)
-    yield Case("val_diff", ValueOp().thunk(1), ValueOp().thunk(2), False)
+    yield Case("val", value_thunk(1), value_thunk(1), True)
+    yield Case("val_diff", value_thunk(1), value_thunk(2), False)
     yield Case("tensor", tensor_thunk(_T), tensor_thunk(_T), True)
     yield Case("tensor_clone", tensor_thunk(_T), tensor_thunk(_T.clone()), False)
-    yield Case("tdict", ValueOp().thunk(_TD), ValueOp().thunk(_TD), True)
-    yield Case("tdict_clone", ValueOp().thunk(_TD), ValueOp().thunk(_TD.clone()), False)
+    yield Case("tdict", value_thunk(_TD), value_thunk(_TD), True)
+    yield Case("tdict_clone", value_thunk(_TD), value_thunk(_TD.clone()), False)
     yield Case(
         "tdict_shared",
-        ValueOp().thunk(_TD),
-        ValueOp().thunk(_TD.clone(recurse=False)),
+        value_thunk(_TD),
+        value_thunk(_TD.clone(recurse=False)),
         True,
     )
-    yield Case(
-        "nested", ValueOp().thunk({"a": (_T, 1)}), ValueOp().thunk({"a": (_T, 1)}), True
-    )
+    yield Case("nested", value_thunk({"a": (_T, 1)}), value_thunk({"a": (_T, 1)}), True)
     yield Case(
         "nested_diff",
-        ValueOp().thunk({"a": (_T, 1)}),
-        ValueOp().thunk({"a": (_T, 2)}),
+        value_thunk({"a": (_T, 1)}),
+        value_thunk({"a": (_T, 2)}),
         False,
     )
     yield Case(
         "op_field",
-        ValueOp().thunk(tensor_thunk(_T)),
-        ValueOp().thunk(tensor_thunk(_T)),
+        value_thunk(tensor_thunk(_T)),
+        value_thunk(tensor_thunk(_T)),
         True,
     )
 
@@ -69,8 +67,8 @@ def test_content_dep():
 
 
 def test_content_diff():
-    assert ValueOp().thunk(1).content == ValueOp().thunk(1).content
-    assert ValueOp().thunk(1).content != ValueOp().thunk(2).content
+    assert value_thunk(1).content == value_thunk(1).content
+    assert value_thunk(1).content != value_thunk(2).content
 
 
 def test_content_new_tensor():

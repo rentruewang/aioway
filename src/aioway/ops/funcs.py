@@ -18,7 +18,7 @@ from aioway._signs import (
 from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Thunk, ValueOp
+from .ops import Thunk, value_thunk
 from .thunks import ModuleThunk
 lazy from .codes import render_op_module
 
@@ -99,7 +99,7 @@ class OpFunc:
             # Allows directly wrapping values.
             else:
                 tspec.assert_is_in(arg)
-                memo[node] = ValueOp().thunk(arg)
+                memo[node] = value_thunk(arg)
 
         new = self.output.replace(memo)
         return type(self)(new, self.__name__)
@@ -207,7 +207,7 @@ class OpFuncEnv(OpExec):
 
             # Perform checks here.
             sub_op.tspec.assert_is_in(value := self.bounded[sub_op.name])
-            input_mapping[sub_op] = ValueOp().thunk(value)
+            input_mapping[sub_op] = value_thunk(value)
 
         # Replace placeholder with concrete values.
         replaced = op.replace(input_mapping)

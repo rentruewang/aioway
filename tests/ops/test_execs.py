@@ -18,11 +18,11 @@ from aioway.ops import (
     OpFunc,
     Thunk,
     TrainStepThunk,
-    ValueOp,
     direct_op_exec,
     executor,
     set_executor,
     tensor_thunk,
+    value_thunk,
 )
 from aioway.ops._utils import exec_nested_ops
 from aioway.ops.layers import LinearThunk, SameShapeLossThunk
@@ -265,7 +265,7 @@ def test_func_module():
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
     f = OpFunc(SumCountThunk(0, [inp("x"), inp("x")]))
-    g = f.apply(ValueOp().thunk(1))
+    g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.
     assert g.signature == call_sign_from_names([])

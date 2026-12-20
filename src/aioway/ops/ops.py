@@ -21,6 +21,7 @@ __all__ = [
     "ValueOp",
     "ConstOp",
     "tensor_op",
+    "value_thunk",
     "tensor_thunk",
     "is_value_thunk",
     "Thunk",
@@ -347,6 +348,11 @@ def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
 
 def tensor_op() -> ValueOp[torch.Tensor]:
     return ValueOp(torch.Tensor)
+
+
+def value_thunk(value: typing.Any) -> OpThunk:
+    "`value`, as a `Thunk`."
+    return ValueOp().thunk(value)
 
 
 def tensor_thunk(tensor: torch.Tensor) -> OpThunk[torch.Tensor]:

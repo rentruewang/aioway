@@ -12,8 +12,8 @@ from torch import testing as tt
 from aioway.ops import (
     ScoreThunk,
     Thunk,
-    ValueOp,
     tensor_thunk,
+    value_thunk,
 )
 from aioway.ops.layers import (
     ClassLossThunk,
@@ -144,7 +144,7 @@ class TestLoss:
 
     def test_any_input(self, score: ScoreThunk):
         # `ANY` is a super tspec: accepted.
-        _replace_first_input(score, ValueOp().thunk(torch.randn(8, 4)))
+        _replace_first_input(score, value_thunk(torch.randn(8, 4)))
 
     def test_generic_tensor_input(self, score: ScoreThunk):
         # `tensor()` is the fallback: accepted until the tspec is inferred.
