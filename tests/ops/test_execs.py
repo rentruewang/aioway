@@ -12,17 +12,18 @@ from torch import testing as tt
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
-    FuncInputThunk,
-    GatherThunk,
+    FuncInputOp,
+    GatherOp,
     ModuleCallThunk,
     OpFunc,
-    TensorThunk,
     Thunk,
     TrainStepThunk,
-    ValueThunk,
+    ValueOp,
     direct_op_exec,
     executor,
+    func_input,
     set_executor,
+    tensor_op,
 )
 from aioway.ops._utils import exec_nested_ops
 from aioway.ops.layers import LinearThunk, SameShapeLossThunk
@@ -145,19 +146,21 @@ def test_dag_build_order():
     model = nn.Linear(2, 1)
     x, x2 = torch.randn(4, 2), torch.randn(4, 2)
     loss = SameShapeLossThunk(
-        nn.MSELoss(), LinearThunk(model, TensorThunk(x)), TensorThunk(torch.zeros(4, 1))
+        nn.MSELoss(),
+        LinearThunk(model, tensor_op(x).thunk()),
+        tensor_op(torch.zeros(4, 1)).thunk(),
     )
 
     # Built before / after the step: they see the old / new weights.
-    before = LinearThunk(model, TensorThunk(x2))
+    before = LinearThunk(model, tensor_op(x2).thunk())
     step = TrainStepThunk(loss, model, torch.optim.SGD(model.parameters(), lr=1.0))
-    after = LinearThunk(model, TensorThunk(x2.clone()))
+    after = LinearThunk(model, tensor_op(x2.clone()).thunk())
 
     with torch.no_grad():
         old = model(x2)
 
     with set_executor(DagOpExec()):
-        got_after, _, got_before = GatherThunk((after, step, before))()
+        got_after, _, got_before = GatherOp().thunk(after, step, before)()
 
     with torch.no_grad():
         new = model(x2)
@@ -167,8 +170,8 @@ def test_dag_build_order():
     assert not torch.allclose(old, new)
 
 
-def inp(name: str) -> FuncInputThunk:
-    return FuncInputThunk(param=call_param(name), tspec=int_tensor_tspec())
+def inp(name: str) -> Thunk:
+    return func_input(name, int_tensor_tspec())
 
 
 def test_func_name():
@@ -210,15 +213,13 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = SumCountThunk(
         0,
-        [x, FuncInputThunk(param=call_param("x", default=0), tspec=int_tensor_tspec())],
+        [x, FuncInputOp(call_param("x", default=0), int_tensor_tspec()).thunk()],
     )
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountThunk(
-        0, [x, FuncInputThunk(param=call_param("x")), float_tensor_tspec()]
-    )
+    diff_typ = SumCountThunk(0, [x, func_input("x"), float_tensor_tspec()])
     with pytest.raises(TypeError, match="same name"):
         OpFunc(diff_typ)
 
@@ -249,7 +250,7 @@ def test_func_module():
     f = OpFunc(
         ModuleCallThunk(
             func=layer,
-            args=(FuncInputThunk(call_param("x"), tspec=float_tensor_tspec()),),
+            args=(func_input("x", float_tensor_tspec()),),
             kwargs={},
         )
     )
@@ -263,7 +264,7 @@ def test_func_module():
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
     f = OpFunc(SumCountThunk(0, [inp("x"), inp("x")]))
-    g = f.apply(ValueThunk(1))
+    g = f.apply(ValueOp(1).thunk())
 
     # Every `x` is bound, so nothing is left in the signature.
     assert g.signature == call_sign_from_names([])

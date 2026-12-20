@@ -29,7 +29,7 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 # TSpec checks
 
 `Thunk`s do not infer or check tspecs (gradual typing: unannotated is unchecked).
-Only bound values are checked, against `FuncInputThunk.tspec` when an `OpFunc` is called.
+Only bound values are checked, against `FuncInputOp.tspec` when an `OpFunc` is called.
 Checks at signatures (enforcement points) come later.
 
 # Effects

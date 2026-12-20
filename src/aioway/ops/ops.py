@@ -7,6 +7,7 @@ import typing
 from collections import abc as cabc
 
 import torch
+from torch import nn
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
@@ -15,7 +16,11 @@ from aioway.t import is_tensor_container
 lazy from .execs import executor
 
 __all__ = [
+    "Op",
+    "ValueOp",
+    "tensor_op",
     "Thunk",
+    "OpThunk",
     "EffectMixin",
     "OpTSpecMismatch",
     "OpReplacer",
@@ -24,6 +29,65 @@ __all__ = [
 
 class OpTSpecMismatch(ValueError):
     "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
+
+
+class Op[T = typing.Any](nn.Module, abc.ABC):
+    """
+    A function: config in `__init__` (modules are submodules), the body in `forward`.
+
+    Called eagerly on real values, or lazily with `thunk`.
+    """
+
+    @abc.abstractmethod
+    def forward(self, *args, **kwargs) -> T:
+        raise NotImplementedError
+
+    def thunk(self, *args, **kwargs) -> OpThunk[T]:
+        "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
+
+        return OpThunk(self, args, kwargs)
+
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        "Tensors used in place (not args). `Op`s sharing one run in build order. Default: own params."
+
+        return self.parameters()
+
+    def key(self) -> LazyKey:
+        "Config key: type, then attributes (modules, tensors by identity)."
+
+        return LazyKey(self._key())
+
+    def _key(self):
+        yield type(self)
+
+        attrs = {
+            k: v
+            for k, v in vars(self).items()
+            if not k.startswith("_") and k != "training"
+        }
+        attrs |= self._modules | self._parameters | self._buffers
+        names = sorted(attrs)
+        yield tuple(names)
+
+        leaves, spec = tree_flatten([attrs[n] for n in names])
+        yield spec
+        yield from map(_leaf_key, leaves)
+
+
+class ValueOp[T = object](Op[T]):
+    "Returns `value`."
+
+    def __init__(self, value: T, typ: type[T] = object) -> None:
+        super().__init__()
+        assert isinstance(value, typ), type(value)
+        self.value = value
+
+    def forward(self) -> T:
+        return self.value
+
+
+def tensor_op(tensor: torch.Tensor) -> ValueOp[torch.Tensor]:
+    return ValueOp(tensor, torch.Tensor)
 
 
 _STAMPS = itertools.count()
@@ -154,6 +218,37 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         yield from visit(self)
 
 
+class OpThunk[T = typing.Any](Thunk[T]):
+    """
+    An `Op` applied lazily on `args` / `kwargs` (values or `Thunk`s, any pytree).
+    """
+
+    op: Op[T]
+    "The function."
+
+    args: tuple[typing.Any, ...] = ()
+    "Positional arguments, `Thunk`s are deps."
+
+    kwargs: dict[str, typing.Any] = dcls.field(default_factory=dict)
+    "Keyword arguments, `Thunk`s are deps."
+
+    @typing.override
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.op.sync()
+
+    @typing.override
+    def execute(self) -> T:
+        """
+        Evaluate the deps, then call `op`.
+        """
+
+        is_op = lambda obj: isinstance(obj, Thunk)
+        args, kwargs = tree_map_only(
+            Thunk, lambda t: t(), (self.args, self.kwargs), is_leaf=is_op
+        )
+        return self.op(*args, **kwargs)
+
+
 class EffectMixin:
     "Marks a `Thunk` returning nothing, run for its effect (rendered as a statement by `codes`)."
 
@@ -222,6 +317,9 @@ class _FieldOps:
 
 
 def _leaf_key(leaf: typing.Any) -> typing.Any:
+    if isinstance(leaf, Op):
+        return leaf.key()
+
     if isinstance(leaf, torch.Tensor):
         return UnhashableKey(leaf)
 

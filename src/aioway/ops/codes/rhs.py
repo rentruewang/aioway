@@ -12,10 +12,10 @@ import typing
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
-from aioway.ops.funcs import FuncInputThunk
-from aioway.ops.gathers import GatherThunk
-from aioway.ops.ops import EffectMixin, Thunk
-from aioway.ops.thunks import CallThunk, ModuleCallThunk
+from aioway.ops.funcs import FuncInputOp
+from aioway.ops.gathers import GatherOp
+from aioway.ops.ops import EffectMixin, Op, OpThunk, Thunk
+from aioway.ops.thunks import CallOp, ModuleCallThunk
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
@@ -41,7 +41,7 @@ class RhsItem(typing.NamedTuple):
 
 def _fcall(func_name: str, it: RhsItem) -> str:
     "`func(...)`, for ops that are a single call."
-    assert isinstance(it.op, CallThunk)
+    assert isinstance(it.op, OpThunk | ModuleCallThunk)
     args = tree_map_only(Thunk, it.vars.__getitem__, it.op.args)
     kwargs = tree_map_only(Thunk, it.vars.__getitem__, it.op.kwargs)
     return render_fcall(func_name, *args, **kwargs)
@@ -51,7 +51,12 @@ def _is_module_op(it: RhsItem) -> bool:
     return isinstance(it.op, ModuleCallThunk) and it.members is not None
 
 
-# Modules first, `ModuleCallThunk` is a `CallThunk`.
+def _op(it: RhsItem) -> Op | None:
+    "The `Op` of `it.op`, `None` if it's not an `OpThunk`."
+    return it.op.op if isinstance(it.op, OpThunk) else None
+
+
+# Modules first.
 @RHS_RULES.register(_is_module_op)
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
@@ -59,11 +64,11 @@ def _module_rhs(it: RhsItem) -> str:
     return _fcall("self." + it.members.get_or_name(it.op.net), it)
 
 
-@RHS_RULES.register(lambda it: isinstance(it.op, CallThunk))
+@RHS_RULES.register(lambda it: isinstance(_op(it), CallOp))
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
-    assert isinstance(it.op, CallThunk)
-    return _fcall(render_torch_func_name(it.op.func), it)
+    assert isinstance(op := _op(it), CallOp)
+    return _fcall(render_torch_func_name(op.func), it)
 
 
 def _ref(op: Thunk, it: RhsItem) -> str:
@@ -71,16 +76,16 @@ def _ref(op: Thunk, it: RhsItem) -> str:
     return "None" if isinstance(op, EffectMixin) else it.vars[op]
 
 
-@RHS_RULES.register(lambda it: isinstance(it.op, GatherThunk))
+@RHS_RULES.register(lambda it: isinstance(_op(it), GatherOp))
 def _gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
-    assert isinstance(it.op, GatherThunk)
-    names = [_ref(o, it) for o in it.op.ops]
+    assert isinstance(it.op, OpThunk)
+    names = [_ref(o, it) for o in it.op.args]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
 
 def _is_input(it: RhsItem) -> bool:
-    return isinstance(it.op, FuncInputThunk)
+    return isinstance(_op(it), FuncInputOp)
 
 
 # E.g. the output is an input.

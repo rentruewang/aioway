@@ -7,10 +7,9 @@ import pytest
 import torch
 from torch import testing as tt
 
-from aioway._signs import call_param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
-from aioway.ops import CallThunk, FuncInputThunk, GatherThunk, OpFunc
+from aioway.ops import CallOp, GatherOp, OpFunc, Thunk, func_input
 from aioway.t import NotNullTSpec
 
 
@@ -34,13 +33,13 @@ class _Tensors(IdxDset):
         return NotNullTSpec()
 
 
-def _inp(name: str) -> FuncInputThunk:
-    return FuncInputThunk(param=call_param(name), tspec=NotNullTSpec())
+def _inp(name: str) -> Thunk:
+    return func_input(name, NotNullTSpec())
 
 
 @pytest.fixture
 def func() -> OpFunc:
-    return OpFunc(CallThunk(torch.add, (_inp("a"), _inp("b")), {}), "add")
+    return OpFunc(CallOp(torch.add).thunk(_inp("a"), _inp("b")), "add")
 
 
 @pytest.fixture
@@ -97,7 +96,7 @@ def test_bad_args_raise(add: Cmd):
 
 
 def test_gather_output():
-    pair = op_cmd(OpFunc(GatherThunk((_inp("a"), _inp("b"))), "pair"))
+    pair = op_cmd(OpFunc(GatherOp().thunk(_inp("a"), _inp("b")), "pair"))
     a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
     tt.assert_close(a, torch.tensor([0.0, 2.0]))
     tt.assert_close(b, torch.zeros(2))
@@ -113,7 +112,7 @@ class TestMaterialize:
 
     def test_container(self):
         # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
-        frexp = op_cmd(OpFunc(CallThunk(torch.frexp, (_inp("a"),), {}), "frexp"))
+        frexp = op_cmd(OpFunc(CallOp(torch.frexp).thunk(_inp("a")), "frexp"))
         lazy = frexp(_arange(5))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([0, 3, 4])
@@ -129,7 +128,7 @@ class TestMaterialize:
         tt.assert_close(eager[-1], lazy[6])
 
     def test_gather(self):
-        pair = op_cmd(OpFunc(GatherThunk((_inp("a"), _inp("b"))), "pair"))
+        pair = op_cmd(OpFunc(GatherOp().thunk(_inp("a"), _inp("b")), "pair"))
         lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])

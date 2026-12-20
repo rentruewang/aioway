@@ -4,17 +4,16 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway._signs import call_param
 from aioway.ops import (
     RHS_RULES,
     BackwardThunk,
-    CallThunk,
+    CallOp,
     ClipGradNormThunk,
-    FuncInputThunk,
     RhsItem,
     StepThunk,
     TrainStepThunk,
     VarName,
+    func_input,
 )
 from aioway.t import NotNullTSpec
 
@@ -22,9 +21,7 @@ from aioway.t import NotNullTSpec
 def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
-    loss = CallThunk(
-        torch.sum, (FuncInputThunk(param=call_param("x"), tspec=NotNullTSpec()),), {}
-    )
+    loss = CallOp(torch.sum).thunk(func_input("x", NotNullTSpec()))
     backward = BackwardThunk(loss, net)
     return loss, [
         backward,

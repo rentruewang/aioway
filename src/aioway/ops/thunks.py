@@ -11,36 +11,19 @@ from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
 
 from ._utils import exec_nested_ops
-from .ops import Thunk
+from .ops import Op, Thunk
 
-__all__ = ["CallThunk", "ModuleCallThunk", "ModuleThunk", "nn_forward_sign"]
+__all__ = ["CallOp", "ModuleCallThunk", "ModuleThunk", "nn_forward_sign"]
 
 
-class CallThunk[F: cabc.Callable](Thunk):
-    """
-    The base class denoting a function call.
-    """
+class CallOp[F: cabc.Callable](Op):
+    "Calls `func`."
 
-    func: F
-    """
-    The function that the module stores.
-    """
+    def __init__(self, func: F) -> None:
+        super().__init__()
+        self.func = func
 
-    args: tuple[typing.Any, ...]
-    """
-    The arguments tuple.
-    """
-
-    kwargs: dict[str, typing.Any]
-    """
-    The mapping storing kwargs.
-    """
-
-    @typing.override
-    def execute(self):
-        args = exec_nested_ops(self.args)
-        kwargs = exec_nested_ops(self.kwargs)
-
+    def forward(self, *args, **kwargs):
         return self.func(*args, **kwargs)
 
     @property
@@ -66,13 +49,26 @@ class ModuleThunk(Thunk[typing.Any], abc.ABC):
         return self.net.parameters()
 
 
-class ModuleCallThunk(CallThunk[nn.Module], ModuleThunk):
+class ModuleCallThunk(ModuleThunk):
     """
-    The `nn.Module` version of `CallThunk`.
+    Calls an `nn.Module`.
     """
 
     func: nn.Module
     "The `nn.Module` held by the expression."
+
+    args: tuple[typing.Any, ...]
+    "The arguments tuple."
+
+    kwargs: dict[str, typing.Any]
+    "The mapping storing kwargs."
+
+    @typing.override
+    def execute(self):
+        args = exec_nested_ops(self.args)
+        kwargs = exec_nested_ops(self.kwargs)
+
+        return self.func(*args, **kwargs)
 
     @property
     def sign(self) -> CallSign:

@@ -19,10 +19,8 @@ import rich
 import torch
 from rich import pretty
 
-from aioway._signs import call_param
-
 # %%
-from aioway.ops import CallThunk, FuncInputThunk, OpFunc
+from aioway.ops import CallOp, OpFunc, func_input
 from aioway.t import tensor_tspec
 
 pretty.install()
@@ -38,13 +36,13 @@ pretty.install()
 # step 3: activated = relu(difference)
 
 # %%
-x = FuncInputThunk(param=call_param("x"), tspec=tensor_tspec())
-y = FuncInputThunk(param=call_param("y"), tspec=tensor_tspec())
+x = func_input("x", tensor_tspec())
+y = func_input("y", tensor_tspec())
 
-summed = CallThunk(func=torch.add, args=(x, y), kwargs={})
-product = CallThunk(func=torch.mul, args=(summed, x), kwargs={})
-difference = CallThunk(func=torch.sub, args=(product, summed), kwargs={})
-activated = CallThunk(func=torch.relu, args=(difference,), kwargs={})
+summed = CallOp(torch.add).thunk(x, y)
+product = CallOp(torch.mul).thunk(summed, x)
+difference = CallOp(torch.sub).thunk(product, summed)
+activated = CallOp(torch.relu).thunk(difference)
 
 func = OpFunc(activated)
 
@@ -80,12 +78,12 @@ from aioway.ops import ModuleCallThunk, render_op_module
 linear = nn.Linear(3, 3)
 norm = nn.LayerNorm(3)
 
-x = FuncInputThunk(param=call_param("x"), tspec=tensor_tspec())
-y = FuncInputThunk(param=call_param("y"), tspec=tensor_tspec())
+x = func_input("x", tensor_tspec())
+y = func_input("y", tensor_tspec())
 
 hidden = ModuleCallThunk(func=linear, args=(x,), kwargs={})
-activated = CallThunk(func=torch.relu, args=(hidden,), kwargs={})
-summed = CallThunk(func=torch.add, args=(activated, y), kwargs={})
+activated = CallOp(torch.relu).thunk(hidden)
+summed = CallOp(torch.add).thunk(activated, y)
 normed = ModuleCallThunk(func=norm, args=(summed,), kwargs={})
 out = ModuleCallThunk(func=linear, args=(normed,), kwargs={})
 
