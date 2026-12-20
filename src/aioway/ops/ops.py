@@ -288,8 +288,7 @@ class _FieldOps:
         "The `Thunk`s nested in `value`, found by pytree."
 
         def leaves():
-            is_op = lambda f: isinstance(f, Thunk)
-            for leaf in tree_leaves(self.value, is_leaf=is_op):
+            for leaf in tree_leaves(self.value, is_leaf=lambda f: isinstance(f, Thunk)):
                 if isinstance(leaf, Thunk):
                     yield leaf
 
