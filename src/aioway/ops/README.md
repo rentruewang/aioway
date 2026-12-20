@@ -42,7 +42,7 @@ Use `disable_tspec_checks` to execute without them.
 
 # Effects
 
-A `Thunk` is an effect if `is_effect` (changes state, e.g. params): never pure.
+Effect `Thunk`s (`EffectMixin`) return nothing and change state, e.g. params.
 `sync()` are the tensors it uses in place (not deps; module `Thunk`s: their params).
 Each `Thunk` gets a `__stamp__` (build order). `DagOpExec` runs `Thunk`s sharing a `sync` tensor
 in stamp order, so a `Thunk` built after an optimizer step sees the new weights.

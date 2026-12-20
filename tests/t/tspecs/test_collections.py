@@ -1,15 +1,12 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import typing
-from collections import abc as cabc
 
 import pytest
 import torch
 
-from aioway.ops import GatherThunk, TensorThunk, Thunk
+from aioway.ops import GatherThunk, TensorThunk
 from aioway.t import (
     TupleTSpec,
-    UnitTSpec,
     dict_tspec,
     float_tensor_tspec,
     int_tensor_tspec,
@@ -59,24 +56,6 @@ def test_dict_bad(obj):
     assert obj not in dict_tspec({"a": F}, optional={"b": I})
 
 
-class Noop(Thunk):
-    @property
-    def __required_tspecs__(self) -> cabc.Sequence[typing.Any]:
-        return []
-
-    @property
-    def is_effect(self) -> bool:
-        return True
-
-    def _infer_tspec(self) -> UnitTSpec:
-        return UnitTSpec()
-
-    def execute(self) -> None:
-        return None
-
-
 def test_gather():
     pure = TensorThunk(torch.rand(2))
     assert isinstance(GatherThunk((pure, pure)).__tspec__, TupleTSpec)
-    assert GatherThunk((pure, pure)).__pure__
-    assert not GatherThunk((pure, Noop())).__pure__

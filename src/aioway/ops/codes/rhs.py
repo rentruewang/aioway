@@ -14,7 +14,7 @@ from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
 from aioway.ops.funcs import FuncInputThunk
 from aioway.ops.gathers import GatherThunk
-from aioway.ops.ops import Thunk, is_effect
+from aioway.ops.ops import EffectMixin, Thunk
 from aioway.ops.thunks import CallThunk, ModuleCallThunk
 from aioway.t import render_torch_func_name
 
@@ -68,7 +68,7 @@ def _call_rhs(it: RhsItem) -> str:
 
 def _ref(op: Thunk, it: RhsItem) -> str:
     "The name of `op`, effects are `None` (no LHS, so not named)."
-    return "None" if is_effect(op) else it.vars[op]
+    return "None" if isinstance(op, EffectMixin) else it.vars[op]
 
 
 @RHS_RULES.register(lambda it: isinstance(it.op, GatherThunk))
@@ -127,7 +127,7 @@ def _step_rhs(it: RhsItem) -> str:
     return f"self.{it.members.get_or_name(it.op.optimizer)}.step()"
 
 
-@RHS_RULES.register(lambda it: is_effect(it.op))
+@RHS_RULES.register(lambda it: isinstance(it.op, EffectMixin))
 def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
     deps = [_ref(d, it) for d in it.op.__deps__]

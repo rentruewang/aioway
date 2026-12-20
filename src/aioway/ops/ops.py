@@ -17,7 +17,7 @@ lazy from .execs import executor
 
 __all__ = [
     "Thunk",
-    "is_effect",
+    "EffectMixin",
     "OpTSpecMismatch",
     "OpReplacer",
 ]
@@ -108,19 +108,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
 
         return ()
 
-    @property
-    def is_effect(self) -> bool:
-        "Changes state (e.g. params), so never cached / skipped. Default: pure."
-
-        return False
-
-    @functools.cached_property
-    @typing.final
-    def __pure__(self) -> bool:
-        "Not an effect here, and all deps are pure."
-
-        return not is_effect(self) and all(dep.__pure__ for dep in self.__deps__)
-
     def _static_check_tspec(self) -> None:
         """
         Check `__deps__` and `__required_tspecs__` have the same length.
@@ -201,10 +188,8 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         yield from visit(self)
 
 
-def is_effect(op: Thunk) -> bool:
-    "`op` itself is an effect, not just downstream of one."
-
-    return op.is_effect
+class EffectMixin:
+    "Marks a `Thunk` returning nothing, run for its effect (rendered as a statement by `codes`)."
 
 
 @dcls.dataclass(frozen=True)
