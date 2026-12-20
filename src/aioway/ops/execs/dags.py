@@ -115,7 +115,7 @@ class DagSchedule(typing.Protocol):
 
 
 def _topo_sort(op: Thunk) -> list[Thunk]:
-    "The `Thunk`s under `op` (inclusive), each once, dependencies first."
+    "The `Thunk`s under `op` (inclusive), each once, dependencies (and earlier `sync` users) first."
 
     # Collect `Thunk`s, each once.
     ops: set[Thunk] = set()
@@ -133,12 +133,15 @@ def _topo_sort(op: Thunk) -> list[Thunk]:
     # Build the dependency graph.
     graph = {node: list(node.__deps__) for node in ops}
 
-    # Extra run order: `before` runs before `after`.
-    for node in ops:
-        if (order := node.__order__()) is NotImplemented:
-            continue
-        for before, after in order:
-            graph[after].append(before)
+    # If a new tensor in `sync` is already seen in `last`: add an edge.
+    last: dict[int, Thunk] = {}
+    for node in sorted(ops, key=lambda n: n.__stamp__):
+
+        for tensor_id in {id(t) for t in node.sync()}:
+            if tensor_id in last:
+                graph[node].append(last[tensor_id])
+
+            last[tensor_id] = node
 
     # Sort.
     return list(graphlib.TopologicalSorter(graph).static_order())
@@ -148,6 +151,8 @@ def _topo_sort(op: Thunk) -> list[Thunk]:
 class DagOpExec(OpExec):
     """
     Executes the DAG under a `Thunk` in the order given by `schedule`.
+    The default schedule also orders `Thunk`s sharing a `sync` tensor by build order (`__stamp__`),
+    other executors run deps on demand and do not.
 
     Each `Thunk.execute` is called exactly once, in order.
 

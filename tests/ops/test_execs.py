@@ -14,10 +14,13 @@ from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
     FuncInputThunk,
+    GatherThunk,
     LazyCacheOpExec,
     ModuleCallThunk,
     OpFunc,
+    TensorThunk,
     Thunk,
+    TrainStepThunk,
     TSpecCheckOpExec,
     ValueThunk,
     direct_op_exec,
@@ -25,6 +28,7 @@ from aioway.ops import (
     set_executor,
 )
 from aioway.ops._utils import exec_nested_ops
+from aioway.ops.layers import LinearThunk, SameShapeLossThunk
 from aioway.t import AnyTSpec, TSpec, float_tensor_tspec, int_tensor_tspec
 
 _DEFAULT_EXEC = executor()
@@ -156,6 +160,32 @@ def test_dag_error_cleans_up():
         op()
 
     assert len(dag._results) == 0
+
+
+def test_dag_build_order():
+    model = nn.Linear(2, 1)
+    x, x2 = torch.randn(4, 2), torch.randn(4, 2)
+    loss = SameShapeLossThunk(
+        nn.MSELoss(), LinearThunk(model, TensorThunk(x)), TensorThunk(torch.zeros(4, 1))
+    )
+
+    # Built before / after the step: they see the old / new weights.
+    before = LinearThunk(model, TensorThunk(x2))
+    step = TrainStepThunk(loss, model, torch.optim.SGD(model.parameters(), lr=1.0))
+    after = LinearThunk(model, TensorThunk(x2.clone()))
+
+    with torch.no_grad():
+        old = model(x2)
+
+    with set_executor(DagOpExec()):
+        got_after, _, got_before = GatherThunk((after, step, before))()
+
+    with torch.no_grad():
+        new = model(x2)
+
+    tt.assert_close(got_before, old)
+    tt.assert_close(got_after, new)
+    assert not torch.allclose(old, new)
 
 
 def inp(name: str) -> FuncInputThunk:

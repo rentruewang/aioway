@@ -141,7 +141,8 @@ def _replace_first_input(score: ScoreThunk, op: Thunk) -> ScoreThunk:
 
     fields = dcls.fields(score)
     first = next(f.name for f in fields if isinstance(getattr(score, f.name), Thunk))
-    return dcls.replace(score, **{first: op})
+    changes: dict[str, typing.Any] = {first: op}
+    return dcls.replace(score, **changes)
 
 
 class TestLoss:

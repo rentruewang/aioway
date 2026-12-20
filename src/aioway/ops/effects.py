@@ -11,12 +11,12 @@ from torch.nn import utils as nn_utils
 
 from aioway.t import TSpec, UnitTSpec, tensor_tspec
 
-from .ops import Thunk
+from .ops import EffectMixin, Thunk
 
 __all__ = ["BackwardThunk", "ClipGradNormThunk", "StepThunk", "TrainStepThunk"]
 
 
-class BackwardThunk(Thunk):
+class BackwardThunk(EffectMixin, Thunk):
     """
     Set `module`'s parameter grads to `None`, then backward from `loss`.
     """
@@ -33,8 +33,8 @@ class BackwardThunk(Thunk):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -45,7 +45,7 @@ class BackwardThunk(Thunk):
         _backward(self.loss(), self.module)
 
 
-class ClipGradNormThunk(Thunk):
+class ClipGradNormThunk(EffectMixin, Thunk):
     """
     Clip `module`'s gradient norm to `max_norm`, after `backward`.
     """
@@ -65,8 +65,8 @@ class ClipGradNormThunk(Thunk):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -78,7 +78,7 @@ class ClipGradNormThunk(Thunk):
         nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
 
 
-class StepThunk(Thunk):
+class StepThunk(EffectMixin, Thunk):
     """
     Step the optimizer, after `backward`.
     """
@@ -95,8 +95,8 @@ class StepThunk(Thunk):
         return [UnitTSpec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return (p for g in self.optimizer.param_groups for p in g["params"])
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -108,7 +108,7 @@ class StepThunk(Thunk):
         self.optimizer.step()
 
 
-class TrainStepThunk(Thunk):
+class TrainStepThunk(EffectMixin, Thunk):
     """
     One training step on a batch: `BackwardThunk` then `StepThunk`, fused.
     """
@@ -128,8 +128,8 @@ class TrainStepThunk(Thunk):
         return [tensor_tspec()]
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Thunk, Thunk], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        return self.module.parameters()
 
     @typing.override
     def _infer_tspec(self) -> TSpec:
@@ -146,9 +146,3 @@ def _backward(loss: torch.Tensor, module: nn.Module) -> None:
         param.grad = None
 
     loss.backward()
-
-
-def _chain(deps: tuple[Thunk, ...]) -> tuple[tuple[Thunk, Thunk], ...]:
-    "Deps run in order."
-
-    return tuple(zip(deps, deps[1:]))

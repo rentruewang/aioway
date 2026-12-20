@@ -39,3 +39,11 @@ No static check (no subtyping), requirements are checked on run time, in 2 passe
 
 `TSpecCheckOpExec` does both, and is the default executor.
 Use `disable_tspec_checks` to execute without them.
+
+# Effects
+
+Effect `Thunk`s (`EffectMixin`) return nothing and change state, e.g. params.
+`sync()` are the tensors it uses in place (not deps; module `Thunk`s: their params).
+Each `Thunk` gets a `__stamp__` (build order). `DagOpExec` runs `Thunk`s sharing a `sync` tensor
+in stamp order, so a `Thunk` built after an optimizer step sees the new weights.
+Other executors run deps on demand and only follow data dependencies.
