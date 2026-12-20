@@ -4,7 +4,6 @@
 
 import dataclasses as dcls
 import typing
-from collections import abc as cabc
 
 import torch
 from torch import nn
