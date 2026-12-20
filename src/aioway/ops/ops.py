@@ -18,6 +18,9 @@ lazy from .execs import executor
 
 __all__ = [
     "Op",
+    "ValueOp",
+    "ConstOp",
+    "tensor_op",
     "Thunk",
     "OpThunk",
     "EffectMixin",
@@ -66,6 +69,33 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
         """
 
         return self.parameters()
+
+
+class ValueOp[T = object](Op[T]):
+    "Returns its input `value`, a `typ`."
+
+    def __init__(self, typ: type[T] = object) -> None:
+        super().__init__()
+        self.typ = typ
+
+    def forward(self, value: T) -> T:
+        assert isinstance(value, self.typ), type(value)
+        return value
+
+
+class ConstOp[T = object](Op[T]):
+    "Returns `value`, a constant."
+
+    def __init__(self, value: T) -> None:
+        super().__init__()
+        self.value = value
+
+    def forward(self) -> T:
+        return self.value
+
+
+def tensor_op() -> ValueOp[torch.Tensor]:
+    return ValueOp(torch.Tensor)
 
 
 _STAMPS = itertools.count()

@@ -5,7 +5,7 @@ import torch
 from torch import nn, optim
 from torch import testing as tt
 
-from aioway.ops import BackwardThunk, CallThunk, StepThunk, TensorThunk, TrainStepThunk
+from aioway.ops import BackwardThunk, CallThunk, StepThunk, TrainStepThunk, tensor_op
 
 
 @pytest.fixture
@@ -14,7 +14,7 @@ def model():
 
 
 def loss_of(model: nn.Module) -> CallThunk:
-    x = TensorThunk(torch.rand(4, 3))
+    x = tensor_op().thunk(torch.rand(4, 3))
     return CallThunk(lambda x: model(x).pow(2).sum(), (x,), {})
 
 

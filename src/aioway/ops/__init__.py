@@ -10,4 +10,3 @@ from .layers import *
 from .ops import *
 from .scores import *
 from .thunks import *
-from .vars import *
