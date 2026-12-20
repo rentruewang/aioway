@@ -203,7 +203,7 @@ class _FunctionRenderer:
 
     @property
     def instrs(self) -> list[Thunk]:
-        "The ops rendered as statements, all but the inputs. The output (last) always is."
+        "The ops rendered as statements, all but the inputs. Includes outputs."
         return [
             op for op in self.ops if not is_func_input_thunk(op) or op is self.outputs
         ]
