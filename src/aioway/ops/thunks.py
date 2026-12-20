@@ -17,7 +17,7 @@ __all__ = [
     "call_op",
     "call_thunk",
     "is_module_thunk",
-    "module_op",
+    "module_op_of",
 ]
 
 
@@ -104,7 +104,7 @@ def is_module_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
     return isinstance(thunk, OpThunk) and isinstance(thunk.op, ModuleOp)
 
 
-def module_op(thunk: Thunk) -> ModuleOp:
+def module_op_of(thunk: Thunk) -> ModuleOp:
     "The `ModuleOp` that `thunk` applies."
 
     if isinstance(thunk, OpThunk) and isinstance(thunk.op, ModuleOp):

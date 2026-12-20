@@ -7,7 +7,7 @@ import dataclasses as dcls
 import torch
 from torch import nn
 
-from aioway.ops import OpThunk, Thunk, is_module_thunk, module_op
+from aioway.ops import OpThunk, Thunk, is_module_thunk, module_op_of
 
 from .rewrites import Rewrite
 
@@ -46,7 +46,7 @@ class NetMorphLinearOpDeeper(Rewrite):
         "The deeper replacement of the chain's last `Thunk`."
 
         first, *middle, last = chain
-        inserted = identity_init_linear(module_op(first).func)
+        inserted = identity_init_linear(module_op_of(first).func)
 
         # Stack the identity and the middles again on the kept part.
         [x] = last.__deps__
@@ -76,7 +76,7 @@ class _TypeChain:
         op = end
 
         for typ in reversed(self.pattern):
-            if not is_module_thunk(op) or not isinstance(module_op(op).func, typ):
+            if not is_module_thunk(op) or not isinstance(module_op_of(op).func, typ):
                 return None
 
             deps = op.__deps__
@@ -97,7 +97,7 @@ def _rebase(op: Thunk, dep: Thunk) -> Thunk:
 
 def _with_module(op: OpThunk, module: nn.Module) -> OpThunk:
     "`op` with its module replaced by `module`."
-    return dcls.replace(op, op=type(module_op(op))(module))
+    return dcls.replace(op, op=type(module_op_of(op))(module))
 
 
 @torch.no_grad()

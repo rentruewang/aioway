@@ -14,7 +14,7 @@ from aioway.ops import (
     call_thunk,
     is_module_thunk,
     is_value_thunk,
-    module_op,
+    module_op_of,
     tensor_thunk,
     wrap_nn_op,
 )
@@ -41,7 +41,7 @@ def add(left: Thunk, right: Thunk) -> OpThunk:
 
 
 def types(op: Thunk) -> list[type[nn.Module]]:
-    return [type(module_op(o).func) for o in op.post_order() if is_module_thunk(o)]
+    return [type(module_op_of(o).func) for o in op.post_order() if is_module_thunk(o)]
 
 
 def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
@@ -96,7 +96,9 @@ def test_rewrite_inside_chain():
         nn.Tanh,
     ]
 
-    inserted = [module_op(o).func for o in result.post_order() if is_module_thunk(o)][3]
+    inserted = [
+        module_op_of(o).func for o in result.post_order() if is_module_thunk(o)
+    ][3]
     assert (inserted.in_features, inserted.out_features) == (8, 8)
 
 

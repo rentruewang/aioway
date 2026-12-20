@@ -15,7 +15,7 @@ from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
 from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
 from aioway.ops.ops import EffectMixin, OpThunk, Thunk
-from aioway.ops.thunks import CallOp, ModuleOp, module_op
+from aioway.ops.thunks import CallOp, ModuleOp, module_op_of
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
@@ -61,7 +61,7 @@ def _is_module_op(it: RhsItem) -> bool:
 def _module_rhs(it: RhsItem) -> str:
     "`self.<module>(...)`."
     assert it.members is not None
-    return _fcall("self." + it.members.get_or_name(module_op(it.op).func), it)
+    return _fcall("self." + it.members.get_or_name(module_op_of(it.op).func), it)
 
 
 @RHS_RULES.register(lambda it: _applies(it.op, CallOp))
