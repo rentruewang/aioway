@@ -14,6 +14,7 @@ __all__ = [
     "CallOp",
     "ModuleOp",
     "nn_forward_sign",
+    "call_op",
     "call_thunk",
     "is_module_thunk",
     "module_op",
@@ -73,6 +74,20 @@ def _nn_module_sign(module: cabc.Callable) -> CallSign:
 # Utilities ====
 
 
+def call_op(func: cabc.Callable) -> Op:
+    """
+    Dispatch the given callable function into an `Op`.
+    """
+
+    if isinstance(func, nn.Module):
+        return ModuleOp(func)
+
+    if callable(func):
+        return CallOp(func)
+
+    raise TypeError(f"The given {func=} should be callable.")
+
+
 def call_thunk(
     func: cabc.Callable,
     args: tuple[typing.Any, ...] = (),
@@ -80,7 +95,7 @@ def call_thunk(
 ) -> OpThunk:
     "`func` called on `args` / `kwargs`, as a `Thunk`. A `ModuleOp` if `func` is an `nn.Module`."
 
-    op = ModuleOp(func) if isinstance(func, nn.Module) else CallOp(func)
+    op = call_op(func)
     return op.thunk(*args, **(kwargs or {}))
 
 
