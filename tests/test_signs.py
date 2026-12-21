@@ -17,7 +17,7 @@ from aioway._pytrees import (
     tree_unflatten,
 )
 from aioway._signs import (
-    CallBoundArgs,
+    CallBndArgs,
     CallParam,
     CallSign,
     ParamKind,
@@ -25,7 +25,7 @@ from aioway._signs import (
     call_sign_from_callable,
     call_sign_from_names,
 )
-from aioway._signs.tspecs import TSpecBoundArgs, tspec_param, tspec_sign
+from aioway._signs.tspecs import TSpecBndArgs, tspec_param, tspec_sign
 from aioway.ops import nn_forward_sign
 from aioway.t import AnyTSpec, tensor_tspec
 
@@ -176,15 +176,15 @@ class TestSign:
         assert kwargs.is_var_keyword
 
 
-class TestBoundArgs:
+class TestBndArgs:
 
     @pytest.fixture(scope="class")
     @classmethod
     def bound(cls, greet: CallSign):
         return greet.bind("bob", "hey", 1, 2, loud=True, extra=3)
 
-    def test_bind(self, bound: CallBoundArgs):
-        assert isinstance(bound, CallBoundArgs)
+    def test_bind(self, bound: CallBndArgs):
+        assert isinstance(bound, CallBndArgs)
         assert isinstance(bound.to_inspect(), inspect.BoundArguments)
         assert bound.arguments == {
             "name": "bob",
@@ -206,26 +206,26 @@ class TestBoundArgs:
         }
         assert greet.apply("bob") == bound.arguments
 
-    def test_args_kwargs(self, bound: CallBoundArgs):
+    def test_args_kwargs(self, bound: CallBndArgs):
         assert bound.args == ("bob", "hey", 1, 2)
         assert bound.kwargs == {"loud": True, "extra": 3}
         assert _greet(*bound.args, **bound.kwargs) == "hey bob"
 
-    def test_sign(self, greet: CallSign, bound: CallBoundArgs):
+    def test_sign(self, greet: CallSign, bound: CallBndArgs):
         assert isinstance(bound.sign, CallSign)
         assert bound.sign == greet
         assert bound.sign.to_inspect() == greet.to_inspect()
 
-        # Binding the same call through `.sign` gives back the same `CallBoundArgs`.
+        # Binding the same call through `.sign` gives back the same `CallBndArgs`.
         assert bound.sign.bind(*bound.args, **bound.kwargs) == bound
 
-    def test_mapping_like(self, bound: CallBoundArgs):
+    def test_mapping_like(self, bound: CallBndArgs):
         assert len(bound) == 5
         assert list(bound.keys()) == ["name", "greeting", "args", "loud", "kwargs"]
         assert bound["name"] == "bob"
         assert {name: bound[name] for name in bound.keys()} == bound.arguments
 
-    def test_eq(self, greet: CallSign, bound: CallBoundArgs):
+    def test_eq(self, greet: CallSign, bound: CallBndArgs):
         assert bound == greet.bind("bob", "hey", 1, 2, loud=True, extra=3)
         assert bound == bound.to_inspect()
         assert bound.to_inspect() == bound
@@ -233,7 +233,7 @@ class TestBoundArgs:
         assert bound != greet.bind("bob")
         assert bound != "whatev"
 
-    def test_repr_str(self, bound: CallBoundArgs):
+    def test_repr_str(self, bound: CallBndArgs):
         assert repr(bound) == repr(bound.to_inspect())
         assert str(bound) == str(bound.to_inspect())
 
@@ -244,18 +244,18 @@ class TestBoundArgs:
         assert [id(t) for t in bound.tensors] == [id(a), id(b)]
         assert bound.tensors == bound.tensors
 
-    def test_tree_flatten(self, greet: CallSign, bound: CallBoundArgs):
+    def test_tree_flatten(self, greet: CallSign, bound: CallBndArgs):
         leaves, spec = tree_flatten(bound)
 
         # The `*args` tuple and the `**kwargs` dict are flattened as well.
         assert leaves == ["bob", "hey", 1, 2, True, 3]
 
         rebuilt = tree_unflatten(leaves, spec)
-        assert isinstance(rebuilt, CallBoundArgs)
+        assert isinstance(rebuilt, CallBndArgs)
         assert rebuilt == bound
         assert rebuilt.sign == greet
 
-    def test_tree_flatten_with_path(self, bound: CallBoundArgs):
+    def test_tree_flatten_with_path(self, bound: CallBndArgs):
         flat, _ = tree_flatten_with_path(bound)
 
         assert [keystr(path) for path, _ in flat] == [
@@ -271,7 +271,7 @@ class TestBoundArgs:
         bound = add.bind(torch.ones(2), b=torch.ones(2))
         doubled = tree_map(lambda t: t * 2, bound)
 
-        assert isinstance(doubled, CallBoundArgs)
+        assert isinstance(doubled, CallBndArgs)
         assert doubled.sign == add
         assert torch.equal(_add(*doubled.args, **doubled.kwargs), torch.full([2], 4.0))
 
@@ -295,7 +295,7 @@ class TestBoundArgs:
         assert applied is not bound
         assert applied.arguments == greet.apply("bob")
 
-    def test_ne_dict(self, bound: CallBoundArgs):
+    def test_ne_dict(self, bound: CallBndArgs):
         assert bound != {"name": "bob", "greeting": "bye"}
 
     def test_tensors_nested(self, greet: CallSign):
@@ -317,27 +317,27 @@ class TestBoundArgs:
         with pytest.raises(TypeError):
             greet.bind(name="bob", greeting="yo")
 
-        bound = CallBoundArgs(greet, frozendict({"greeting": "yo", "name": "bob"}))
+        bound = CallBndArgs(greet, frozendict({"greeting": "yo", "name": "bob"}))
 
         assert list(bound.keys()) == ["name", "greeting"]  # signature order
         assert _greet(*bound.args, **bound.kwargs) == "yo bob"
 
         with pytest.raises(TypeError):
-            CallBoundArgs(greet, frozendict({"nope": 1}))
+            CallBndArgs(greet, frozendict({"nope": 1}))
 
     def test_from_iters(self):
         a, b = torch.ones(1), torch.zeros(1)
-        bound = CallBoundArgs.from_iters(iter([a, b]))
+        bound = CallBndArgs.from_iters(iter([a, b]))
 
         assert list(bound.keys()) == ["t0", "t1"]
         assert bound["t0"] is a and bound["t1"] is b
 
         prefix_x = lambda i: f"x{i}"
-        assert list(CallBoundArgs.from_iters([a], key_func=prefix_x).keys()) == ["x0"]
+        assert list(CallBndArgs.from_iters([a], key_func=prefix_x).keys()) == ["x0"]
 
     def test_from_dict(self):
         x, y = torch.ones(1), torch.zeros(1)
-        bound = CallBoundArgs.from_dict({"y": y, "x": x})
+        bound = CallBndArgs.from_dict({"y": y, "x": x})
 
         # Parameters follow the mapping's order, not alphabetical.
         assert bound.sign == call_sign_from_names(["y", "x"])
@@ -426,7 +426,7 @@ def test_kinds():
     with pytest.raises(TypeError):
         tspec_param("x", annotation=typ)
 
-    assert isinstance(tspec_sign().bind(), TSpecBoundArgs)
+    assert isinstance(tspec_sign().bind(), TSpecBndArgs)
 
 
 def test_tspec_inspect():

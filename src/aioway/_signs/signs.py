@@ -16,7 +16,7 @@ from aioway._pytrees import MappingKey, PyTreeDictMixin, tree_leaves
 from aioway._utils import is_any_type_hint
 from aioway.t import TSet
 
-__all__ = ["Param", "ParamKind", "Sign", "BoundArgs"]
+__all__ = ["Param", "ParamKind", "Sign", "BndArgs"]
 
 EMPTY: typing.Any = inspect.Parameter.empty
 
@@ -249,7 +249,7 @@ class Sign[A]:
         )
         return dcls.replace(self, param_list=params)
 
-    def bind(self, *args, **kwargs) -> BoundArgs[A]:
+    def bind(self, *args, **kwargs) -> BndArgs[A]:
         """
         Bind the arguments and return a `BoundArguments`.
 
@@ -293,8 +293,8 @@ class Sign[A]:
         )
 
     @classmethod
-    def _bound(cls) -> type[BoundArgs[A]]:
-        return BoundArgs
+    def _bound(cls) -> type[BndArgs[A]]:
+        return BndArgs
 
 
 def _prefix_t(idx: int) -> str:
@@ -302,7 +302,7 @@ def _prefix_t(idx: int) -> str:
 
 
 @dcls.dataclass(frozen=True)
-class BoundArgs[A](PyTreeDictMixin):
+class BndArgs[A](PyTreeDictMixin):
     """
     Our version of `inspect.BoundArguments`.
 
@@ -341,7 +341,7 @@ class BoundArgs[A](PyTreeDictMixin):
                 frozendict(other.arguments),
             )
 
-        if isinstance(other, BoundArgs):
+        if isinstance(other, BndArgs):
             return self.sign == other.sign and self.arguments == other.arguments
 
         if isinstance(other, dict):

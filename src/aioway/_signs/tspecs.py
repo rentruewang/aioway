@@ -9,12 +9,12 @@ from collections import abc as cabc
 
 from aioway.t import TSpec
 
-from .signs import EMPTY, BoundArgs, Param, ParamKind, Sign, check_annots
+from .signs import EMPTY, BndArgs, Param, ParamKind, Sign, check_annots
 
 __all__ = [
     "TSpecParam",
     "TSpecSign",
-    "TSpecBoundArgs",
+    "TSpecBndArgs",
     "tspec_param",
     "tspec_sign",
 ]
@@ -78,12 +78,12 @@ class TSpecSign(Sign["TSpec"]):
 
     @classmethod
     @typing.override
-    def _bound(cls) -> type[TSpecBoundArgs]:
-        return TSpecBoundArgs
+    def _bound(cls) -> type[TSpecBndArgs]:
+        return TSpecBndArgs
 
 
-class TSpecBoundArgs(BoundArgs["TSpec"]):
-    "A `BoundArgs` of a `TSpecSign`."
+class TSpecBndArgs(BndArgs["TSpec"]):
+    "A `BndArgs` of a `TSpecSign`."
 
     SIGN_TYPE = TSpecSign
 

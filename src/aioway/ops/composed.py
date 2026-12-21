@@ -7,7 +7,7 @@ import typing
 from torch import nn
 
 from aioway._signs import (
-    BoundArgs,
+    BndArgs,
     CallParam,
     TSpecSign,
     tspec_param,
@@ -183,7 +183,7 @@ class ThunkOpEnv(OpExec):
     The environment mapping that holds the function's input.
     """
 
-    bounded: BoundArgs
+    bounded: BndArgs
     "The arguments that are bounded."
 
     fallback: OpExec = dcls.field(default_factory=executor)

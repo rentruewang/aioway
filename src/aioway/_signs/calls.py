@@ -12,12 +12,12 @@ from torch.fx import operator_schemas
 from aioway._utils import SeqRuleList, seq_rule_list
 from aioway.t import is_op_overload, is_torch_function
 
-from .signs import EMPTY, BoundArgs, Param, ParamKind, Sign, check_annots
+from .signs import EMPTY, BndArgs, Param, ParamKind, Sign, check_annots
 
 __all__ = [
     "CallParam",
     "CallSign",
-    "CallBoundArgs",
+    "CallBndArgs",
     "call_param",
     "call_sign",
     "call_sign_from_callable",
@@ -46,12 +46,12 @@ class CallSign(Sign[type]):
 
     @classmethod
     @typing.override
-    def _bound(cls) -> type[CallBoundArgs]:
-        return CallBoundArgs
+    def _bound(cls) -> type[CallBndArgs]:
+        return CallBndArgs
 
 
-class CallBoundArgs(BoundArgs[type]):
-    "A `BoundArgs` of a `CallSign`."
+class CallBndArgs(BndArgs[type]):
+    "A `BndArgs` of a `CallSign`."
 
     SIGN_TYPE = CallSign
 
