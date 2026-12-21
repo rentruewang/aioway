@@ -2,5 +2,6 @@
 
 "The utilities for signatures."
 
-from .rules import *
+from .calls import *
 from .signs import *
+from .tspecs import *

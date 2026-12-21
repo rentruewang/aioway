@@ -1,0 +1,65 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+import typing
+
+import pytest
+import torch
+from torch import nn, optim
+
+from aioway.cc.emits import float_list_tspec
+from aioway.io import InputTarget, InputTargetLikeDset
+from aioway.ml import Eval, Fit, Train
+
+
+class _LinearDset(InputTargetLikeDset):
+    "`y = x @ w`, something a linear layer can learn."
+
+    def __init__(self) -> None:
+        self._x = torch.randn(256, 4)
+        self._y = self._x @ torch.randn(4, 1)
+
+    def __len__(self) -> int:
+        return len(self._x)
+
+    def __getitem__(self, idx):
+        return InputTarget(input=self._x[idx], target=self._y[idx])
+
+    @typing.no_type_check
+    def __getitems__(self, idx):
+        return InputTarget(input=self._x[idx], target=self._y[idx])
+
+    @property
+    def input_tspec(self):
+        return float_list_tspec(4)
+
+    @property
+    def target_tspec(self):
+        return float_list_tspec(1)
+
+    @property
+    def collate_fn(self):
+        return lambda x: x
+
+
+def _train_cases():
+    yield Train(batch_size=32)
+    yield Train(batch_size=32, max_grad_norm=1)
+    yield Train(batch_size=32, progress_bar=True)
+
+
+@pytest.fixture(params=_train_cases())
+def train(request) -> Train:
+    return request.param
+
+
+def test_loss_goes_down(train: Train):
+    dset = _LinearDset()
+    model = nn.Linear(4, 1)
+    optimizer = optim.SGD(model.parameters(), lr=0.1)
+    loss = nn.MSELoss()
+    evaluate = Eval(batch_size=32)
+
+    before = evaluate(model, loss, dset)
+    *_, after = Fit(train, evaluate, epochs=5)(model, optimizer, loss, dset, dset)
+
+    assert after < before

@@ -8,25 +8,28 @@ import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.ops import Domain, NotNullDomain, OpFunc, OpFuncEnv, set_executor
-from aioway.t import t_map_leaves
+from aioway.ops import Op, check_tspecs
+from aioway.t import TSpec, t_map_leaves
 
-from .dsets import IdxDset
+from .dsets import IdxDset, SinkDset
 
 __all__ = ["ChunkDset", "OpDset"]
 
 _TENSOR_TYPES = torch.Tensor, td.TensorDictBase
 
 
-class ChunkDset(IdxDset):
+class ChunkDset(IdxDset, SinkDset):
     """
     In memory `IdxDset` over tensor container chunks, routing each index to its chunk.
+
     Conceptually, `torch.cat(chunks)` per leaf, without copying.
+    But not backed by `TCat`, which holds 1 tensor / tensor container per chunk,
+    but a chunk here is a pytree of them.
     """
 
-    def __init__(self, chunks: list, domain: Domain) -> None:
+    def __init__(self, chunks: list, tspec: TSpec) -> None:
         self._chunks = chunks
-        self._domain = domain
+        self._tspec = tspec
         self._ends = np.cumsum([_cont_len(c) for c in chunks])
 
     def __len__(self) -> int:
@@ -46,8 +49,12 @@ class ChunkDset(IdxDset):
         return DEFAULT_COLLATE([self[int(i)] for i in index])
 
     @property
-    def __domain__(self) -> Domain:
-        return self._domain
+    def __tspec__(self) -> TSpec:
+        return self._tspec
+
+    def extend(self, batch, /) -> None:
+        self._chunks.append(batch)
+        self._ends = np.append(self._ends, len(self) + _cont_len(batch))
 
     @property
     def chunks(self) -> list:
@@ -59,9 +66,12 @@ def _cont_len(cont) -> int:
 
 
 class OpDset(IdxDset):
-    "The lazy output `Dset` of an `OpFunc`, computed per batch on access."
+    "The lazy output `Dset` of an `Op` (with a `__tspec_sign__`), computed per batch on access."
 
-    def __init__(self, func: OpFunc, bound: BoundArgs) -> None:
+    def __init__(self, func: Op, bound: BoundArgs) -> None:
+        if func.__tspec_sign__ is NotImplemented:
+            raise TypeError(f"`{type(func)}` has no `__tspec_sign__`.")
+
         self._func = func
         self._bound = bound
 
@@ -87,29 +97,27 @@ class OpDset(IdxDset):
     def __getitems__(self, index, /):
         batch = tree_map_only(IdxDset, lambda d: d.__getitems__(index), self._bound)
 
-        with set_executor(OpFuncEnv(batch)):
-            return self.func.output()
+        with check_tspecs():
+            return self.func(*batch.args, **batch.kwargs)
 
     @property
-    def __domain__(self) -> Domain:
-        domain = self.func.output.__domain__
-        assert domain.is_sub(NotNullDomain())
-        return domain
+    def __tspec__(self) -> TSpec:
+        return self.func.__tspec_sign__.return_annotation
 
     def materialize(self, batch_size: int) -> IdxDset:
         "Run every batch now, the eager version. Store the result in memory."
 
         indices = np.arange(len(self))
-        chunks = []
+        sink = ChunkDset([], self.__tspec__)
         for i in range(0, len(self), batch_size):
             out = self.__getitems__(indices[i : i + batch_size])
             # On cpu to prevent oom.
-            chunks.append(t_map_leaves(lambda t: t.cpu(), out))
+            sink.extend(t_map_leaves(lambda t: t.cpu(), out))
 
-        return ChunkDset(chunks, self.__domain__)
+        return sink
 
     @property
-    def func(self) -> OpFunc:
+    def func(self) -> Op:
         return self._func
 
     @property

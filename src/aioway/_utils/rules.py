@@ -1,304 +1,249 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Rules: the first rule that `handles` an item `process`es it."
+"""
+Rule lists: `(cond, handler)` pairs.
 
+2 backends, built only by the factory functions:
+
+- `seq_rule_list`: `cond` is a predicate, calling the list runs the first match. O(n).
+- `eq_rule_list`, `is_rule_list`, `type_rule_list`: `cond` is a key of a mapping.
+"""
+
+import abc
 import collections
 import types
 import typing
 from collections import abc as cabc
 
 __all__ = [
-    "Rule",
-    "AdHocRule",
-    "EqRule",
-    "TypeRule",
-    "KeyRule",
+    "RuleItem",
     "RuleList",
-    "RegRuleList",
-    "TypeRuleList",
-    "rule_list",
-    "reg_rule_list",
+    "SeqRuleList",
+    "DictRuleList",
+    "seq_rule_list",
+    "eq_rule_list",
+    "is_rule_list",
     "type_rule_list",
 ]
 
+type Cond[I] = cabc.Callable[[I], bool]
+type Handler[I, O] = cabc.Callable[[I], O]
 
-# The rules themselves ====
 
-
-class Rule[I = typing.Any, O = typing.Any](typing.Protocol):
-    """
-    Computes `O` from the `I` items it `handles`.
-
-    A `RegisterableRuleList` of rules is equivalent to::
-
-        def rules(item):
-            if rule_1.handles(item):
-                return rule_1.process(item)
-            if rule_2.handles(item):
-                return rule_2.process(item)
-            ...
-            return None
-
-    So any context a rule needs can be saved as part of `item`.
-    """
-
-    # Properties (read only) so that `NamedTuple` fields and methods both match.
-    @property
-    def handles(self) -> cabc.Callable[[I], bool]:
-        "Whether this rule applies to an item."
-        ...
+class RuleItem[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
+    "A `(cond, handler)` pair of a `RuleList`."
 
     @property
-    def process(self) -> cabc.Callable[[I], O]:
-        "Compute the result for an item this rule `handles`."
-        ...
-
-
-class AdHocRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
-    "A `Rule` from 2 functions."
-
-    handles: cabc.Callable[[I], bool]
-    process: cabc.Callable[[I], O]
-
-
-class EqRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
-    "Handles items `== target`."
-
-    target: I
-    process: cabc.Callable[[I], O]
+    def cond(self) -> K: ...
 
     @property
-    def handles(self) -> cabc.Callable[[I], bool]:
-        return lambda item: item == self.target
+    def handler(self) -> Handler[I, O]: ...
 
 
-class TypeRule[I = typing.Any, O = typing.Any](typing.NamedTuple):
-    "Handles items that are `isinstance(item, types)`."
-
-    types: type | tuple[type, ...]
-    process: cabc.Callable[[I], O]
-
-    @property
-    def handles(self) -> cabc.Callable[[I], bool]:
-        return lambda item: isinstance(item, self.types)
-
-
-class KeyRule[I = typing.Any, O = typing.Any, K = typing.Any](typing.NamedTuple):
-    "Handles items with `key(item) == target`."
-
-    key: cabc.Callable[[I], K]
-    target: K
-    process: cabc.Callable[[I], O]
-
-    @property
-    def handles(self) -> cabc.Callable[[I], bool]:
-        return lambda item: self.key(item) == self.target
-
-
-# The lists of rules ====
-
-
-class RuleList[I = typing.Any, O = typing.Any, R: Rule = Rule](cabc.Sequence[R]):
-    "Rules tried one by one, the first that `handles` an item `process`es it."
-
-    def __init__(self, rules: cabc.Iterable[R] = (), /) -> None:
-        self._rules = list(rules)
+class RuleList[I = typing.Any, O = typing.Any, K = typing.Any](typing.Protocol):
+    "`(cond, handler)` pairs, the first matching `cond` handles an item."
 
     def __call__(self, item: I, /) -> O | None:
         "`None` if no rule handles `item`."
+        ...
 
-        for rule in self._rules:
-            if rule.handles(item):
-                return rule.process(item)
+    def __len__(self) -> int: ...
+
+    def __repr__(self) -> str: ...
+
+    def rules(self) -> cabc.Iterable[RuleItem[I, O, K]]: ...
+
+
+class _Item[I, O, K](typing.NamedTuple):
+    cond: K
+    handler: Handler[I, O]
+
+
+# Seq backend ====
+
+
+class _SeqRuleList[I = typing.Any, O = typing.Any]:
+    "Predicates tried in order, the first that holds handles the item."
+
+    def __init__(self, pairs: cabc.Iterable[tuple[Cond[I], Handler[I, O]]]) -> None:
+        self._items = [_Item(cond, handler) for cond, handler in pairs]
+
+    def __call__(self, item: I, /) -> O | None:
+        for cond, handler in self._items:
+            if cond(item):
+                return handler(item)
 
         return None
 
-    def __repr__(self) -> str:
-        return _render(type(self).__name__, self.groups())
-
     def __len__(self) -> int:
-        return len(self._rules)
+        return len(self._items)
 
-    @typing.overload
-    def __getitem__(self, index: int) -> R: ...
+    def __repr__(self) -> str:
+        return _render("SeqRuleList", self._items, _name)
 
-    @typing.overload
-    def __getitem__(self, index: slice) -> typing.Self: ...
+    def rules(self) -> list[_Item[I, O, Cond[I]]]:
+        return list(self._items)
 
-    def __getitem__(self, index):
-        if isinstance(index, slice):
-            return type(self)(self._rules[index])
+    def append(self, cond: Cond[I], handler: Handler[I, O], /) -> None:
+        self._items.append(_Item(cond, handler))
 
-        return self._rules[index]
+    def register(self, cond: Cond[I], /):
+        "Decorator to append a rule for items where `cond(item)`."
 
-    def groups(self) -> cabc.Iterator[tuple[set[str], cabc.Callable[[I], O]]]:
-        "Yields `(conds, impl)`: all conditions with the same `impl`."
-
-        return _groups(self._rules, _rule_to_key_strings)
-
-
-class RegRuleList[I = typing.Any, O = typing.Any](RuleList[I, O, Rule[I, O]]):
-    "A `RuleList` that can `append`, with a decorator to register each kind."
-
-    def append(self, rule: Rule[I, O], /) -> None:
-        self._rules.append(rule)
-
-    def register_adhoc(self, handles: cabc.Callable[[I], bool]):
-        "Decorator to register an ad-hoc rule."
-
-        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append(AdHocRule(handles, process))
-            return process
+        def decorator(handler: Handler[I, O], /) -> Handler[I, O]:
+            self.append(cond, handler)
+            return handler
 
         return decorator
 
-    def register_eq(self, target: I, /):
-        "Decorator to register a rule for items `== target`."
-
-        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append(EqRule(target, process))
-            return process
-
-        return decorator
-
-    def register_type(self, types: type | tuple[type, ...], /):
-        "Decorator to register a rule for items `isinstance(item, types)`."
-
-        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append(TypeRule(types, process))
-            return process
-
-        return decorator
-
-    def register_key[K](self, key: cabc.Callable[[I], K], target: K, /):
-        "Decorator to register a rule for items `key(item) == target`."
-
-        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self.append(KeyRule(key, target, process))
-            return process
-
-        return decorator
+    def copy(self) -> typing.Self:
+        return type(self)(self._items)
 
 
-class TypeRuleList[I = typing.Any, O = typing.Any](
-    cabc.Mapping[type, cabc.Callable[[I], O]]
+type SeqRuleList[I = typing.Any, O = typing.Any] = _SeqRuleList[I, O]
+
+
+def seq_rule_list[I, O](*pairs: tuple[Cond[I], Handler[I, O]]) -> SeqRuleList[I, O]:
+    return _SeqRuleList(pairs)
+
+
+# Dict backend ====
+
+
+class _DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any](
+    cabc.MutableMapping[K, Handler[I, O]]
 ):
-    """
-    A mux on type: a read only `Mapping` from each registered type to its `process`.
+    "Keys looked up, re-registering a key overwrites it."
 
-    - `keys()` are the registered types, in order.
-    - `mux[cls]` is the `process` used for instances of `cls` (first match, subclasses too).
-    - `groups()` shows which types share a `process`.
-    """
+    def __init__(self, pairs: cabc.Iterable[tuple[K, Handler[I, O]]]) -> None:
+        self._map: dict[typing.Any, typing.Any] = {}
+        for key, handler in pairs:
+            self[key] = handler
 
-    def __init__(self, rules: cabc.Iterable[TypeRule[I, O]] = (), /) -> None:
-        self._rules: list[TypeRule[I, O]] = []
-        for rule in rules:
-            self._append(rule)
+    @abc.abstractmethod
+    def __getitem__(self, key: K, /) -> Handler[I, O]: ...
 
-    def __call__(self, item: I, /) -> O | None:
-        "`None` if no rule handles `item`."
+    def __setitem__(self, key: K, handler: Handler[I, O], /) -> None:
+        self._map[key] = handler
 
-        for rule in self._rules:
-            if rule.handles(item):
-                return rule.process(item)
+    def __delitem__(self, key: K, /) -> None:
+        del self._map[key]
 
-        return None
+    def __iter__(self) -> cabc.Iterator[K]:
+        return iter(self._map)
 
-    def _append(self, rule: TypeRule[I, O], /) -> None:
-        assert isinstance(rule.process, types.FunctionType), rule.process
-        self._rules.append(rule)
+    def __len__(self) -> int:
+        return len(self._map)
 
-    def register_type(self, types: type | tuple[type, ...], /):
-        "Decorator to register a rule for items `isinstance(item, types)`."
+    def __repr__(self) -> str:
+        return _render(type(self).__name__.lstrip("_"), self.rules(), self._key_str)
 
-        def decorator(process: cabc.Callable[[I], O], /) -> cabc.Callable[[I], O]:
-            self._append(TypeRule(types, process))
-            return process
+    @abc.abstractmethod
+    def _key_str(self, key: K, /) -> str: ...
+
+    def rules(self) -> list[_Item[I, O, K]]:
+        return [_Item(key, self[key]) for key in self]
+
+    def register(self, *keys: K):
+        "Decorator to set the handler of each of `keys`."
+
+        def decorator(handler: Handler[I, O], /) -> Handler[I, O]:
+            for key in keys:
+                self[key] = handler
+            return handler
 
         return decorator
 
-    def __getitem__(self, cls: type, /) -> cabc.Callable[[I], O]:
-        if isinstance(cls, type):
-            for rule in self._rules:
-                if issubclass(cls, rule.types):
-                    return rule.process
 
-        raise KeyError(cls)
+class _EqRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
+    "Keys compared by `==`."
 
-    def __iter__(self) -> cabc.Iterator[type]:
-        return iter(dict.fromkeys(t for r in self._rules for t in _as_tuple(r.types)))
+    def __getitem__(self, key: I, /) -> Handler[I, O]:
+        return self._map[key]
 
-    def __len__(self) -> int:
-        return sum(1 for _ in self)
-
-    def __repr__(self) -> str:
-        return _render(type(self).__name__, _groups(self._rules, _rule_to_key_strings))
-
-    def groups(self) -> cabc.Iterator[tuple[set[type], cabc.Callable[[I], O]]]:
-        "Yields `(types, impl)`: all types registered with the same `impl`."
-
-        return _groups(self._rules, lambda rule: _as_tuple(rule.types))
+    def _key_str(self, key: I, /) -> str:
+        return f"== {key!r}"
 
 
-def _as_tuple(types: type | tuple[type, ...]) -> tuple[type, ...]:
-    return types if isinstance(types, tuple) else (types,)
+class _IsRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, I]):
+    "Keys compared by identity, they may be unhashable."
+
+    # `id(key) -> (key, handler)`, holding `key` keeps its `id` valid.
+    _map: dict[int, tuple[I, Handler[I, O]]]
+
+    def __getitem__(self, key: I, /) -> Handler[I, O]:
+        return self._map[id(key)][1]
+
+    def __setitem__(self, key: I, handler: Handler[I, O], /) -> None:
+        self._map[id(key)] = key, handler
+
+    def __delitem__(self, key: I, /) -> None:
+        del self._map[id(key)]
+
+    def __iter__(self) -> cabc.Iterator[I]:
+        return (key for key, _ in self._map.values())
+
+    def _key_str(self, key: I, /) -> str:
+        return f"is {key!r}"
 
 
-def _groups[R: Rule, C](
-    rules: cabc.Iterable[R], handles_strings: cabc.Callable[[R], cabc.Iterable[C]]
-) -> cabc.Iterator[tuple[set[C], cabc.Callable]]:
-    "Groups `handles` of `rules` by `process`."
+class _TypeRuleList[I = typing.Any, O = typing.Any](_DictRuleList[I, O, type]):
+    "`self[cls]` is the handler of `cls`, or of its closest base by MRO."
 
-    grouped: dict[cabc.Callable, set[C]] = collections.defaultdict(set)
-    for rule in rules:
-        grouped[rule.process].update(handles_strings(rule))
+    def __getitem__(self, key: type, /) -> Handler[I, O]:
+        for cls in key.__mro__:
+            if cls in self._map:
+                return self._map[cls]
 
-    for impl, group in grouped.items():
-        yield group, impl
+        raise KeyError(key)
+
+    def __setitem__(self, key: type, handler: Handler[I, O], /) -> None:
+        assert isinstance(handler, types.FunctionType), handler
+        super().__setitem__(key, handler)
+
+    def _key_str(self, key: type, /) -> str:
+        return _name(key)
 
 
-def _render(title: str, groups: cabc.Iterable[tuple[set[str], cabc.Callable]]) -> str:
-    "One line per `impl`: `cond1, cond2 => impl`."
+type DictRuleList[I = typing.Any, O = typing.Any, K = typing.Any] = _DictRuleList[
+    I, O, K
+]
+
+
+def eq_rule_list[I, O](*pairs: tuple[I, Handler[I, O]]) -> DictRuleList[I, O, I]:
+    return _EqRuleList(pairs)
+
+
+def is_rule_list[I, O](*pairs: tuple[I, Handler[I, O]]) -> DictRuleList[I, O, I]:
+    return _IsRuleList(pairs)
+
+
+def type_rule_list[I, O](
+    *pairs: tuple[type, Handler[I, O]]
+) -> DictRuleList[I, O, type]:
+    return _TypeRuleList(pairs)
+
+
+# Helpers ====
+
+
+def _render[K](
+    title: str,
+    items: cabc.Iterable[_Item[typing.Any, typing.Any, K]],
+    key_str: cabc.Callable[[K], str],
+) -> str:
+    "One line per handler: `cond1, cond2 => handler`."
+
+    grouped: dict[cabc.Callable, set[str]] = collections.defaultdict(set)
+    for cond, handler in items:
+        grouped[handler].add(key_str(cond))
 
     lines = (
-        f"    {', '.join(sorted(conds))} => {_name(impl)}\n" for conds, impl in groups
+        f"    {', '.join(sorted(conds))} => {_name(handler)}\n"
+        for handler, conds in grouped.items()
     )
     return f"{title}: {{\n{''.join(lines)}}}"
 
 
-def _rule_to_key_strings(rule: Rule) -> set[str]:
-    """
-    Display the `handles` conditions as strings.
-    Since a rule is many handles -> 1 process,
-    this returns the "many handles"'s representation.
-    """
-
-    match rule:
-        case TypeRule(types=types):
-            return {_name(t) for t in _as_tuple(types)}
-        case EqRule(target=target):
-            return {f"== {target!r}"}
-        case KeyRule(key=key, target=target):
-            return {f"{_name(key)} == {target!r}"}
-        case _:
-            return {_name(rule.handles)}
-
-
 def _name(obj: object) -> str:
     return getattr(obj, "__qualname__", None) or repr(obj)
-
-
-# Factories, so the implementation behind each list can change ====
-
-
-def rule_list[I, O](*rules: Rule[I, O]) -> RuleList[I, O, Rule[I, O]]:
-    return RuleList(rules)
-
-
-def reg_rule_list[I, O](*rules: Rule[I, O]) -> RegRuleList[I, O]:
-    return RegRuleList(rules)
-
-
-def type_rule_list[I, O](*rules: TypeRule[I, O]) -> TypeRuleList[I, O]:
-    return TypeRuleList(rules)

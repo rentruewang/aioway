@@ -5,9 +5,9 @@
 import pytest
 from torch import nn, optim
 
-from aioway.cmds import Accuracy, ColStatMetric, Eval, FitIter, Train
 from aioway.contrib.mnist import MnistDataset
 from aioway.io import WeightStore
+from aioway.ml import Accuracy, ColStatMetric, Eval, Fit, Train
 
 
 @pytest.fixture(scope="module")
@@ -20,17 +20,14 @@ def test_fit_mnist(mnist: MnistDataset, tmp_path):
     metric = ColStatMetric({"acc": Accuracy(10, average="micro")})
     store = WeightStore(tmp_path)
 
-    epochs = FitIter(
+    fit = Fit(Train(batch_size=256), Eval(batch_size=1024), epochs=1, store=store)
+    epochs = fit(
         model,
         optim.SGD(model.parameters(), lr=0.1),
         nn.CrossEntropyLoss(),
         mnist,
         mnist,
         metric,
-        train=Train(batch_size=256),
-        eval=Eval(batch_size=1024),
-        epochs=1,
-        store=store,
     )
     list(epochs)
 

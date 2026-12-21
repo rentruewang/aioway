@@ -13,10 +13,10 @@ import torch
 from rich import syntax
 
 from aioway._pytrees import keystr, tree_flatten_with_path
-from aioway._signs import Sign
+from aioway._signs import TSpecSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import FuncInputOp, OpFunc
-from aioway.ops.ops import Op
+from aioway.ops.composed import ThunkOp, func_input_op, is_func_input_thunk
+from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
 from .rhs import RHS_RULES, RhsItem
@@ -34,14 +34,14 @@ class CodeRender(typing.Protocol):
         "The source code, highlighted for `rich`."
 
 
-def render_op_func(func: OpFunc, name: str = "forward") -> CodeRender:
-    "Render the `OpFunc` as a python function."
+def render_op_func(func: ThunkOp, name: str = "forward") -> CodeRender:
+    "Render the `ThunkOp` as a python function."
     # No `modules`, there is no `self` in a plain function.
     return _FunctionRenderer(func=func, vars=VarName(), members=None, name=name)()
 
 
-def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
-    "Render the `OpFunc` as an `nn.Module` class."
+def render_op_module(func: ThunkOp, name: str = "Module") -> CodeRender:
+    "Render the `ThunkOp` as an `nn.Module` class."
     vars = VarName()
     modules = VarName()
 
@@ -118,9 +118,16 @@ class VarName:
         """
         Create a new name for the variable.
 
-        `tensor_<n>` for tensors, the lowercase type name for others.
+        `tensor_<n>` for tensors, the `Op`'s lowercase type name for `Thunk`s,
+        the lowercase type name for others.
         """
-        typ = torch.Tensor if isinstance(var, torch.Tensor) else type(var)
+        if isinstance(var, torch.Tensor):
+            typ = torch.Tensor
+        elif isinstance(var, Thunk):
+            typ = type(var.op)
+        else:
+            typ = type(var)
+
         prefix = typ.__name__.lower()
         next_int = next(self._count)
         return f"{prefix}_{next_int}"
@@ -131,7 +138,7 @@ class VarName:
 
 class _FunctionRenderer:
     """
-    Render the `OpFunc` as a python function.
+    Render the `ThunkOp` as a python function.
 
     Tensors inside other objects (inputs or results) are named by their path,
     e.g. `tdict['a']`.
@@ -142,7 +149,7 @@ class _FunctionRenderer:
 
     def __init__(
         self,
-        func: OpFunc,
+        func: ThunkOp,
         vars: VarName,
         members: VarName | None,
         name: str = "forward",
@@ -158,7 +165,7 @@ class _FunctionRenderer:
         "Render the function."
         # Name each input after its parameter in the signature.
         for op in self.inputs:
-            self.vars[op] = op.param.name
+            self.vars[op] = func_input_op(op).name
 
         L.logger.debug("Prepare walking the {} instructions.", len(self.instrs))
 
@@ -166,10 +173,10 @@ class _FunctionRenderer:
         body_lines = [self._stmt(op) for op in self.instrs]
 
         return _FuncRender(
-            name=self._name, params=self.func.signature, lines=body_lines
+            name=self._name, params=self.func.__tspec_sign__, lines=body_lines
         )
 
-    def _stmt(self, op: Op) -> str:
+    def _stmt(self, op: Thunk) -> str:
         """
         The statement, `lhs` + `rhs`.
 
@@ -192,28 +199,26 @@ class _FunctionRenderer:
         return self._vars
 
     @property
-    def func(self) -> OpFunc:
+    def func(self) -> ThunkOp:
         "The function to render."
         return self._func
 
     @property
-    def ops(self) -> list[Op]:
+    def ops(self) -> list[Thunk]:
         "All ops, linearly ordered (post order)."
         return list(self.func.output.post_order())
 
     @property
-    def instrs(self) -> list[Op]:
-        "The ops rendered as statements, all but the inputs. The output (last) always is."
+    def instrs(self) -> list[Thunk]:
+        "The ops rendered as statements, all but the inputs. Includes outputs."
         return [
-            op
-            for op in self.ops
-            if not isinstance(op, FuncInputOp) or op is self.outputs
+            op for op in self.ops if not is_func_input_thunk(op) or op is self.outputs
         ]
 
     @property
-    def inputs(self) -> list[FuncInputOp]:
+    def inputs(self) -> list[Thunk]:
         "The function's inputs."
-        return [op for op in self.ops if isinstance(op, FuncInputOp)]
+        return [op for op in self.ops if is_func_input_thunk(op)]
 
     @property
     def outputs(self):
@@ -231,7 +236,7 @@ class _FuncRender:
     name: str
     "The function name."
 
-    params: Sign
+    params: TSpecSign
     "The function signature."
 
     lines: list[str]

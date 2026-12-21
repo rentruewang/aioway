@@ -1,153 +1,161 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Effect `Op`s for training: backward and optimizer step."
+"Effect `Op`s for training: backward and optimizer step, as in plain `torch`."
 
 import typing
 from collections import abc as cabc
 
 import torch
-from torch import nn, optim
+from torch import optim
 from torch.nn import utils as nn_utils
 
-from .domains import Domain, UnitDomain, tensor_domain
-from .ops import Op
+from aioway.t import RouteFatenMode, fake_mode, register_module_forward_hook
 
-__all__ = ["BackwardOp", "ClipGradNormOp", "StepOp", "TrainStepOp"]
+from .execs import direct_op_exec, set_executor
+from .ops import EffectMixin, Op, Thunk
+
+__all__ = [
+    "BackwardOp",
+    "ClipGradNormOp",
+    "StepOp",
+    "TrainStepOp",
+    "backward_thunk",
+    "clip_grad_norm_thunk",
+    "step_thunk",
+    "train_step_thunk",
+]
 
 
-class BackwardOp(Op):
+# Thunks (custom `sync`) ====
+
+
+class _OptimizerOp(EffectMixin, Op[None]):
+    "An effect on `optimizer`'s parameters."
+
+    def __init__(self, optimizer: optim.Optimizer) -> None:
+        super().__init__()
+        self.optimizer = optimizer
+
+
+class _OptimizerThunk(Thunk[None]):
+    "Syncs on the optimizer's parameters."
+
+    @typing.override
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        assert isinstance(self.op, _OptimizerOp)
+        return _params(self.op.optimizer)
+
+
+class _BackwardThunk(Thunk[None]):
     """
-    Set `module`'s parameter grads to `None`, then backward from `loss`.
-    """
+    Syncs on the parameters of the modules computing `loss` (their `.grad` is written).
 
-    loss: Op[torch.Tensor]
-    "The loss to backward from."
-
-    module: nn.Module
-    "The module whose parameter grads are reset."
-
-    @property
-    @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor_domain()]
-
-    @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
-        return _chain(self.__deps__)
-
-    @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
-
-    @typing.override
-    def execute(self) -> None:
-        _backward(self.loss(), self.module)
-
-
-class ClipGradNormOp(Op):
-    """
-    Clip `module`'s gradient norm to `max_norm`, after `backward`.
-    """
-
-    backward: Op
-    "The backward to run after (explicit edge)."
-
-    module: nn.Module
-    "The module whose grads are clipped."
-
-    max_norm: float
-    "The max gradient norm."
-
-    @property
-    @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [UnitDomain()]
-
-    @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
-        return _chain(self.__deps__)
-
-    @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
-
-    @typing.override
-    def execute(self) -> None:
-        self.backward()
-        nn_utils.clip_grad_norm_(self.module.parameters(), self.max_norm)
-
-
-class StepOp(Op):
-    """
-    Step the optimizer, after `backward`.
+    Found by running `loss` in fake mode, with a global forward hook. The parameters are the real ones.
     """
 
-    backward: Op
-    "The backward to run after (explicit edge)."
-
-    optimizer: optim.Optimizer
-    "The optimizer to step."
-
-    @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [UnitDomain()]
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        [loss, *_] = self.args
+        assert isinstance(loss, Thunk), type(loss)
+        params: set[torch.Tensor] = set()
+        hook = lambda module, input, output: params.update(module.parameters())
+
+        with (
+            fake_mode(),
+            RouteFatenMode().activate(),
+            set_executor(direct_op_exec),
+            register_module_forward_hook(hook),
+        ):
+            loss()
+
+        return params
+
+
+class _TrainStepThunk(_BackwardThunk):
+    "Syncs on the parameters computing `loss`, and the optimizer's parameters."
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
-        return _chain(self.__deps__)
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        assert isinstance(self.op, _OptimizerOp)
+        return (*super().sync(), *_params(self.op.optimizer))
+
+
+# Ops ====
+
+
+class BackwardOp(EffectMixin, Op[None]):
+    "`loss.backward()`. Grads accumulate until `StepOp` resets them."
+
+    THUNK = _BackwardThunk
 
     @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
+    def forward(self, loss: torch.Tensor) -> None:
+        loss.backward()
+
+
+class ClipGradNormOp(_OptimizerOp):
+    "Clip the gradient norm of `optimizer`'s parameters to `max_norm`, after `backward` (an explicit edge)."
+
+    THUNK = _OptimizerThunk
+
+    def __init__(self, optimizer: optim.Optimizer, max_norm: float) -> None:
+        super().__init__(optimizer)
+        self.max_norm = max_norm
 
     @typing.override
-    def execute(self) -> None:
-        self.backward()
+    def forward(self, backward: None) -> None:
+        nn_utils.clip_grad_norm_(_params(self.optimizer), self.max_norm)
+
+
+class StepOp(_OptimizerOp):
+    "Step the optimizer then reset its grads, after `backward` (an explicit edge)."
+
+    THUNK = _OptimizerThunk
+
+    @typing.override
+    def forward(self, backward: None) -> None:
         self.optimizer.step()
+        self.optimizer.zero_grad()
 
 
-class TrainStepOp(Op):
-    """
-    One training step on a batch: `BackwardOp` then `StepOp`, fused.
-    """
+class TrainStepOp(_OptimizerOp):
+    "One training step on a batch: `BackwardOp` then `StepOp`, fused."
 
-    loss: Op[torch.Tensor]
-    "The loss to backward from."
-
-    module: nn.Module
-    "The module whose parameter grads are reset."
-
-    optimizer: optim.Optimizer
-    "The optimizer to step."
-
-    @property
-    @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [tensor_domain()]
+    THUNK = _TrainStepThunk
 
     @typing.override
-    def _effect_order(self) -> tuple[tuple[Op, Op], ...]:
-        return _chain(self.__deps__)
-
-    @typing.override
-    def _infer_domain(self) -> Domain:
-        return UnitDomain()
-
-    @typing.override
-    def execute(self) -> None:
-        _backward(self.loss(), self.module)
+    def forward(self, loss: torch.Tensor) -> None:
+        loss.backward()
         self.optimizer.step()
+        self.optimizer.zero_grad()
 
 
-def _backward(loss: torch.Tensor, module: nn.Module) -> None:
-    for param in module.parameters():
-        param.grad = None
-
-    loss.backward()
+# Utilities ====
 
 
-def _chain(deps: tuple[Op, ...]) -> tuple[tuple[Op, Op], ...]:
-    "Deps run in order."
+def backward_thunk(loss: Thunk[torch.Tensor]) -> Thunk[None]:
+    "`loss.backward()`, as a `Thunk`."
+    return BackwardOp().thunk(loss)
 
-    return tuple(zip(deps, deps[1:]))
+
+def clip_grad_norm_thunk(
+    backward: Thunk, optimizer: optim.Optimizer, max_norm: float
+) -> Thunk[None]:
+    "Clip the gradient norm of `optimizer`'s parameters after `backward`, as a `Thunk`."
+    return ClipGradNormOp(optimizer, max_norm).thunk(backward)
+
+
+def step_thunk(backward: Thunk, optimizer: optim.Optimizer) -> Thunk[None]:
+    "Step `optimizer` after `backward`, as a `Thunk`."
+    return StepOp(optimizer).thunk(backward)
+
+
+def train_step_thunk(
+    loss: Thunk[torch.Tensor], optimizer: optim.Optimizer
+) -> Thunk[None]:
+    "`backward_thunk` then `step_thunk`, fused, as a `Thunk`."
+    return TrainStepOp(optimizer).thunk(loss)
+
+
+def _params(optimizer: optim.Optimizer) -> list[torch.Tensor]:
+    return [p for g in optimizer.param_groups for p in g["params"]]

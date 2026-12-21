@@ -1,0 +1,147 @@
+# Copyright (c) AIoWay Authors - All Rights Reserved
+
+import contextlib
+import dataclasses as dcls
+
+import torch
+from rich import progress
+from torch import nn, optim
+
+from aioway._signs import call_param
+from aioway.io import Dset
+from aioway.ml.metrics import Metric
+from aioway.ops import (
+    DagOpExec,
+    Thunk,
+    ThunkOp,
+    backward_thunk,
+    call_thunk,
+    clip_grad_norm_thunk,
+    func_input_thunk,
+    step_thunk,
+    tuple_gather_thunk,
+)
+from aioway.t import Pair
+
+from .callbacks import Callback, State
+
+__all__ = ["Train", "Eval"]
+
+
+# Train ====
+
+
+@dcls.dataclass(frozen=True)
+class Train:
+    """
+    One epoch of supervised training over a `Dset`.
+    The step is composed once as a `ThunkOp` (forward, loss, backward, step), then run per batch.
+
+    More epochs, validation and early stopping are for whoever calls it again.
+    """
+
+    batch_size: int
+    callbacks: tuple[Callback, ...] = ()
+    max_grad_norm: float | None = None
+    "Clip the gradient norm to this, `None` for no clipping."
+    progress_bar: bool = False
+
+    def __call__(
+        self, model: nn.Module, optimizer: optim.Optimizer, loss, dset: Dset
+    ) -> None:
+        loader = dset.to_dataloader(
+            batch_size=self.batch_size, shuffle=True, collate_fn=dset.collate_fn
+        )
+
+        if self.progress_bar:
+            loader = progress.track(loader)
+
+        train_step = self.train_step(model, optimizer, loss)
+
+        # `DagOpExec`: each `Thunk` runs once per step, s.t. the forward is shared by step and loss.
+        with _set_training_mode(model, to=True), DagOpExec.enable():
+            for step, batch in enumerate(loader, 1):
+                _, value = train_step(batch.input, batch.target)
+
+                state = State(model, optimizer, step, value.item())
+                for cb in self.callbacks:
+                    cb.on_step_end(state)
+
+    def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> ThunkOp:
+        "`(input, target) -> (None, loss)`, with the backward and step as effects."
+
+        logits = call_thunk(model, (_input("input"),), {})
+        value = call_thunk(loss, (logits, _input("target")), {})
+
+        # The backward + step part.
+        backward: Thunk = backward_thunk(value)
+        if self.max_grad_norm is not None:
+            backward = clip_grad_norm_thunk(backward, optimizer, self.max_grad_norm)
+        step = step_thunk(backward, optimizer)
+
+        return ThunkOp(tuple_gather_thunk(step, value), "train_step")
+
+
+# Eval ====
+
+
+@dcls.dataclass(frozen=True)
+class Eval:
+    """
+    Evaluate. This is part of Train.
+    """
+
+    batch_size: int
+
+    @torch.no_grad()
+    def __call__(
+        self,
+        model: nn.Module,
+        loss,
+        dset: Dset,
+        metric: Metric | None = None,
+    ) -> float:
+        loader = dset.to_dataloader(
+            batch_size=self.batch_size, shuffle=False, collate_fn=dset.collate_fn
+        )
+
+        eval_step = self.eval_step(model, loss)
+        metric_update = metric.update if metric is not None else lambda pair: None
+
+        losses: list[float] = []
+        with _set_training_mode(model, to=False), DagOpExec.enable():
+            for batch in loader:
+                logits, value = eval_step(batch.input, batch.target)
+                losses.append(value.item())
+
+                metric_update(
+                    Pair(input=logits, target=batch.target, batch_size=[len(logits)])
+                )
+
+        return sum(losses) / len(losses)
+
+    def eval_step(self, model: nn.Module, loss) -> ThunkOp:
+        "`(input, target) -> (logits, loss)`, no effects."
+
+        logits = call_thunk(model, (_input("input"),), {})
+        value = call_thunk(loss, (logits, _input("target")), {})
+        return ThunkOp(tuple_gather_thunk(logits, value), "eval_step")
+
+
+# helpers ====
+
+
+@contextlib.contextmanager
+def _set_training_mode(model: nn.Module, to: bool):
+    "The model in training or eval mode inside, its old mode back after."
+    was = model.training
+    model.train(to)
+    try:
+        yield
+    finally:
+        model.train(was)
+
+
+def _input(name: str) -> Thunk:
+    "A placeholder for the step function's `name` argument."
+    return func_input_thunk(call_param(name))

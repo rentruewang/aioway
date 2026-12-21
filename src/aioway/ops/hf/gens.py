@@ -2,19 +2,20 @@
 
 "`HfGenOp`: HF `generate` on a dict of kwargs."
 
-import dataclasses as dcls
 import typing
-from collections import abc as cabc
 
 import torch
 import transformers as T
+from torch import nn
 
-from aioway.ops.domains import Domain, dict_domain, tokens_domain
-from aioway.ops.ops import OpDomainMismatch
+from aioway._signs import TSpecSign
+from aioway.ops.ops import OpTSpecMismatch, Thunk
+from aioway.t import dict_tspec, tokens_tspec
 
-from .ops import HfFwdOp
+from .ops import HfFwdOp, hf_sign
+from .rules import HEAD_RULES
 
-__all__ = ["GEN_HEADS", "HfGenOp"]
+__all__ = ["GEN_HEADS", "HfGenOp", "hf_gen_thunk"]
 
 
 GEN_HEADS = (
@@ -31,28 +32,53 @@ class HfGenOp(HfFwdOp):
     """
     An HF head's `generate` on `x`, a dict of `forward` kwargs, -> `sequences` (tokens).
     Decoder-only: includes the prompt; encoder-decoder: decoder tokens only.
+
+    `settings` are `GenerationConfig` fields, e.g. `max_new_tokens`, `num_beams`, `do_sample`.
     """
 
-    settings: dict[str, typing.Any] = dcls.field(default_factory=dict, kw_only=True)
-    "`GenerationConfig` fields, e.g. `max_new_tokens`, `num_beams`, `do_sample`."
+    def __init__(
+        self,
+        model: nn.Module,
+        head: type,
+        settings: dict[str, typing.Any] | None = None,
+    ) -> None:
+        super().__init__(model, head)
+        self.settings = dict(settings or {})
 
     @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        # `generate` makes the decoder inputs.
-        ins = self.sig.input
-        keep = lambda d: {k: v for k, v in d.items() if not k.startswith("decoder_")}
-        return [dict_domain(keep(ins.fields), optional=keep(ins.optional))]
-
-    @typing.override
-    def _infer_domain(self) -> Domain:
+    def __tspec_sign__(self) -> TSpecSign:
         if not issubclass(self.head, GEN_HEADS):
-            raise OpDomainMismatch(f"{self.head.__name__} has no standard `generate`")
+            raise OpTSpecMismatch(f"{self.head.__name__} has no standard `generate`")
 
+        if self.head not in HEAD_RULES:
+            return NotImplemented
+
+        # `generate` makes the decoder inputs.
+        keep = lambda d: {k: v for k, v in d.items() if not k.startswith("decoder_")}
+        ins = self.sig.input
         config: typing.Any = self.model.config
-        return tokens_domain(config.get_text_config().vocab_size)
+        vocab = config.get_text_config().vocab_size
+        return hf_sign(
+            dict_tspec(keep(ins.fields), optional=keep(ins.optional)),
+            tokens_tspec(vocab),
+        )
 
     @typing.override
-    def execute(self) -> torch.Tensor:
+    def forward(self, x) -> torch.Tensor:
         generate: typing.Any = self.model.generate
-        return generate(**self.x(), **self.settings)
+        return generate(**x, **self.settings)
+
+
+# Utilities ====
+
+
+def hf_gen_thunk(
+    x: Thunk,
+    *,
+    model: nn.Module,
+    head: type,
+    settings: dict[str, typing.Any] | None = None,
+) -> Thunk[torch.Tensor]:
+    "The `head`'s `generate` on `x`, as a `Thunk`."
+    return HfGenOp(model, head, settings).thunk(x)

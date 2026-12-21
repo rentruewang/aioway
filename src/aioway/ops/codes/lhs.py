@@ -4,42 +4,42 @@
 
 import typing
 
-from aioway._utils import RegRuleList, reg_rule_list
-from aioway.ops.ops import Op, is_effect
+from aioway._utils import SeqRuleList, seq_rule_list
+from aioway.ops.ops import EffectMixin, Thunk
 
 lazy from .codes import VarName
 
 __all__ = ["LHS_RULES", "LhsItem"]
 
-LHS_RULES: RegRuleList[LhsItem, str] = reg_rule_list()
+LHS_RULES: SeqRuleList[LhsItem, str] = seq_rule_list()
 "The LHS rules, tried in order. Register with `append` / `insert`."
 
 
 class LhsItem(typing.NamedTuple):
     "The op to render the LHS for, with its context."
 
-    op: Op
+    thunk: Thunk
     "The op of the statement."
 
     vars: VarName
     "The (local) variable manager."
 
-    output: Op
+    output: Thunk
     "The function's output."
 
 
-@LHS_RULES.register_adhoc(lambda it: it.op is it.output)
+@LHS_RULES.register(lambda it: it.thunk is it.output)
 def _return(it: LhsItem) -> str:
     return "return "
 
 
 # Effects return `None`, no LHS.
-@LHS_RULES.register_adhoc(lambda it: is_effect(it.op))
+@LHS_RULES.register(lambda it: isinstance(it.thunk.op, EffectMixin))
 def _effect(it: LhsItem) -> str:
     return ""
 
 
 # Fallback, keep last.
-@LHS_RULES.register_adhoc(lambda _: True)
+@LHS_RULES.register(lambda _: True)
 def _assignment(it: LhsItem) -> str:
-    return it.vars.get_or_name(it.op) + " = "
+    return it.vars.get_or_name(it.thunk) + " = "

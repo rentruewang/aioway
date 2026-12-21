@@ -3,9 +3,15 @@
 import pytest
 import torch
 from torch import nn, optim
-from torch import testing as tt
 
-from aioway.ops import BackwardOp, CallOp, StepOp, TensorOp, TrainStepOp, UnitDomain
+from aioway.ops import (
+    Thunk,
+    backward_thunk,
+    call_thunk,
+    step_thunk,
+    tensor_thunk,
+    train_step_thunk,
+)
 
 
 @pytest.fixture
@@ -13,9 +19,9 @@ def model():
     return nn.Linear(3, 2)
 
 
-def loss_of(model: nn.Module) -> CallOp:
-    x = TensorOp(torch.rand(4, 3))
-    return CallOp(lambda x: model(x).pow(2).sum(), (x,), {})
+def loss_of(model: nn.Module) -> Thunk:
+    x = tensor_thunk(torch.rand(4, 3))
+    return call_thunk(lambda x: model(x).pow(2).sum(), (x,), {})
 
 
 def params_of(model: nn.Module) -> list[torch.Tensor]:
@@ -23,28 +29,28 @@ def params_of(model: nn.Module) -> list[torch.Tensor]:
 
 
 def test_backward_sets_grads(model):
-    assert BackwardOp(loss_of(model), model)() is None
+    assert backward_thunk(loss_of(model))() is None
     assert all(p.grad is not None for p in model.parameters())
 
 
-def test_backward_no_accumulate(model):
-    loss = loss_of(model)
+def test_backward_sync(model):
+    # Found in fake mode, through the closure: `model` is not registered anywhere.
+    sync = backward_thunk(loss_of(model)).sync()
+    assert {id(t) for t in sync} == {id(p) for p in model.parameters()}
+    assert all(p.grad is None for p in model.parameters())
 
-    BackwardOp(loss, model)()
-    first = [p.grad.clone() for p in model.parameters()]
 
-    BackwardOp(loss, model)()
-    second = [p.grad.clone() for p in model.parameters()]
-
-    for f, s in zip(first, second):
-        tt.assert_close(f, s)
+def test_step_resets_grads(model):
+    backward = backward_thunk(loss_of(model))
+    step_thunk(backward, optim.SGD(model.parameters(), lr=0.1))()
+    assert all(p.grad is None for p in model.parameters())
 
 
 def test_step_updates(model):
     before = params_of(model)
-    backward = BackwardOp(loss_of(model), model)
+    backward = backward_thunk(loss_of(model))
 
-    assert StepOp(backward, optim.SGD(model.parameters(), lr=0.1))() is None
+    assert step_thunk(backward, optim.SGD(model.parameters(), lr=0.1))() is None
 
     for b, a in zip(before, params_of(model)):
         assert not torch.equal(b, a)
@@ -54,18 +60,9 @@ def test_train_step_updates(model):
     before = params_of(model)
 
     assert (
-        TrainStepOp(loss_of(model), model, optim.SGD(model.parameters(), lr=0.1))()
+        train_step_thunk(loss_of(model), optim.SGD(model.parameters(), lr=0.1))()
         is None
     )
 
     for b, a in zip(before, params_of(model)):
         assert not torch.equal(b, a)
-
-
-def test_effects_are_unit(model):
-    opt = optim.SGD(model.parameters(), lr=0.1)
-    backward = BackwardOp(loss_of(model), model)
-
-    assert backward.__domain__ == UnitDomain()
-    assert StepOp(backward, opt).__domain__ == UnitDomain()
-    assert TrainStepOp(loss_of(model), model, opt).__domain__ == UnitDomain()

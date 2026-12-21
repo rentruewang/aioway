@@ -19,10 +19,11 @@ import rich
 import torch
 from rich import pretty
 
-from aioway._signs import Param
+from aioway._signs import call_param
 
 # %%
-from aioway.ops import CallOp, FuncInputOp, OpFunc, tensor_domain
+from aioway.ops import ThunkOp, call_thunk, func_input_thunk
+from aioway.t import tensor_tspec
 
 pretty.install()
 
@@ -37,15 +38,15 @@ pretty.install()
 # step 3: activated = relu(difference)
 
 # %%
-x = FuncInputOp(param=Param.build("x"), domain=tensor_domain())
-y = FuncInputOp(param=Param.build("y"), domain=tensor_domain())
+x = func_input_thunk(call_param("x"), tensor_tspec())
+y = func_input_thunk(call_param("y"), tensor_tspec())
 
-summed = CallOp(func=torch.add, args=(x, y), kwargs={})
-product = CallOp(func=torch.mul, args=(summed, x), kwargs={})
-difference = CallOp(func=torch.sub, args=(product, summed), kwargs={})
-activated = CallOp(func=torch.relu, args=(difference,), kwargs={})
+summed = call_thunk(func=torch.add, args=(x, y), kwargs={})
+product = call_thunk(func=torch.mul, args=(summed, x), kwargs={})
+difference = call_thunk(func=torch.sub, args=(product, summed), kwargs={})
+activated = call_thunk(func=torch.relu, args=(difference,), kwargs={})
 
-func = OpFunc(activated)
+func = ThunkOp(activated)
 
 # %%
 func
@@ -74,21 +75,21 @@ func(torch.ones(3), torch.full((3,), 2.0))
 # %%
 from torch import nn
 
-from aioway.ops import ModuleThunkOp, render_op_module
+from aioway.ops import call_thunk, render_op_module
 
 linear = nn.Linear(3, 3)
 norm = nn.LayerNorm(3)
 
-x = FuncInputOp(param=Param.build("x"), domain=tensor_domain())
-y = FuncInputOp(param=Param.build("y"), domain=tensor_domain())
+x = func_input_thunk(call_param("x"), tensor_tspec())
+y = func_input_thunk(call_param("y"), tensor_tspec())
 
-hidden = ModuleThunkOp(func=linear, args=(x,), kwargs={})
-activated = CallOp(func=torch.relu, args=(hidden,), kwargs={})
-summed = CallOp(func=torch.add, args=(activated, y), kwargs={})
-normed = ModuleThunkOp(func=norm, args=(summed,), kwargs={})
-out = ModuleThunkOp(func=linear, args=(normed,), kwargs={})
+hidden = call_thunk(func=linear, args=(x,), kwargs={})
+activated = call_thunk(func=torch.relu, args=(hidden,), kwargs={})
+summed = call_thunk(func=torch.add, args=(activated, y), kwargs={})
+normed = call_thunk(func=norm, args=(summed,), kwargs={})
+out = call_thunk(func=linear, args=(normed,), kwargs={})
 
-module_func = OpFunc(out)
+module_func = ThunkOp(out)
 
 # %%
 rich.print(render_op_module(module_func, name="Example"))

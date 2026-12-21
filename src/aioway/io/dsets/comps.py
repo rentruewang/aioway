@@ -9,7 +9,7 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.ops import Domain, TDictDomain, tdict_domain
+from aioway.t import TDictTSpec, TSpec, tdict_tspec
 
 from .dsets import Dset, IdxDset
 
@@ -33,7 +33,7 @@ class CompositeDset(Dset, abc.ABC):
         @property
         @typing.override
         @abc.abstractmethod
-        def __domain__(self) -> TDictDomain:
+        def __tspec__(self) -> TDictTSpec:
             raise NotImplementedError
 
 
@@ -43,10 +43,10 @@ class ComposedDset(CompositeDset):
 
     @property
     @typing.override
-    def __domain__(self) -> TDictDomain:
-        "The composed domain, one entry per `Dset`."
+    def __tspec__(self) -> TDictTSpec:
+        "The composed tspec, one entry per `Dset`."
 
-        return tdict_domain({key: val.__domain__ for key, val in self.dsets.items()})
+        return tdict_tspec({key: val.__tspec__ for key, val in self.dsets.items()})
 
     @property
     def dsets(self) -> cabc.Mapping[str, Dset]:
@@ -88,17 +88,17 @@ class InputTarget(td.TensorClass):
 
 class InputTargetLikeDset(IdxDset, abc.ABC):
     @property
-    def __domain__(self) -> TDictDomain:
-        return tdict_domain({"input": self.input_domain, "target": self.target_domain})
+    def __tspec__(self) -> TDictTSpec:
+        return tdict_tspec({"input": self.input_tspec, "target": self.target_tspec})
 
     @property
     @abc.abstractmethod
-    def input_domain(self) -> Domain:
+    def input_tspec(self) -> TSpec:
         raise NotImplementedError
 
     @property
     @abc.abstractmethod
-    def target_domain(self) -> Domain:
+    def target_tspec(self) -> TSpec:
         raise NotImplementedError
 
 
@@ -127,9 +127,9 @@ class InputTargetDset(InputTargetLikeDset):
         return self._target
 
     @property
-    def input_domain(self) -> Domain:
-        return self.input.__domain__
+    def input_tspec(self) -> TSpec:
+        return self.input.__tspec__
 
     @property
-    def target_domain(self) -> Domain:
-        return self.target.__domain__
+    def target_tspec(self) -> TSpec:
+        return self.target.__tspec__

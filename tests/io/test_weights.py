@@ -6,8 +6,7 @@ import pytest
 import torch
 from torch import nn
 
-from aioway.io import WeightStore
-from aioway.ops import ModuleRebuilder, NnInit
+from aioway.io import ModuleRebuilder, NnInit, WeightStore
 
 
 @pytest.fixture

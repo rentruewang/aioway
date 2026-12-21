@@ -1,41 +1,48 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`GatherOp`: pull several `Op`s at once, session-run style."
+"Gathers: pull several `Thunk`s at once, session-run style."
 
 import typing
-from collections import abc as cabc
 
-from .domains import AnyDomain, Domain, TupleDomain
-from .ops import Op
+from .ops import Op, Thunk
 
-__all__ = ["GatherOp"]
+__all__ = ["TupleGatherOp", "DictGatherOp", "tuple_gather_thunk", "dict_gather_thunk"]
 
 
-class GatherOp(Op[tuple]):
+class TupleGatherOp(Op[tuple]):
     """
-    Run `ops`, and return their values as a tuple.
-    A `TupleDomain`, pure if all `ops` are.
+    Return the values of the `Thunk`s it is applied on (positional), as a tuple.
+    A `TupleTSpec`, pure if all inputs are.
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
-    Any domain is accepted, including `UnitDomain` (effects).
+    Any tspec is accepted, including `UnitTSpec` (effects).
     Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
     Todo:
         Considering a new base for it (mixed pure / effect), for now plain `Op`.
     """
 
-    ops: tuple[Op, ...]
-    "The `Op`s to pull, in order."
-
-    @property
     @typing.override
-    def __required_domains__(self) -> cabc.Sequence[Domain]:
-        return [AnyDomain() for _ in self.ops]
+    def forward(self, *values) -> tuple:
+        return values
 
-    @typing.override
-    def _infer_domain(self) -> TupleDomain:
-        return TupleDomain(tuple(op.__domain__ for op in self.ops))
+
+class DictGatherOp(Op[frozendict]):
+    "`TupleGatherOp`, but keyword inputs and a `frozendict` output."
 
     @typing.override
-    def execute(self) -> tuple:
-        return tuple(op() for op in self.ops)
+    def forward(self, **values) -> frozendict:
+        return frozendict(values)
+
+
+# Utilities ====
+
+
+def tuple_gather_thunk(*ops: Thunk) -> Thunk[tuple]:
+    "`ops` gathered as a tuple, as a `Thunk`."
+    return TupleGatherOp().thunk(*ops)
+
+
+def dict_gather_thunk(**ops: Thunk) -> Thunk[frozendict]:
+    "`ops` gathered as a `frozendict`, as a `Thunk`."
+    return DictGatherOp().thunk(**ops)

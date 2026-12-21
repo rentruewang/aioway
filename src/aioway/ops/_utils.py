@@ -1,67 +1,102 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Utilities shared by `Op`s."
+"Utilities shared by `Thunk`s."
 
-import functools as ft
-from collections import abc as cabc
+import dataclasses as dcls
+import typing
+
+import torch
+from torch import nn
 
 from aioway._pytrees import tree_map_only
+from aioway._utils import UnhashableKey
 
-from .domains import Domain, float_tensor_domain, int_tensor_domain, tensor_domain
-from .ops import Op, OpDomainMismatch
+from .ops import Thunk
 
 __all__ = [
-    "require_op",
-    "require_tensor_op",
-    "require_float_op",
-    "require_int_op",
+    "ModuleKey",
     "exec_nested_ops",
+    "module_config",
+    "module_eq",
+    "module_hash",
 ]
 
-
-def require_op(
-    op: Op, domain: Domain, check: cabc.Callable[[Op], None] = lambda _: None
-) -> None:
-    """
-    Check `op`'s domain against `domain`.
-
-    A sub domain is a match, `check` is then performed on `op`.
-    A super domain (e.g. `ANY`) may match, not known yet, so nothing is done.
-
-    Raises:
-        OpDomainMismatch: if neither a sub domain nor a super domain.
-    """
-
-    actual = op.__domain__
-
-    # Checks are run if the domain is what we wanted.
-    if actual.is_sub(domain):
-        check(op)
-        return
-
-    # Super type is broader, give it a pass.
-    if domain.is_sub(actual):
-        return
-
-    raise OpDomainMismatch(f"expected {domain}, got {actual}")
-
-
-require_tensor_op = ft.partial(require_op, domain=tensor_domain())
-"Any tensor."
-
-require_float_op = ft.partial(require_op, domain=float_tensor_domain())
-"A float tensor."
-
-require_int_op = ft.partial(require_op, domain=int_tensor_domain())
-"An int tensor."
+_MODULE_INTERNALS = frozenset(vars(nn.Module()))
+"Attributes `nn.Module.__init__` sets (`training`, hooks, registries)."
 
 
 def exec_nested_ops(tree):
     """
-    Replace every `Op` in `tree` (at any depth) with its evaluated value.
+    Replace every `Thunk` in `tree` (at any depth) with its evaluated value.
 
-    This uses `tree_map_only`, but ignore the decomposition on `Op`.
+    This uses `tree_map_only`, but ignore the decomposition on `Thunk`.
     """
 
-    is_op = lambda obj: isinstance(obj, Op)
-    return tree_map_only(Op, lambda op: op(), tree, is_leaf=is_op)
+    is_op = lambda obj: isinstance(obj, Thunk)
+    return tree_map_only(Thunk, lambda op: op(), tree, is_leaf=is_op)
+
+
+# Module utilities ====
+
+
+def module_config(module: nn.Module) -> dict[str, typing.Any]:
+    "Attributes the subclass sets, e.g. `Dropout.p`."
+
+    return {k: v for k, v in vars(module).items() if k not in _MODULE_INTERNALS}
+
+
+def module_eq(a: nn.Module, b: nn.Module) -> bool:
+    """
+    Same type, same params / buffers (by identity), same config,
+    and children equal by recursion.
+    """
+
+    if a is b:
+        return True
+
+    if type(a) is not type(b):
+        return False
+
+    # Identity first, cheap and usually decides.
+    if _tensor_ids(a) != _tensor_ids(b):
+        return False
+
+    if _config_key(a) != _config_key(b):
+        return False
+
+    ca = dict(a.named_children())
+    cb = dict(b.named_children())
+    return ca.keys() == cb.keys() and all(module_eq(ca[k], cb[k]) for k in ca)
+
+
+def module_hash(module: nn.Module) -> int:
+    "Consistent with `module_eq`. Config is skipped, it may be unhashable."
+
+    children = tuple((k, module_hash(c)) for k, c in module.named_children())
+    return hash((type(module), _tensor_ids(module), children))
+
+
+@dcls.dataclass(frozen=True, slots=True, eq=False)
+class ModuleKey:
+    "Wraps an `nn.Module` to be hashed and compared with `module_eq`."
+
+    module: nn.Module
+
+    def __hash__(self) -> int:
+        return module_hash(self.module)
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, ModuleKey) and module_eq(self.module, other.module)
+
+
+def _tensor_ids(module: nn.Module) -> tuple[tuple[str, int], ...]:
+    def tensors():
+        yield from module.named_parameters(recurse=False)
+        yield from module.named_buffers(recurse=False)
+
+    return tuple((k, id(v)) for k, v in tensors())
+
+
+def _config_key(module: nn.Module) -> dict[str, typing.Any]:
+    # Tensors by identity, `==` on them is elementwise.
+    return tree_map_only(torch.Tensor, UnhashableKey, module_config(module))
