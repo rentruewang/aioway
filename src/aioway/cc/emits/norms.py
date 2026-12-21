@@ -6,7 +6,7 @@ import typing
 
 from torch import nn
 
-from aioway.ops import OpFunc, wrap_nn_op
+from aioway.ops import Op, ThunkOp, wrap_nn_op
 from aioway.t import SeqTSpec, sized_tspec, strip_refine
 
 from ._utils import observ_op
@@ -30,13 +30,13 @@ class NormEmitter(Emit[SeqTSpec, SeqTSpec]):
         tspec = sized_tspec(*[-1] * (self.ndim + 1))
         return EmitKey(strip_refine(tspec), strip_refine(tspec))
 
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
         if observ != action or family_of(observ) != "float":
             return NotImplemented
 
         shape = observ.shape.torch()
         module = self._get_norm(len(shape) - 1, shape[0])
-        return OpFunc(wrap_nn_op(module, observ_op()))
+        return ThunkOp(wrap_nn_op(module, observ_op()))
 
     def _get_norm(self, non_channel_ndim: int, num_features: int) -> nn.Module:
         klass = getattr(nn, f"{self.norm_type.capitalize()}Norm{non_channel_ndim}d")
@@ -44,8 +44,8 @@ class NormEmitter(Emit[SeqTSpec, SeqTSpec]):
 
 
 @emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
-def layer_norm_emitter(observ: SeqTSpec, action: SeqTSpec) -> OpFunc:
+def layer_norm_emitter(observ: SeqTSpec, action: SeqTSpec) -> Op:
     if observ != action or family_of(observ) != "float":
         return NotImplemented
 
-    return OpFunc(wrap_nn_op(nn.LayerNorm(observ.shape.torch()), observ_op()))
+    return ThunkOp(wrap_nn_op(nn.LayerNorm(observ.shape.torch()), observ_op()))

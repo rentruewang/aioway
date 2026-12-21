@@ -2,7 +2,7 @@
 
 from torch import nn
 
-from aioway.ops import OpFunc, wrap_nn_op
+from aioway.ops import Op, ThunkOp, wrap_nn_op
 from aioway.t import ItemTSpec, SeqTSpec, sized_tspec, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
@@ -17,7 +17,7 @@ __all__ = [
 
 
 @emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
-def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> OpFunc:
+def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> Op:
     """
     `Linear` from float to float.
     """
@@ -26,7 +26,7 @@ def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> OpFunc:
         return NotImplemented
 
     in_shape, out_shape = observ.shape.torch(), action.shape.torch()
-    return OpFunc(linear_tree(observ_op(), in_shape, out_shape))
+    return ThunkOp(linear_tree(observ_op(), in_shape, out_shape))
 
 
 class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
@@ -39,7 +39,7 @@ class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
     def key(self) -> EmitKey:
         return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(ItemTSpec()))
 
-    def emit(self, observ: SeqTSpec, action: ItemTSpec, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: ItemTSpec, /) -> Op:
         rng = range_of(action)
 
         if family_of(action) != "int" or rng is None:
@@ -52,9 +52,9 @@ class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
 
         action_count = int(rng.high - rng.low + 1)
 
-        flat = wrap_nn_op(nn.Flatten(), first.output)
+        flat = wrap_nn_op(nn.Flatten(), first.thunk(observ_op()))
         in_features = observ.shape.numel()
-        return OpFunc(wrap_nn_op(nn.Linear(in_features, action_count), flat))
+        return ThunkOp(wrap_nn_op(nn.Linear(in_features, action_count), flat))
 
 
 class _MlpEmitter(Emit[SeqTSpec, SeqTSpec]):
@@ -82,7 +82,7 @@ class MlpEmitter(_MlpEmitter):
     def key(self) -> EmitKey:
         return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1)))
 
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
         if family_of(observ) != "float" or family_of(action) != "float":
             return NotImplemented
 
@@ -98,4 +98,4 @@ class MlpEmitter(_MlpEmitter):
 
             op = wrap_nn_op(nn.Linear(in_features=in_feats, out_features=out_feats), op)
 
-        return OpFunc(op)
+        return ThunkOp(op)

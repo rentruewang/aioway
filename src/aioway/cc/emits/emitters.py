@@ -7,7 +7,7 @@ import typing
 from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
-from aioway.ops import OpFunc
+from aioway.ops import Op
 from aioway.t import InexactShape, TSpec, strip_refine
 
 __all__ = [
@@ -20,10 +20,10 @@ __all__ = [
 _EMITTERS: dict[EmitKey, AnySet[Emit]] = {}
 "The emitters that are considered, by key."
 
-type _EmitOpFunc[O, A] = cabc.Callable[[O, A], OpFunc]
+type _EmitOp[O, A] = cabc.Callable[[O, A], Op]
 
 
-def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[OpFunc]:
+def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[Op]:
     """
     Emit some candidates based on the given spaces.
     """
@@ -74,7 +74,7 @@ class Emit[O: TSpec, A: TSpec](_EmitterDclsMixin, abc.ABC):
         self._validate()
 
     @typing.final
-    def __call__(self, observ: TSpec, action: TSpec, /) -> OpFunc:
+    def __call__(self, observ: TSpec, action: TSpec, /) -> Op:
         if EmitKey(strip_refine(observ), strip_refine(action)) != self.key:
             return NotImplemented
 
@@ -92,7 +92,7 @@ class Emit[O: TSpec, A: TSpec](_EmitterDclsMixin, abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def emit(self, observ: O, action: A, /) -> OpFunc:
+    def emit(self, observ: O, action: A, /) -> Op:
         """
         Emit for the tspecs in the annotations.
         Return `NotImplemented` if they are still not supported.
@@ -122,7 +122,7 @@ class Emit[O: TSpec, A: TSpec](_EmitterDclsMixin, abc.ABC):
 class _FuncEmitter[O: TSpec, A: TSpec](Emit[O, A]):
     "The emitter function."
 
-    function: _EmitOpFunc[O, A]
+    function: _EmitOp[O, A]
     """
     The function to wrap, its annotations are the tspecs taken.
     """
@@ -134,16 +134,16 @@ class _FuncEmitter[O: TSpec, A: TSpec](Emit[O, A]):
     def key(self) -> EmitKey:
         return self.function_key
 
-    def emit(self, observ: O, action: A, /) -> OpFunc:
+    def emit(self, observ: O, action: A, /) -> Op:
         return self.function(observ, action)
 
 
 def emitter_function[O: TSpec, A: TSpec](
     key: EmitKey, /
-) -> cabc.Callable[[_EmitOpFunc[O, A]], Emit[O, A]]:
+) -> cabc.Callable[[_EmitOp[O, A]], Emit[O, A]]:
     "The decorator function to wrap a function as an `Emit` under `key`."
 
-    def decorator(function: _EmitOpFunc[O, A], /) -> Emit[O, A]:
+    def decorator(function: _EmitOp[O, A], /) -> Emit[O, A]:
         return _FuncEmitter(function, key)
 
     return decorator

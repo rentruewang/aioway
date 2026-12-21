@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Emitters for the `network` command: they return `OpFunc`s, built as `Thunk` trees."
+"Emitters for the `network` command: they return `Op`s."
 
 from .convs import *
 from .emitters import *

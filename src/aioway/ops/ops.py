@@ -15,6 +15,7 @@ from aioway.t import is_tensor_container
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
+lazy from .funcs import ThunkOp
 
 __all__ = [
     "Op",
@@ -197,6 +198,11 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
         "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
         return self.THUNK(self, args, kwargs)
+
+    def apply(self, *args, **kwargs) -> ThunkOp:
+        "`thunk`, as a function (`FuncInputOp` args become its parameters)."
+
+        return ThunkOp(self.thunk(*args, **kwargs))
 
 
 class ValueOp[T = object](Op[T]):
