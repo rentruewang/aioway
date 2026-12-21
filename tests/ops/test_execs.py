@@ -20,6 +20,7 @@ from aioway.ops import (
     executor,
     func_input_thunk,
     set_executor,
+    tensor_op,
     tensor_thunk,
     train_step_thunk,
     tuple_gather_thunk,
@@ -307,3 +308,8 @@ def test_func_apply_equal_inputs():
 
     # Every `x` is bound, so nothing is left in the signature.
     assert list(g.__tspec_sign__.params) == []
+
+
+def test_thunk_binds():
+    with pytest.raises(TypeError):
+        tensor_op().thunk()
