@@ -29,7 +29,7 @@ from aioway._pytrees import (
     tree_leaves_with_path,
     tree_map_only,
 )
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
     Thunk,
@@ -154,9 +154,7 @@ class OpHist:
 
         mapping: dict[Thunk, Thunk] = {}
         for idx, placeholder in enumerate(self._signature_inputs()):
-            mapping[placeholder] = func_input_thunk(
-                call_param(f"t{idx}"), tensor_tspec()
-            )
+            mapping[placeholder] = func_input_thunk(Param(f"t{idx}"), tensor_tspec())
 
         return ThunkOp(self.output.replace(mapping))
 

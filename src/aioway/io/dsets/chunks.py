@@ -7,7 +7,7 @@ import tensordict as td
 import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
-from aioway._signs import BoundArgs
+from aioway._signs import BndArgs
 from aioway.ops import Op, check_tspecs
 from aioway.t import TSpec, t_map_leaves
 
@@ -68,7 +68,7 @@ def _cont_len(cont) -> int:
 class OpDset(IdxDset):
     "The lazy output `Dset` of an `Op` (with a `__tspec_sign__`), computed per batch on access."
 
-    def __init__(self, func: Op, bound: BoundArgs) -> None:
+    def __init__(self, func: Op, bound: BndArgs) -> None:
         if func.__tspec_sign__ is NotImplemented:
             raise TypeError(f"`{type(func)}` has no `__tspec_sign__`.")
 
@@ -121,5 +121,5 @@ class OpDset(IdxDset):
         return self._func
 
     @property
-    def bound(self) -> BoundArgs:
+    def bound(self) -> BndArgs:
         return self._bound

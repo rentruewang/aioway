@@ -4,7 +4,7 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway.ops import (
     RHS_RULES,
     RhsItem,
@@ -24,9 +24,7 @@ from aioway.t import NotNullTSpec
 def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
-    loss = call_thunk(
-        torch.sum, (func_input_thunk(call_param("x"), NotNullTSpec()),), {}
-    )
+    loss = call_thunk(torch.sum, (func_input_thunk(Param("x"), NotNullTSpec()),), {})
     backward = backward_thunk(loss)
     return loss, [
         backward,
@@ -46,7 +44,7 @@ def test_effect_renders(members, idx):
 
 
 def test_dict_gather_renders():
-    ins = {k: func_input_thunk(call_param(k), NotNullTSpec()) for k in "ab"}
+    ins = {k: func_input_thunk(Param(k), NotNullTSpec()) for k in "ab"}
     func = ThunkOp(dict_gather_thunk(**ins))
     assert "return frozendict(a=a, b=b)" in str(func)
 

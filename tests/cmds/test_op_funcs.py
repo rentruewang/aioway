@@ -7,7 +7,7 @@ import pytest
 import torch
 from torch import testing as tt
 
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import Thunk, ThunkOp, call_thunk, func_input_thunk, tuple_gather_thunk
@@ -35,7 +35,7 @@ class _Tensors(IdxDset):
 
 
 def _inp(name: str) -> Thunk:
-    return func_input_thunk(call_param(name), NotNullTSpec())
+    return func_input_thunk(Param(name), NotNullTSpec())
 
 
 @pytest.fixture

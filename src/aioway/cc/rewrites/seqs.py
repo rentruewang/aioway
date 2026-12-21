@@ -4,7 +4,7 @@
 
 from torch import nn
 
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway.ops import Thunk, ThunkOp, func_input_thunk, wrap_nn_op
 from aioway.t import tensor_tspec
 
@@ -18,7 +18,7 @@ def unroll_sequential(seq: nn.Sequential, /) -> ThunkOp:
     Nested `nn.Sequential`s are unrolled too. Modules are shared with `seq`, not copied.
     """
 
-    input = func_input_thunk(call_param("input"), tensor_tspec())
+    input = func_input_thunk(Param("input"), tensor_tspec())
     return ThunkOp(_unroll(seq, input))
 
 

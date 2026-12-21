@@ -5,7 +5,7 @@ from collections import abc as cabc
 
 from torch import nn
 
-from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
+from aioway._signs import SIGN_RULES, Sign, sign_from_callable
 from aioway._utils import is_nn_type
 
 from .ops import Op, Thunk
@@ -33,8 +33,8 @@ class CallOp[F: cabc.Callable = cabc.Callable](Op):
         return self.func(*args, **kwargs)
 
     @property
-    def sign(self) -> CallSign:
-        return call_sign_from_callable(self.func)
+    def sign(self) -> Sign:
+        return sign_from_callable(self.func)
 
 
 class ModuleOp[M: nn.Module = nn.Module](CallOp[M]):
@@ -46,11 +46,11 @@ class ModuleOp[M: nn.Module = nn.Module](CallOp[M]):
 
     @property
     @typing.override
-    def sign(self) -> CallSign:
+    def sign(self) -> Sign:
         return nn_forward_sign(self.func)
 
 
-def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:
+def nn_forward_sign(module: nn.Module | type[nn.Module]) -> Sign:
     """
     Get the signature of `.forward` function, excluding `self`,
     from type or instance of `nn.Module`.
@@ -62,11 +62,11 @@ def nn_forward_sign(module: nn.Module | type[nn.Module]) -> CallSign:
     if not is_nn_type(module):
         raise TypeError(f"{module=} should be a subclass of `nn.Module`.")
 
-    return call_sign_from_callable(module.forward).drop_first()
+    return sign_from_callable(module.forward).drop_first()
 
 
 @SIGN_RULES.register(lambda f: isinstance(f, nn.Module))
-def _nn_module_sign(module: cabc.Callable) -> CallSign:
+def _nn_module_sign(module: cabc.Callable) -> Sign:
     assert isinstance(module, nn.Module), module
     return nn_forward_sign(module)
 
