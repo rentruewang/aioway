@@ -13,11 +13,12 @@ from torch import nn
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
 from aioway.t import RouteFatenMode, dict_tspec, is_fake_mode_on, is_tensor_container
-lazy from aioway._signs import TSpecSign
+lazy from aioway._signs import BndArgs, Sign, TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .composed import ThunkOp
 lazy from .execs import executor
+lazy from .thunks import nn_forward_sign
 
 __all__ = [
     "check_tspecs",
@@ -50,17 +51,14 @@ class OpTSpecMismatch(ValueError):
 @dcls.dataclass(eq=False)
 class Thunk[T = typing.Any]:
     """
-    An `Op` applied lazily on `args` / `kwargs` (values or `Thunk`s, any pytree).
+    An `Op` applied lazily on `bound` (values or `Thunk`s, any pytree).
     """
 
     op: Op[T]
     "The function."
 
-    args: tuple[typing.Any, ...] = ()
-    "Positional arguments, `Thunk`s are deps."
-
-    kwargs: dict[str, typing.Any] = dcls.field(default_factory=dict)
-    "Keyword arguments, `Thunk`s are deps."
+    bound: BndArgs
+    "The arguments bound to `op`'s signature, `Thunk`s are deps."
 
     __stamp__: int = dcls.field(
         default_factory=lambda: next(_STAMPS), kw_only=True, compare=False, repr=False
@@ -116,13 +114,22 @@ class Thunk[T = typing.Any]:
         and should only be called externally by `OpExec`s (as a recursion base case).
         """
 
-        args, kwargs = tree_map_only(
-            Thunk,
-            lambda t: t(),
-            [self.args, self.kwargs],
-            is_leaf=lambda obj: isinstance(obj, Thunk),
+        bound = tree_map_only(
+            Thunk, lambda t: t(), self.bound, is_leaf=lambda obj: isinstance(obj, Thunk)
         )
-        return self.op(*args, **kwargs)
+        return self.op(*bound.args, **bound.kwargs)
+
+    @property
+    def args(self) -> tuple[typing.Any, ...]:
+        "Positional arguments, `Thunk`s are deps."
+
+        return self.bound.args
+
+    @property
+    def kwargs(self) -> dict[str, typing.Any]:
+        "Keyword arguments, `Thunk`s are deps."
+
+        return self.bound.kwargs
 
     @property
     def content(self) -> LazyKey:
@@ -218,7 +225,7 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def thunk(self, *args, **kwargs) -> Thunk[T]:
         "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
-        return self.THUNK(self, args, kwargs)
+        return self.THUNK(self, _thunk_sign(self).bind(*args, **kwargs))
 
     def apply(self, *args, **kwargs) -> ThunkOp:
         "`thunk`, as a function (`FuncInputOp` args become its parameters)."
@@ -326,6 +333,17 @@ def _leaf_key(leaf: typing.Any) -> typing.Any:
         raise TypeError(f"Tensor container should be decomposed: {type(leaf)}")
 
     return leaf
+
+
+def _thunk_sign(op: Op) -> Sign:
+    "The signature `thunk` binds to: `__tspec_sign__`, else `forward`'s."
+
+    if (sign := op.__tspec_sign__) is not NotImplemented:
+        return sign
+
+    # Use the `.forward` signature (no types).
+    else:
+        return nn_forward_sign(op)
 
 
 def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:

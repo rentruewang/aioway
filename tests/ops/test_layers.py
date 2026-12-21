@@ -1,6 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import dataclasses as dcls
 import math
 
 import pytest
@@ -105,7 +104,7 @@ def regression_loss(request: pytest.FixtureRequest) -> nn.Module:
 
 def _replace_first_input(score: Thunk, thunk: Thunk) -> Thunk:
     "Rebuild `score` with its first input replaced."
-    return dcls.replace(score, args=(thunk, *score.args[1:]))
+    return score.op.thunk(thunk, *score.args[1:])
 
 
 class TestLoss:
