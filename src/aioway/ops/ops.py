@@ -98,6 +98,10 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         """
         The mod/ref set in compiler. Merged (since we do not need extensive reordering).
         Since tensors are the only resources we care about, it's a set of tensors.
+
+        They are used for scheduling the effects (implicit dependencies),
+        so inputs are excluded (only state), since inputs are explicit dependencies,
+        and thus by default this is only dependent on `op` (its parameters).
         """
 
         return ()
@@ -180,15 +184,6 @@ class OpThunk[T = typing.Any](Thunk[T]):
 
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
-        """
-        The mod/ref set in compiler. Merged (since we do not need extensive reordering).
-        Since tensors are the only resources we care about, it's a set of tensors.
-
-        There are used for scheduling the effects (implicit dependencies),
-        so inputs are excluded (only state), since inputs are explicit dependencies,
-        and thus by default this is only dependent on `op` (its parameters).
-        """
-
         return self.op.parameters()
 
     @typing.override
