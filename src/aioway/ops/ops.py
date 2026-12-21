@@ -25,7 +25,6 @@ __all__ = [
     "tensor_thunk",
     "is_value_thunk",
     "Thunk",
-    "OpThunk",
     "EffectMixin",
     "OpTSpecMismatch",
     "OpReplacer",
@@ -40,26 +39,20 @@ class OpTSpecMismatch(ValueError):
     "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
 
 
-@typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
-class _ThunkDclsMixin:
-    def __init_subclass__(cls, **kwargs) -> None:
-        super().__init_subclass__(**kwargs)
-        _ = dcls.dataclass(eq=False)(cls)
-
-
-class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
+@dcls.dataclass(eq=False)
+class Thunk[T = typing.Any]:
     """
-    The base class for expressions.
-
-    Opessions refer to those operations that are
-
-    1. Pure.
-    2. Operate on batches.
-
-    It can be converted into an `nn.Module` easily.
+    An `Op` applied lazily on `args` / `kwargs` (values or `Thunk`s, any pytree).
     """
 
-    __match_args__: typing.ClassVar[tuple[str, ...]]
+    op: Op[T]
+    "The function."
+
+    args: tuple[typing.Any, ...] = ()
+    "Positional arguments, `Thunk`s are deps."
+
+    kwargs: dict[str, typing.Any] = dcls.field(default_factory=dict)
+    "Keyword arguments, `Thunk`s are deps."
 
     __stamp__: int = dcls.field(
         default_factory=lambda: next(_STAMPS), kw_only=True, compare=False, repr=False
@@ -104,15 +97,20 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         and thus by default this is only dependent on `op` (its parameters).
         """
 
-        return ()
+        return self.op.parameters()
 
-    @abc.abstractmethod
     def execute(self) -> T:
         """
-        Evaluate and compute the result of this expression.
+        Evaluate the deps, then call `op`.
         """
 
-        raise NotImplementedError
+        args, kwargs = tree_map_only(
+            Thunk,
+            lambda t: t(),
+            [self.args, self.kwargs],
+            is_leaf=lambda obj: isinstance(obj, Thunk),
+        )
+        return self.op(*args, **kwargs)
 
     @property
     def content(self) -> LazyKey:
@@ -168,39 +166,6 @@ class Thunk[T = typing.Any](_ThunkDclsMixin, abc.ABC):
         yield from visit(self)
 
 
-class OpThunk[T = typing.Any](Thunk[T]):
-    """
-    An `Op` applied lazily on `args` / `kwargs` (values or `Thunk`s, any pytree).
-    """
-
-    op: Op[T]
-    "The function."
-
-    args: tuple[typing.Any, ...] = ()
-    "Positional arguments, `Thunk`s are deps."
-
-    kwargs: dict[str, typing.Any] = dcls.field(default_factory=dict)
-    "Keyword arguments, `Thunk`s are deps."
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.op.parameters()
-
-    @typing.override
-    def execute(self) -> T:
-        """
-        Evaluate the deps, then call `op`.
-        """
-
-        args, kwargs = tree_map_only(
-            Thunk,
-            lambda t: t(),
-            [self.args, self.kwargs],
-            is_leaf=lambda obj: isinstance(obj, Thunk),
-        )
-        return self.op(*args, **kwargs)
-
-
 class Op[T = typing.Any](nn.Module, abc.ABC):
     """
     A function: config in `__init__` (modules are submodules), the body in `forward`.
@@ -211,8 +176,8 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     So 2 "identical" `Op` registered in the same module it might be deduplicated.
     """
 
-    THUNK: typing.ClassVar[type[OpThunk]] = OpThunk
-    "The `Thunk` type `thunk` builds, `OpThunk` by default. Override for a custom `sync`."
+    THUNK: typing.ClassVar[type[Thunk]] = Thunk
+    "The `Thunk` type `thunk` builds, `Thunk` by default. Override for a custom `sync`."
 
     def __eq__(self, other) -> bool:
         return isinstance(other, nn.Module) and module_eq(self, other)
@@ -224,7 +189,7 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def forward(self, *args, **kwargs) -> T:
         raise NotImplementedError
 
-    def thunk(self, *args, **kwargs) -> OpThunk[T]:
+    def thunk(self, *args, **kwargs) -> Thunk[T]:
         "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
         return self.THUNK(self, args, kwargs)
@@ -345,16 +310,16 @@ def tensor_op() -> ValueOp[torch.Tensor]:
     return ValueOp(torch.Tensor)
 
 
-def value_thunk(value: typing.Any) -> OpThunk:
+def value_thunk(value: typing.Any) -> Thunk:
     "`value`, as a `Thunk`."
     return ValueOp().thunk(value)
 
 
-def tensor_thunk(tensor: torch.Tensor) -> OpThunk[torch.Tensor]:
+def tensor_thunk(tensor: torch.Tensor) -> Thunk[torch.Tensor]:
     "`tensor`, as a `Thunk`."
     return tensor_op().thunk(tensor)
 
 
-def is_value_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+def is_value_thunk(thunk: Thunk) -> bool:
     "Whether `thunk` applies a `ValueOp`."
-    return isinstance(thunk, OpThunk) and isinstance(thunk.op, ValueOp)
+    return isinstance(thunk.op, ValueOp)

@@ -12,7 +12,7 @@ from torch.nn import utils as nn_utils
 from aioway.t import RouteFatenMode, fake_mode, register_module_forward_hook
 
 from .execs import direct_op_exec, set_executor
-from .ops import EffectMixin, Op, OpThunk, Thunk
+from .ops import EffectMixin, Op, Thunk
 
 __all__ = [
     "BackwardOp",
@@ -37,7 +37,7 @@ class _OptimizerOp(EffectMixin, Op[None]):
         self.optimizer = optimizer
 
 
-class _OptimizerThunk(OpThunk[None]):
+class _OptimizerThunk(Thunk[None]):
     "Syncs on the optimizer's parameters."
 
     @typing.override
@@ -46,7 +46,7 @@ class _OptimizerThunk(OpThunk[None]):
         return _params(self.op.optimizer)
 
 
-class _BackwardThunk(OpThunk[None]):
+class _BackwardThunk(Thunk[None]):
     """
     Syncs on the parameters of the modules computing `loss` (their `.grad` is written).
 
@@ -133,26 +133,26 @@ class TrainStepOp(_OptimizerOp):
 # Utilities ====
 
 
-def backward_thunk(loss: Thunk[torch.Tensor]) -> OpThunk[None]:
+def backward_thunk(loss: Thunk[torch.Tensor]) -> Thunk[None]:
     "`loss.backward()`, as a `Thunk`."
     return BackwardOp().thunk(loss)
 
 
 def clip_grad_norm_thunk(
     backward: Thunk, optimizer: optim.Optimizer, max_norm: float
-) -> OpThunk[None]:
+) -> Thunk[None]:
     "Clip the gradient norm of `optimizer`'s parameters after `backward`, as a `Thunk`."
     return ClipGradNormOp(optimizer, max_norm).thunk(backward)
 
 
-def step_thunk(backward: Thunk, optimizer: optim.Optimizer) -> OpThunk[None]:
+def step_thunk(backward: Thunk, optimizer: optim.Optimizer) -> Thunk[None]:
     "Step `optimizer` after `backward`, as a `Thunk`."
     return StepOp(optimizer).thunk(backward)
 
 
 def train_step_thunk(
     loss: Thunk[torch.Tensor], optimizer: optim.Optimizer
-) -> OpThunk[None]:
+) -> Thunk[None]:
     "`backward_thunk` then `step_thunk`, fused, as a `Thunk`."
     return TrainStepOp(optimizer).thunk(loss)
 

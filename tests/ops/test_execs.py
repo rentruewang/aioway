@@ -1,6 +1,5 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-import dataclasses as dcls
 import inspect
 import typing
 
@@ -12,6 +11,7 @@ from torch import testing as tt
 from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
+    Op,
     OpFunc,
     Thunk,
     call_thunk,
@@ -24,7 +24,6 @@ from aioway.ops import (
     tuple_gather_thunk,
     value_thunk,
 )
-from aioway.ops._utils import exec_nested_ops
 from aioway.ops.layers import LinearOp, SameShapeLossOp
 from aioway.t import float_tensor_tspec, int_tensor_tspec
 
@@ -32,17 +31,32 @@ _DEFAULT_EXEC = executor()
 "The default executor, to check it's restored."
 
 
-class SumCountThunk(Thunk):
-    "Sums its children (or returns `value` if none) and counts executions."
+class _Counter:
+    "Execution count, compared by identity (not part of the config)."
 
-    value: int = 0
-    children: list = dcls.field(default_factory=list)
-    calls: int = dcls.field(default=0, compare=False)
+    calls = 0
+
+
+class SumCountOp(Op):
+    "Sums `value` and its args, counts executions."
+
+    def __init__(self, value: int = 0) -> None:
+        super().__init__()
+        self.value = value
+        self.counter = _Counter()
+
+    @property
+    def calls(self) -> int:
+        return self.counter.calls
 
     @typing.override
-    def execute(self):
-        self.calls += 1
-        return torch.tensor(self.value) + sum(exec_nested_ops(self.children))
+    def forward(self, *children):
+        self.counter.calls += 1
+        return torch.tensor(self.value) + sum(children)
+
+
+def sum_count(value: int = 0, children=(), op: type[SumCountOp] = SumCountOp) -> Thunk:
+    return op(value).thunk(*children)
 
 
 type CachedExec = DagOpExec
@@ -59,10 +73,10 @@ def test_default_executor():
 
 
 def test_default_no_cache():
-    op = SumCountThunk(1)
-    op()
-    op()
-    assert op.calls == 2
+    thunk = sum_count(1)
+    thunk()
+    thunk()
+    assert thunk.op.calls == 2
 
 
 def test_set_executor(exec_cls: type[CachedExec]):
@@ -81,62 +95,62 @@ def test_set_executor_error(exec_cls: type[CachedExec]):
 
 
 def test_cached_per_evaluation(exec_cls: type[CachedExec]):
-    op = SumCountThunk(1)
+    thunk = sum_count(1)
     with set_executor(exec_cls()):
-        assert op() == 1
-        assert op() == 1
-    assert op.calls == 2
+        assert thunk() == 1
+        assert thunk() == 1
+    assert thunk.op.calls == 2
 
 
 def test_cached_shared_dep(exec_cls: type[CachedExec]):
-    shared = SumCountThunk(1)
-    root = SumCountThunk(0, [SumCountThunk(2, [shared]), SumCountThunk(3, [shared])])
+    shared = sum_count(1)
+    root = sum_count(0, [sum_count(2, [shared]), sum_count(3, [shared])])
     with set_executor(exec_cls()):
         assert root() == 7
-    assert shared.calls == 1
+    assert shared.op.calls == 1
 
 
 def test_cache_op(exec_cls: type[CachedExec]):
-    shared = SumCountThunk(1)
-    root = SumCountThunk(0, [shared, shared])
+    shared = sum_count(1)
+    root = sum_count(0, [shared, shared])
     with exec_cls.enable() as cache:
         assert executor() is cache
         assert root() == 2
     assert executor() == _DEFAULT_EXEC
-    assert shared.calls == 1
+    assert shared.op.calls == 1
 
 
 def test_dag_frees_results():
     dag = DagOpExec()
     alive: list[int] = []
 
-    class SpyThunk(SumCountThunk):
-        def execute(self):
+    class SpyOp(SumCountOp):
+        def forward(self, *children):
             alive.append(len(dag._results))
-            return super().execute()
+            return super().forward(*children)
 
-    op = SpyThunk(1)
+    thunk = sum_count(1, op=SpyOp)
     for _ in range(10):
-        op = SpyThunk(0, [op])
+        thunk = sum_count(0, [thunk], op=SpyOp)
 
     with set_executor(dag):
-        assert op() == 1
+        assert thunk() == 1
 
-    # A chain only ever needs the previous result.
-    assert max(alive) == 1
+    # A chain only ever needs the previous result (freed before `forward` here).
+    assert max(alive) <= 1
     assert len(dag._results) == 0
 
 
 def test_dag_error_cleans_up():
     dag = DagOpExec()
 
-    class FailThunk(SumCountThunk):
-        def execute(self):
+    class FailOp(SumCountOp):
+        def forward(self, *children):
             raise RuntimeError
 
-    op = SumCountThunk(0, [SumCountThunk(1), FailThunk()])
+    thunk = sum_count(0, [sum_count(1), sum_count(op=FailOp)])
     with set_executor(dag), pytest.raises(RuntimeError):
-        op()
+        thunk()
 
     assert len(dag._results) == 0
 
@@ -175,7 +189,7 @@ def inp(name: str) -> Thunk:
 def test_func_name():
     assert OpFunc(inp("a")).__name__ == "<lambda>"
 
-    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]), "f")
+    f = OpFunc(sum_count(0, [inp("a"), inp("b")]), "f")
     assert f.__name__ == "f"
     assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
 
@@ -184,12 +198,12 @@ def test_func_name():
 
 
 def test_func_signature():
-    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]))
+    f = OpFunc(sum_count(0, [inp("a"), inp("b")]))
     assert list(inspect.signature(f).parameters) == ["a", "b"]
 
 
 def test_func_call():
-    f = OpFunc(SumCountThunk(0, [inp("a"), SumCountThunk(0, [inp("b"), inp("c")])]))
+    f = OpFunc(sum_count(0, [inp("a"), sum_count(0, [inp("b"), inp("c")])]))
     one = torch.tensor(1)
     two = torch.tensor(2)
     three = torch.tensor(3)
@@ -199,17 +213,17 @@ def test_func_call():
 
 def test_func_dedup_input():
     x = inp("x")
-    op = SumCountThunk(0, [x, x])
+    thunk = sum_count(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert OpFunc(op).signature == call_sign_from_names(["x"])
+    assert OpFunc(thunk).signature == call_sign_from_names(["x"])
 
 
 def test_func_input_mismatch():
     x = inp("x")
 
     # Same name, different param.
-    diff_param = SumCountThunk(
+    diff_param = sum_count(
         0,
         [x, func_input_thunk(call_param("x", default=0), int_tensor_tspec())],
     )
@@ -217,7 +231,7 @@ def test_func_input_mismatch():
         OpFunc(diff_param)
 
     # Same name, different typ.
-    diff_typ = SumCountThunk(
+    diff_typ = sum_count(
         0, [x, func_input_thunk(call_param("x")), float_tensor_tspec()]
     )
     with pytest.raises(TypeError, match="same name"):
@@ -231,7 +245,7 @@ def test_func_bad_args():
 
 
 def test_func_no_stale_result(exec_cls: type[CachedExec]):
-    f = OpFunc(SumCountThunk(0, [inp("a"), inp("b")]))
+    f = OpFunc(sum_count(0, [inp("a"), inp("b")]))
     # This enable should have no effect.
     with exec_cls.enable():
         assert f(torch.tensor(1), torch.tensor(2)) == 3
@@ -263,7 +277,7 @@ def test_func_module():
 
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
-    f = OpFunc(SumCountThunk(0, [inp("x"), inp("x")]))
+    f = OpFunc(sum_count(0, [inp("x"), inp("x")]))
     g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.

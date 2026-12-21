@@ -8,7 +8,7 @@ import torch
 import transformers as T
 from torch import nn
 
-from aioway.ops.ops import OpThunk, Thunk
+from aioway.ops.ops import Thunk
 
 from .ops import HfFwdOp
 
@@ -57,6 +57,6 @@ def hf_gen_thunk(
     model: nn.Module,
     head: type,
     settings: dict[str, typing.Any] | None = None,
-) -> OpThunk[torch.Tensor]:
+) -> Thunk[torch.Tensor]:
     "The `head`'s `generate` on `x`, as a `Thunk`."
     return HfGenOp(model, head, settings).thunk(x)

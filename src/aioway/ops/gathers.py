@@ -4,7 +4,7 @@
 
 import typing
 
-from .ops import Op, OpThunk, Thunk
+from .ops import Op, Thunk
 
 __all__ = ["TupleGatherOp", "DictGatherOp", "tuple_gather_thunk", "dict_gather_thunk"]
 
@@ -38,11 +38,11 @@ class DictGatherOp(Op[frozendict]):
 # Utilities ====
 
 
-def tuple_gather_thunk(*ops: Thunk) -> OpThunk[tuple]:
+def tuple_gather_thunk(*ops: Thunk) -> Thunk[tuple]:
     "`ops` gathered as a tuple, as a `Thunk`."
     return TupleGatherOp().thunk(*ops)
 
 
-def dict_gather_thunk(**ops: Thunk) -> OpThunk[frozendict]:
+def dict_gather_thunk(**ops: Thunk) -> Thunk[frozendict]:
     "`ops` gathered as a `frozendict`, as a `Thunk`."
     return DictGatherOp().thunk(**ops)

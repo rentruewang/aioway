@@ -8,7 +8,7 @@ from torch import nn
 from aioway._signs import SIGN_RULES, CallSign, call_sign_from_callable
 from aioway._utils import is_nn_type
 
-from .ops import Op, OpThunk, Thunk
+from .ops import Op, Thunk
 
 __all__ = [
     "CallOp",
@@ -92,22 +92,22 @@ def call_thunk(
     func: cabc.Callable,
     args: tuple[typing.Any, ...] = (),
     kwargs: dict[str, typing.Any] | None = None,
-) -> OpThunk:
+) -> Thunk:
     "`func` called on `args` / `kwargs`, as a `Thunk`. A `ModuleOp` if `func` is an `nn.Module`."
 
     op = call_op(func)
     return op.thunk(*args, **(kwargs or {}))
 
 
-def is_module_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+def is_module_thunk(thunk: Thunk) -> bool:
     "Whether `thunk` applies a `ModuleOp`."
-    return isinstance(thunk, OpThunk) and isinstance(thunk.op, ModuleOp)
+    return isinstance(thunk.op, ModuleOp)
 
 
 def module_op_of(thunk: Thunk) -> ModuleOp:
     "The `ModuleOp` that `thunk` applies."
 
-    if isinstance(thunk, OpThunk) and isinstance(thunk.op, ModuleOp):
+    if isinstance(thunk.op, ModuleOp):
         return thunk.op
 
     raise TypeError(f"Not a module call: {thunk}.")

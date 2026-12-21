@@ -7,7 +7,7 @@ import typing
 
 from torch import nn
 
-from .ops import OpThunk, Thunk
+from .ops import Thunk
 from .scores import ScoreOp
 from .thunks import ModuleOp
 
@@ -205,7 +205,7 @@ class SupportedModuleOp[M: nn.Module = nn.Module](ModuleOp[M], abc.ABC):
             _SUPPORT_NN_TO_OP[nn_type] = cls
 
 
-def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> OpThunk:
+def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> Thunk:
     """
     Apply `module` on `inputs`, lazily, with the `Op` that supports it.
 

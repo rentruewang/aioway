@@ -16,7 +16,7 @@ from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
 from aioway.ops.funcs import OpFunc, func_input_op, is_func_input_thunk
-from aioway.ops.ops import OpThunk, Thunk
+from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
 from .rhs import RHS_RULES, RhsItem
@@ -123,7 +123,7 @@ class VarName:
         """
         if isinstance(var, torch.Tensor):
             typ = torch.Tensor
-        elif isinstance(var, OpThunk):
+        elif isinstance(var, Thunk):
             typ = type(var.op)
         else:
             typ = type(var)

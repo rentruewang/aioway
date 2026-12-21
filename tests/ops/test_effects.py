@@ -5,7 +5,7 @@ import torch
 from torch import nn, optim
 
 from aioway.ops import (
-    OpThunk,
+    Thunk,
     backward_thunk,
     call_thunk,
     step_thunk,
@@ -19,7 +19,7 @@ def model():
     return nn.Linear(3, 2)
 
 
-def loss_of(model: nn.Module) -> OpThunk:
+def loss_of(model: nn.Module) -> Thunk:
     x = tensor_thunk(torch.rand(4, 3))
     return call_thunk(lambda x: model(x).pow(2).sum(), (x,), {})
 
