@@ -11,7 +11,9 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
+from aioway._signs import TSpecSign, tspec_param, tspec_sign
 from aioway.ops.ops import Op, OpTSpecMismatch, Thunk
+from aioway.t import TSpec
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -46,6 +48,14 @@ class HfFwdOp(Op):
         self.head = head
 
     @property
+    @typing.override
+    def __tspec_sign__(self) -> TSpecSign:
+        if self.head not in HEAD_RULES:
+            return NotImplemented
+
+        return hf_sign(self.sig.input, self.sig.output)
+
+    @property
     def sig(self) -> HeadSignIO:
         if (rule := HEAD_RULES.get(self.head)) is None:
             raise OpTSpecMismatch(f"{self.head.__name__} has no signature yet")
@@ -71,6 +81,11 @@ class HfFwdOp(Op):
 
 
 # Utilities ====
+
+
+def hf_sign(x: TSpec, returns: TSpec) -> TSpecSign:
+    "`(x: x) -> returns`, the signature of HF ops."
+    return tspec_sign([tspec_param("x", annotation=x)], return_annotation=returns)
 
 
 def hf_fwd_thunk(x: Thunk, *, model: nn.Module, head: type) -> Thunk:

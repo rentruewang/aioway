@@ -12,7 +12,7 @@ from torch import nn
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
-from aioway.t import RouteFatenMode, dict_tspec, is_tensor_container
+from aioway.t import RouteFatenMode, dict_tspec, is_fake_mode_on, is_tensor_container
 lazy from aioway._signs import TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
@@ -375,7 +375,7 @@ def _check_args(op: Op, args, kwargs, /) -> None:
         return
 
     bound = sign.bind(*args, **kwargs)
-    with RouteFatenMode().activate():
+    with _route_if_fake():
         dict_tspec(sign.args_annot()).assert_is_in(bound.arguments)
 
 
@@ -383,5 +383,10 @@ def _check_return(op: Op, args, output, /) -> None:
     if not _check_tspecs or (sign := op.__tspec_sign__) is NotImplemented:
         return
 
-    with RouteFatenMode().activate():
+    with _route_if_fake():
         sign.return_annotation.assert_is_in(output)
+
+
+def _route_if_fake() -> typing.ContextManager:
+    # Value checks on fake tensors are data dependent: route them. Real ones run as is.
+    return RouteFatenMode().activate() if is_fake_mode_on() else ctxl.nullcontext()

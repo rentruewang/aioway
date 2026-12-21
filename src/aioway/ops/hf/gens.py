@@ -8,9 +8,12 @@ import torch
 import transformers as T
 from torch import nn
 
-from aioway.ops.ops import Thunk
+from aioway._signs import TSpecSign
+from aioway.ops.ops import OpTSpecMismatch, Thunk
+from aioway.t import dict_tspec, tokens_tspec
 
-from .ops import HfFwdOp
+from .ops import HfFwdOp, hf_sign
+from .rules import HEAD_RULES
 
 __all__ = ["GEN_HEADS", "HfGenOp", "hf_gen_thunk"]
 
@@ -41,6 +44,25 @@ class HfGenOp(HfFwdOp):
     ) -> None:
         super().__init__(model, head)
         self.settings = dict(settings or {})
+
+    @property
+    @typing.override
+    def __tspec_sign__(self) -> TSpecSign:
+        if not issubclass(self.head, GEN_HEADS):
+            raise OpTSpecMismatch(f"{self.head.__name__} has no standard `generate`")
+
+        if self.head not in HEAD_RULES:
+            return NotImplemented
+
+        # `generate` makes the decoder inputs.
+        keep = lambda d: {k: v for k, v in d.items() if not k.startswith("decoder_")}
+        ins = self.sig.input
+        config: typing.Any = self.model.config
+        vocab = config.get_text_config().vocab_size
+        return hf_sign(
+            dict_tspec(keep(ins.fields), optional=keep(ins.optional)),
+            tokens_tspec(vocab),
+        )
 
     @typing.override
     def forward(self, x) -> torch.Tensor:
