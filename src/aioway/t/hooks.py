@@ -17,10 +17,10 @@ __all__ = [
     "register_module_forward_hook",
     "register_module_full_backward_pre_hook",
     "register_module_full_backward_hook",
-    "nn_module_register_forward_pre_hook",
-    "nn_module_register_forward_hook",
-    "nn_module_register_full_backward_pre_hook",
-    "nn_module_register_full_backward_hook",
+    "module_register_forward_pre_hook",
+    "module_register_forward_hook",
+    "module_register_full_backward_pre_hook",
+    "module_register_full_backward_hook",
 ]
 
 
@@ -112,7 +112,7 @@ def register_module_full_backward_hook(hook: ModuleHook):
 
 
 @ctxl.contextmanager
-def nn_module_register_forward_pre_hook(
+def module_register_forward_pre_hook(
     module: nn.Module,
     hook: ModulePreHook | ModuleKwargsPreHook,
     *,
@@ -132,7 +132,7 @@ def nn_module_register_forward_pre_hook(
 
 
 @ctxl.contextmanager
-def nn_module_register_forward_hook(
+def module_register_forward_hook(
     module: nn.Module,
     hook: ModuleHook | ModuleKwargsHook,
     *,
@@ -155,7 +155,7 @@ def nn_module_register_forward_hook(
 
 
 @ctxl.contextmanager
-def nn_module_register_full_backward_pre_hook(module: nn.Module, hook: ModulePreHook):
+def module_register_full_backward_pre_hook(module: nn.Module, hook: ModulePreHook):
     """
     The context manager version of `nn.Module.register_full_backward_pre_hook`,
     with the hook removed automatically outside of the scope.
@@ -170,7 +170,7 @@ def nn_module_register_full_backward_pre_hook(module: nn.Module, hook: ModulePre
 
 
 @ctxl.contextmanager
-def nn_module_register_full_backward_hook(module: nn.Module, hook: ModuleHook):
+def module_register_full_backward_hook(module: nn.Module, hook: ModuleHook):
     """
     The context manager version of `nn.Module.register_full_backward_hook`,
     with the hook removed automatically outside of the scope.

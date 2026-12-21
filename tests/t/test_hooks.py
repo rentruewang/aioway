@@ -4,8 +4,8 @@ import torch
 from torch import nn
 
 from aioway.t import (
-    nn_module_register_forward_hook,
-    nn_module_register_forward_pre_hook,
+    module_register_forward_hook,
+    module_register_forward_pre_hook,
     register_module_forward_hook,
 )
 
@@ -28,10 +28,10 @@ def test_module_kwargs():
     seen = []
     module = _Scale()
     with (
-        nn_module_register_forward_pre_hook(
+        module_register_forward_pre_hook(
             module, lambda m, args, kwargs: seen.append(kwargs), with_kwargs=True
         ),
-        nn_module_register_forward_hook(
+        module_register_forward_hook(
             module, lambda m, args, kwargs, out: seen.append(kwargs), with_kwargs=True
         ),
     ):
