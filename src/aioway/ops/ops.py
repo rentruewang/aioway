@@ -102,6 +102,10 @@ class Thunk[T = typing.Any]:
     def execute(self) -> T:
         """
         Evaluate the deps, then call `op`.
+
+        Compared to `__call__` whose behavior is customized byb `OpExec`,
+        this method defines the most straightforward recursive behavior,
+        and should only be called externally by `OpExec`s (as a recursion base case).
         """
 
         args, kwargs = tree_map_only(
