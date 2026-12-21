@@ -22,7 +22,7 @@ from rich import pretty
 from aioway._signs import call_param
 
 # %%
-from aioway.ops import OpFunc, call_thunk, func_input_thunk
+from aioway.ops import ThunkOp, call_thunk, func_input_thunk
 from aioway.t import tensor_tspec
 
 pretty.install()
@@ -46,7 +46,7 @@ product = call_thunk(func=torch.mul, args=(summed, x), kwargs={})
 difference = call_thunk(func=torch.sub, args=(product, summed), kwargs={})
 activated = call_thunk(func=torch.relu, args=(difference,), kwargs={})
 
-func = OpFunc(activated)
+func = ThunkOp(activated)
 
 # %%
 func
@@ -89,7 +89,7 @@ summed = call_thunk(func=torch.add, args=(activated, y), kwargs={})
 normed = call_thunk(func=norm, args=(summed,), kwargs={})
 out = call_thunk(func=linear, args=(normed,), kwargs={})
 
-module_func = OpFunc(out)
+module_func = ThunkOp(out)
 
 # %%
 rich.print(render_op_module(module_func, name="Example"))

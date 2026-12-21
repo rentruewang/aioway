@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from aioway._utils import is_list_of
-from aioway.ops import OpFunc, wrap_nn_op
+from aioway.ops import Op, ThunkOp, wrap_nn_op
 from aioway.t import SeqTSpec, fake_mode, sized_tspec, strip_refine
 
 from ._utils import Activation, linear_tree, observ_op
@@ -47,7 +47,7 @@ class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
             strip_refine(sized_tspec(-1, -1, -1)), strip_refine(sized_tspec(-1))
         )
 
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> OpFunc:
+    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
         if family_of(observ) != "float" or range_of(observ) is None:
             return NotImplemented
 
@@ -77,10 +77,10 @@ class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
 
         # Run a fake sample through the convs, for their output shape.
         with fake_mode():
-            sim_out = OpFunc(op)(torch.zeros(1, *shape))
+            sim_out = ThunkOp(op)(torch.zeros(1, *shape))
 
         # Flattens, then a linear final layer.
-        return OpFunc(linear_tree(op, sim_out.shape[1:], action.shape.torch()))
+        return ThunkOp(linear_tree(op, sim_out.shape[1:], action.shape.torch()))
 
     @functools.cached_property
     def _size(self) -> int:

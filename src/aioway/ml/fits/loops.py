@@ -12,8 +12,8 @@ from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
     DagOpExec,
-    OpFunc,
     Thunk,
+    ThunkOp,
     backward_thunk,
     call_thunk,
     clip_grad_norm_thunk,
@@ -35,7 +35,7 @@ __all__ = ["Train", "Eval"]
 class Train:
     """
     One epoch of supervised training over a `Dset`.
-    The step is composed once as an `OpFunc` (forward, loss, backward, step), then run per batch.
+    The step is composed once as a `ThunkOp` (forward, loss, backward, step), then run per batch.
 
     More epochs, validation and early stopping are for whoever calls it again.
     """
@@ -67,7 +67,7 @@ class Train:
                 for cb in self.callbacks:
                     cb.on_step_end(state)
 
-    def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> OpFunc:
+    def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> ThunkOp:
         "`(input, target) -> (None, loss)`, with the backward and step as effects."
 
         logits = call_thunk(model, (_input("input"),), {})
@@ -79,7 +79,7 @@ class Train:
             backward = clip_grad_norm_thunk(backward, optimizer, self.max_grad_norm)
         step = step_thunk(backward, optimizer)
 
-        return OpFunc(tuple_gather_thunk(step, value), "train_step")
+        return ThunkOp(tuple_gather_thunk(step, value), "train_step")
 
 
 # Eval ====
@@ -120,12 +120,12 @@ class Eval:
 
         return sum(losses) / len(losses)
 
-    def eval_step(self, model: nn.Module, loss) -> OpFunc:
+    def eval_step(self, model: nn.Module, loss) -> ThunkOp:
         "`(input, target) -> (logits, loss)`, no effects."
 
         logits = call_thunk(model, (_input("input"),), {})
         value = call_thunk(loss, (logits, _input("target")), {})
-        return OpFunc(tuple_gather_thunk(logits, value), "eval_step")
+        return ThunkOp(tuple_gather_thunk(logits, value), "eval_step")
 
 
 # helpers ====

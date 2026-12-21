@@ -12,8 +12,8 @@ from aioway._signs import call_param, call_sign_from_names
 from aioway.ops import (
     DagOpExec,
     Op,
-    OpFunc,
     Thunk,
+    ThunkOp,
     call_thunk,
     direct_op_exec,
     executor,
@@ -187,23 +187,23 @@ def inp(name: str) -> Thunk:
 
 
 def test_func_name():
-    assert OpFunc(inp("a")).__name__ == "<lambda>"
+    assert ThunkOp(inp("a")).__name__ == "<lambda>"
 
-    f = OpFunc(sum_count(0, [inp("a"), inp("b")]), "f")
+    f = ThunkOp(sum_count(0, [inp("a"), inp("b")]), "f")
     assert f.__name__ == "f"
     assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
 
     with pytest.raises(TypeError):
-        OpFunc(inp("a"), typing.cast(str, 1))
+        ThunkOp(inp("a"), typing.cast(str, 1))
 
 
 def test_func_signature():
-    f = OpFunc(sum_count(0, [inp("a"), inp("b")]))
+    f = ThunkOp(sum_count(0, [inp("a"), inp("b")]))
     assert list(inspect.signature(f).parameters) == ["a", "b"]
 
 
 def test_func_call():
-    f = OpFunc(sum_count(0, [inp("a"), sum_count(0, [inp("b"), inp("c")])]))
+    f = ThunkOp(sum_count(0, [inp("a"), sum_count(0, [inp("b"), inp("c")])]))
     one = torch.tensor(1)
     two = torch.tensor(2)
     three = torch.tensor(3)
@@ -216,7 +216,7 @@ def test_func_dedup_input():
     thunk = sum_count(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert OpFunc(thunk).signature == call_sign_from_names(["x"])
+    assert ThunkOp(thunk).signature == call_sign_from_names(["x"])
 
 
 def test_func_input_mismatch():
@@ -228,24 +228,24 @@ def test_func_input_mismatch():
         [x, func_input_thunk(call_param("x", default=0), int_tensor_tspec())],
     )
     with pytest.raises(TypeError, match="same name"):
-        OpFunc(diff_param)
+        ThunkOp(diff_param)
 
     # Same name, different typ.
     diff_typ = sum_count(
         0, [x, func_input_thunk(call_param("x")), float_tensor_tspec()]
     )
     with pytest.raises(TypeError, match="same name"):
-        OpFunc(diff_typ)
+        ThunkOp(diff_typ)
 
 
 def test_func_bad_args():
-    func = OpFunc(inp("a"))
+    func = ThunkOp(inp("a"))
     with pytest.raises(TypeError):
         func()
 
 
 def test_func_no_stale_result(exec_cls: type[CachedExec]):
-    f = OpFunc(sum_count(0, [inp("a"), inp("b")]))
+    f = ThunkOp(sum_count(0, [inp("a"), inp("b")]))
     # This enable should have no effect.
     with exec_cls.enable():
         assert f(torch.tensor(1), torch.tensor(2)) == 3
@@ -261,7 +261,7 @@ def test_func_input_without_exec():
 def test_func_module():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
-    f = OpFunc(
+    f = ThunkOp(
         call_thunk(
             func=layer,
             args=(func_input_thunk(call_param("x"), float_tensor_tspec()),),
@@ -269,7 +269,7 @@ def test_func_module():
         )
     )
 
-    f_params = set(f.module.parameters())
+    f_params = set(f.parameters())
     layer_params = set(layer.parameters())
     assert f_params == layer_params
     tt.assert_close(f(x), layer(x))
@@ -277,7 +277,7 @@ def test_func_module():
 
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
-    f = OpFunc(sum_count(0, [inp("x"), inp("x")]))
+    f = ThunkOp(sum_count(0, [inp("x"), inp("x")]))
     g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.

@@ -8,7 +8,7 @@ import torch
 
 from aioway._pytrees import DEFAULT_COLLATE, tree_leaves_typed, tree_map_only
 from aioway._signs import BoundArgs
-from aioway.ops import OpFunc, OpFuncEnv, set_executor
+from aioway.ops import ThunkOp, ThunkOpEnv, set_executor
 from aioway.t import AnyTSpec, TSpec, t_map_leaves
 
 from .dsets import IdxDset, SinkDset
@@ -66,9 +66,9 @@ def _cont_len(cont) -> int:
 
 
 class OpDset(IdxDset):
-    "The lazy output `Dset` of an `OpFunc`, computed per batch on access."
+    "The lazy output `Dset` of a `ThunkOp`, computed per batch on access."
 
-    def __init__(self, func: OpFunc, bound: BoundArgs) -> None:
+    def __init__(self, func: ThunkOp, bound: BoundArgs) -> None:
         self._func = func
         self._bound = bound
 
@@ -94,7 +94,7 @@ class OpDset(IdxDset):
     def __getitems__(self, index, /):
         batch = tree_map_only(IdxDset, lambda d: d.__getitems__(index), self._bound)
 
-        with set_executor(OpFuncEnv(batch)):
+        with set_executor(ThunkOpEnv(batch)):
             return self.func.output()
 
     @property
@@ -114,7 +114,7 @@ class OpDset(IdxDset):
         return sink
 
     @property
-    def func(self) -> OpFunc:
+    def func(self) -> ThunkOp:
         return self._func
 
     @property

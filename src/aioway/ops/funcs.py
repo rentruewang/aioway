@@ -19,13 +19,11 @@ from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
 from .ops import Op, Thunk, value_thunk
-from .thunks import is_module_thunk, module_op_of
 lazy from .codes import render_op_module
 
 __all__ = [
-    "OpFunc",
-    "OpFuncModule",
-    "OpFuncEnv",
+    "ThunkOp",
+    "ThunkOpEnv",
     "FuncInputOp",
     "func_input_op",
     "is_func_input_thunk",
@@ -33,7 +31,7 @@ __all__ = [
 ]
 
 
-class OpFunc:
+class ThunkOp(Op):
     """
     The function kind for `Thunk`.
 
@@ -44,24 +42,27 @@ class OpFunc:
     that are found in post order traversal.
 
     On `__call__`, that signature is bound to the `__call__(*args, **kwargs)`
-    to produce the input, which is then fed to `OpFuncEnv` to execute.
+    to produce the input, which is then fed to `ThunkOpEnv` to execute.
 
-    Use `module` for the `nn.Module` view (parameters, `state_dict`, etc.).
+    The `Op`s in the tree are submodules (parameters, `state_dict`, etc.).
     """
 
     def __init__(self, output: Thunk, name: str = "<lambda>") -> None:
         if not isinstance(name, str):
             raise TypeError(f"`name` must be a string. Got {type(name)=}.")
 
+        super().__init__()
         self._output = output
         self._name = name
+        self._thunk_ops = nn.ModuleList(t.op for t in output.post_order())
 
         # Compute signature, may also raise errors.
         _ = self.signature
 
-    def __call__(self, *args, **kwargs) -> typing.Any:
+    @typing.override
+    def forward(self, *args, **kwargs) -> typing.Any:
         bound = self.signature.bind(*args, **kwargs)
-        env = OpFuncEnv(bound)
+        env = ThunkOpEnv(bound)
 
         with set_executor(env):
             return self.output()
@@ -84,11 +85,12 @@ class OpFunc:
     def __name__(self, name: str) -> None:
         self._name = name
 
-    def apply(self, *args, **kwargs) -> typing.Self:
+    @typing.override
+    def thunk(self, *args, **kwargs) -> Thunk:
         """
-        Apply the function onto some `Thunk`s, merging into a bigger expression tree.
+        Apply the function onto some `Thunk`s, inlined into a bigger expression tree.
 
-        Accepts the same signature as the `__call__` method, with `Thunk`s or values.
+        Accepts the same signature as `forward`, with `Thunk`s or values.
         A `Thunk` is not checked, a value is checked and wrapped in a `ValueOp`.
         """
 
@@ -110,8 +112,13 @@ class OpFunc:
                 tspec.assert_is_in(arg)
                 memo[node] = value_thunk(arg)
 
-        new = self.output.replace(memo)
-        return type(self)(new, self.__name__)
+        return self.output.replace(memo)
+
+    @typing.override
+    def apply(self, *args, **kwargs) -> typing.Self:
+        "`thunk`, as a function of the same name."
+
+        return type(self)(self.thunk(*args, **kwargs), self.__name__)
 
     @property
     def _codes(self):
@@ -172,36 +179,12 @@ class OpFunc:
     def output(self) -> Thunk[typing.Any]:
         return self._output
 
-    @property
-    def module(self) -> OpFuncModule:
-        "The `nn.Module` view, built from the current graph."
-        return OpFuncModule(self)
-
     def _all_thunks(self):
         yield from self.output.post_order()
 
 
-class OpFuncModule(nn.Module):
-    """
-    The `nn.Module` view of `OpFunc`, for parameter visibility.
-
-    Cheap to construct, registers the `nn.Module`s in the graph at construction.
-    """
-
-    def __init__(self, func: OpFunc) -> None:
-        super().__init__()
-
-        self.func = func
-        self.module_list = nn.ModuleList(
-            module_op_of(op).func for op in func._all_thunks() if is_module_thunk(op)
-        )
-
-    def forward(self, *args, **kwargs) -> typing.Any:
-        return self.func(*args, **kwargs)
-
-
 @dcls.dataclass(frozen=True)
-class OpFuncEnv(OpExec):
+class ThunkOpEnv(OpExec):
     """
     The environment mapping that holds the function's input.
     """

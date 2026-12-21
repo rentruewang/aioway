@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from aioway.cc import Rewrite, emit
 from aioway.io import OpDset
-from aioway.ops import OpFunc
+from aioway.ops import Op, ThunkOp
 from aioway.t import TSpec
 
 from .cmds import func_cmd
@@ -15,7 +15,7 @@ __all__ = ["op_cmd", "emit_one", "rewrite"]
 
 
 @func_cmd()
-def op_cmd(func: OpFunc) -> cabc.Callable[..., OpDset]:
+def op_cmd(func: ThunkOp) -> cabc.Callable[..., OpDset]:
     """
     The function of `func`, with the same name and signature.
     Each `Dset` argument is replaced by its batch (pytree replace), other arguments pass through.
@@ -32,7 +32,7 @@ def op_cmd(func: OpFunc) -> cabc.Callable[..., OpDset]:
 
 
 @func_cmd()
-def emit_one(observ: TSpec, action: TSpec) -> OpFunc:
+def emit_one(observ: TSpec, action: TSpec) -> Op:
     """
     A convenient wrapper to only emit the first target found.
     """
@@ -44,7 +44,7 @@ def emit_one(observ: TSpec, action: TSpec) -> OpFunc:
 
 
 @func_cmd()
-def rewrite(model: OpFunc, /, *, using: Rewrite) -> OpFunc:
+def rewrite(model: ThunkOp, /, *, using: Rewrite) -> ThunkOp:
     """
     Adaptor for `Rewrite`.
 
@@ -54,4 +54,4 @@ def rewrite(model: OpFunc, /, *, using: Rewrite) -> OpFunc:
     if (output := using(model.output)) is NotImplemented:
         raise LookupError(f"{using} applies nowhere.")
 
-    return OpFunc(output, model.__name__)
+    return ThunkOp(output, model.__name__)

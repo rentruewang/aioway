@@ -15,7 +15,7 @@ from rich import syntax
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import CallSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import OpFunc, func_input_op, is_func_input_thunk
+from aioway.ops.funcs import ThunkOp, func_input_op, is_func_input_thunk
 from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
@@ -34,14 +34,14 @@ class CodeRender(typing.Protocol):
         "The source code, highlighted for `rich`."
 
 
-def render_op_func(func: OpFunc, name: str = "forward") -> CodeRender:
-    "Render the `OpFunc` as a python function."
+def render_op_func(func: ThunkOp, name: str = "forward") -> CodeRender:
+    "Render the `ThunkOp` as a python function."
     # No `modules`, there is no `self` in a plain function.
     return _FunctionRenderer(func=func, vars=VarName(), members=None, name=name)()
 
 
-def render_op_module(func: OpFunc, name: str = "Module") -> CodeRender:
-    "Render the `OpFunc` as an `nn.Module` class."
+def render_op_module(func: ThunkOp, name: str = "Module") -> CodeRender:
+    "Render the `ThunkOp` as an `nn.Module` class."
     vars = VarName()
     modules = VarName()
 
@@ -138,7 +138,7 @@ class VarName:
 
 class _FunctionRenderer:
     """
-    Render the `OpFunc` as a python function.
+    Render the `ThunkOp` as a python function.
 
     Tensors inside other objects (inputs or results) are named by their path,
     e.g. `tdict['a']`.
@@ -149,7 +149,7 @@ class _FunctionRenderer:
 
     def __init__(
         self,
-        func: OpFunc,
+        func: ThunkOp,
         vars: VarName,
         members: VarName | None,
         name: str = "forward",
@@ -199,7 +199,7 @@ class _FunctionRenderer:
         return self._vars
 
     @property
-    def func(self) -> OpFunc:
+    def func(self) -> ThunkOp:
         "The function to render."
         return self._func
 
