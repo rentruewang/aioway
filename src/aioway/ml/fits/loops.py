@@ -11,14 +11,14 @@ from aioway._signs import call_param
 from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
-    BackwardThunk,
-    ClipGradNormThunk,
     DagOpExec,
     OpFunc,
-    StepThunk,
     Thunk,
+    backward_thunk,
     call_thunk,
+    clip_grad_norm_thunk,
     func_input_thunk,
+    step_thunk,
     tuple_gather_thunk,
 )
 from aioway.t import Pair
@@ -74,10 +74,10 @@ class Train:
         value = call_thunk(loss, (logits, _input("target")), {})
 
         # The backward + step part.
-        backward: Thunk = BackwardThunk(value, model)
+        backward: Thunk = backward_thunk(value)
         if self.max_grad_norm is not None:
-            backward = ClipGradNormThunk(backward, model, self.max_grad_norm)
-        step = StepThunk(backward, optimizer)
+            backward = clip_grad_norm_thunk(backward, optimizer, self.max_grad_norm)
+        step = step_thunk(backward, optimizer)
 
         return OpFunc(tuple_gather_thunk(step, value), "train_step")
 

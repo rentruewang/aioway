@@ -14,13 +14,13 @@ from aioway.ops import (
     DagOpExec,
     OpFunc,
     Thunk,
-    TrainStepThunk,
     call_thunk,
     direct_op_exec,
     executor,
     func_input_thunk,
     set_executor,
     tensor_thunk,
+    train_step_thunk,
     tuple_gather_thunk,
     value_thunk,
 )
@@ -151,7 +151,7 @@ def test_dag_build_order():
 
     # Built before / after the step: they see the old / new weights.
     before = LinearOp(model).thunk(tensor_thunk(x2))
-    step = TrainStepThunk(loss, model, torch.optim.SGD(model.parameters(), lr=1.0))
+    step = train_step_thunk(loss, torch.optim.SGD(model.parameters(), lr=1.0))
     after = LinearOp(model).thunk(tensor_thunk(x2.clone()))
 
     with torch.no_grad():

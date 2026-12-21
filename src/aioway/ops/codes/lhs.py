@@ -5,7 +5,7 @@
 import typing
 
 from aioway._utils import SeqRuleList, seq_rule_list
-from aioway.ops.ops import EffectMixin, Thunk
+from aioway.ops.ops import EffectMixin, OpThunk, Thunk
 
 lazy from .codes import VarName
 
@@ -18,7 +18,7 @@ LHS_RULES: SeqRuleList[LhsItem, str] = seq_rule_list()
 class LhsItem(typing.NamedTuple):
     "The op to render the LHS for, with its context."
 
-    op: Thunk
+    thunk: Thunk
     "The op of the statement."
 
     vars: VarName
@@ -28,13 +28,15 @@ class LhsItem(typing.NamedTuple):
     "The function's output."
 
 
-@LHS_RULES.register(lambda it: it.op is it.output)
+@LHS_RULES.register(lambda it: it.thunk is it.output)
 def _return(it: LhsItem) -> str:
     return "return "
 
 
 # Effects return `None`, no LHS.
-@LHS_RULES.register(lambda it: isinstance(it.op, EffectMixin))
+@LHS_RULES.register(
+    lambda it: isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, EffectMixin)
+)
 def _effect(it: LhsItem) -> str:
     return ""
 
@@ -42,4 +44,4 @@ def _effect(it: LhsItem) -> str:
 # Fallback, keep last.
 @LHS_RULES.register(lambda _: True)
 def _assignment(it: LhsItem) -> str:
-    return it.vars.get_or_name(it.op) + " = "
+    return it.vars.get_or_name(it.thunk) + " = "
