@@ -8,13 +8,14 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import call_param, call_sign_from_names
+from aioway._signs import call_param
 from aioway.ops import (
     DagOpExec,
     Op,
     Thunk,
     ThunkOp,
     call_thunk,
+    check_tspecs,
     direct_op_exec,
     executor,
     func_input_thunk,
@@ -216,7 +217,7 @@ def test_func_dedup_input():
     thunk = sum_count(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert ThunkOp(thunk).signature == call_sign_from_names(["x"])
+    assert list(ThunkOp(thunk).__tspec_sign__.params) == ["x"]
 
 
 def test_func_input_mismatch():
@@ -242,6 +243,32 @@ def test_func_bad_args():
     func = ThunkOp(inp("a"))
     with pytest.raises(TypeError):
         func()
+
+
+def test_func_checks_input():
+    func = ThunkOp(inp("a"))
+    with check_tspecs(), pytest.raises(AssertionError):
+        func(torch.tensor(1.0))
+
+    # Lazily, as a nested node (`ThunkOp.thunk` inlines instead).
+    with check_tspecs(), pytest.raises(AssertionError):
+        Op.thunk(func, tensor_thunk(torch.tensor(1.0)))()
+
+
+def test_func_returns():
+    with check_tspecs():
+        assert ThunkOp(inp("a"), returns=int_tensor_tspec())(torch.tensor(1)) == 1
+    with check_tspecs(), pytest.raises(AssertionError):
+        ThunkOp(inp("a"), returns=float_tensor_tspec())(torch.tensor(1))
+
+
+def test_unsigned_unchecked():
+    with check_tspecs():
+        assert sum_count(1)() == 1
+
+
+def test_unchecked_outside():
+    assert ThunkOp(inp("a"))(torch.tensor(1.0)) == 1.0
 
 
 def test_func_no_stale_result(exec_cls: type[CachedExec]):
@@ -281,4 +308,4 @@ def test_func_apply_equal_inputs():
     g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.
-    assert g.signature == call_sign_from_names([])
+    assert list(g.__tspec_sign__.params) == []

@@ -134,3 +134,8 @@ class TestMaterialize:
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])
         tt.assert_close(tuple(eager.__getitems__(idx)), tuple(lazy.__getitems__(idx)))
+
+
+def test_tspec_is_returns():
+    func = ThunkOp(_inp("a"), "a", returns=NotNullTSpec())
+    assert op_cmd(func)(_arange(3)).__tspec__ == NotNullTSpec()

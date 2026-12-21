@@ -13,9 +13,9 @@ import torch
 from rich import syntax
 
 from aioway._pytrees import keystr, tree_flatten_with_path
-from aioway._signs import CallSign
+from aioway._signs import TSpecSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import ThunkOp, func_input_op, is_func_input_thunk
+from aioway.ops.composed import ThunkOp, func_input_op, is_func_input_thunk
 from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
@@ -173,7 +173,7 @@ class _FunctionRenderer:
         body_lines = [self._stmt(op) for op in self.instrs]
 
         return _FuncRender(
-            name=self._name, params=self.func.signature, lines=body_lines
+            name=self._name, params=self.func.__tspec_sign__, lines=body_lines
         )
 
     def _stmt(self, op: Thunk) -> str:
@@ -236,7 +236,7 @@ class _FuncRender:
     name: str
     "The function name."
 
-    params: CallSign
+    params: TSpecSign
     "The function signature."
 
     lines: list[str]

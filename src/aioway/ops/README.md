@@ -1,4 +1,4 @@
-# `Thunk`s
+# `Op`s
 
 `aioway.ops` are first order operations on tensors (`aioway.t`).
 TSpecs (`aioway.t.tspecs`) are the types / signatures of `Thunk`s.
@@ -8,7 +8,16 @@ Like SQL, `Thunk`s are trees that only exist on RHS.
 An `Op` is a function (`nn.Module`, config in `__init__`, body in `forward`).
 A `Thunk` is an `Op` applied lazily on args (`op.thunk(*args)`), `Thunk` args are its deps.
 
-# Execution
+# TSpec checks
+
+Since `TSpec`s are the types of `torch.Tensor`s, we put them into a signature: `__tspec_sign__`.
+
+Since we adopt the idea of gradual typing,
+as there is very little gain in typing every single op down to aten IRs,
+`__tspec_sign__`s are allowed to return `NotImplemented`,
+at which point the checks are disabled.
+
+# Execution (`Thunk`s)
 
 Since we want to keep the design ergonomic,
 every `Thunk` computes by evaluating its deps and calling its `Op`,
@@ -29,17 +38,11 @@ but since there is no way we know statically if this is the first call without a
 as the graph can be reassembled quickly and not all the executors use schedulers,
 it's best to keep a signle entry point `__call__` and keep the lookup part dynamic.
 
-# TSpec checks
-
-`Thunk`s do not infer or check tspecs (gradual typing: unannotated is unchecked).
-Only bound values are checked, against `FuncInputOp.tspec` when a `ThunkOp` is called.
-Checks at signatures (enforcement points) come later.
-`ModuleOp` is kept apart from `CallOp` for that: module calls are future enforcement points.
-
 # Effects
 
-Effect `Thunk`s (`EffectMixin`) return nothing and change state, e.g. params.
-`sync()` are the tensors it uses in place (not deps; module `Thunk`s: their params).
-Each `Thunk` gets a `__stamp__` (build order). `DagOpExec` runs `Thunk`s sharing a `sync` tensor
-in stamp order, so a `Thunk` built after an optimizer step sees the new weights.
-Other executors run deps on demand and only follow data dependencies.
+`Thunk`s are easy when they are pure. Effect limit our options of traversal.
+Therfore, `Thunk`s define a synchronization set: `sync()` that is an iterable of tensors,
+matched by id, and assumed to have been modified by the `Thunk`s.
+
+This way, every `Thunk` touching the same tensors would be executed in the correct order,
+as we add implicit edge to the schedulers during DAG execution.

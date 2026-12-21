@@ -9,9 +9,7 @@ from torch import nn
 from aioway._signs import (
     BoundArgs,
     CallParam,
-    CallSign,
     TSpecSign,
-    call_sign,
     tspec_param,
     tspec_sign,
 )
@@ -47,7 +45,9 @@ class ThunkOp(Op):
     The `Op`s in the tree are submodules (parameters, `state_dict`, etc.).
     """
 
-    def __init__(self, output: Thunk, name: str = "<lambda>") -> None:
+    def __init__(
+        self, output: Thunk, name: str = "<lambda>", returns: TSpec | None = None
+    ) -> None:
         if not isinstance(name, str):
             raise TypeError(f"`name` must be a string. Got {type(name)=}.")
 
@@ -55,13 +55,15 @@ class ThunkOp(Op):
         self._output = output
         self._name = name
         self._thunk_ops = nn.ModuleList(t.op for t in output.post_order())
+        self.returns = AnyTSpec() if returns is None else returns
+        "The return tspec, checked on call."
 
         # Compute signature, may also raise errors.
-        _ = self.signature
+        _ = self.__tspec_sign__
 
     @typing.override
     def forward(self, *args, **kwargs) -> typing.Any:
-        bound = self.signature.bind(*args, **kwargs)
+        bound = self.__tspec_sign__.bind(*args, **kwargs)
         env = ThunkOpEnv(bound)
 
         with set_executor(env):
@@ -75,7 +77,7 @@ class ThunkOp(Op):
 
     @property
     def __signature__(self) -> inspect.Signature:
-        return self.signature.to_inspect()
+        return self.__tspec_sign__.to_inspect()
 
     @property
     def __name__(self) -> str:
@@ -84,6 +86,20 @@ class ThunkOp(Op):
     @__name__.setter
     def __name__(self, name: str) -> None:
         self._name = name
+
+    @property
+    @typing.override
+    def __tspec_sign__(self) -> TSpecSign:
+        "`FuncInputOp.tspec` per parameter (one per name, by first appearance), `returns` for the return."
+
+        inputs = {func_input_op(t).name: func_input_op(t) for t in self._input_thunks()}
+        params = (
+            tspec_param(
+                i.param.name, i.param.kind, default=i.param.default, annotation=i.tspec
+            )
+            for i in inputs.values()
+        )
+        return tspec_sign(params, return_annotation=self.returns)
 
     @typing.override
     def thunk(self, *args, **kwargs) -> Thunk:
@@ -94,8 +110,9 @@ class ThunkOp(Op):
         A `Thunk` is not checked, a value is checked and wrapped in a `ValueOp`.
         """
 
-        bound = self.signature.bind(*args, **kwargs)
-        params = self.__tspec_sign__.params
+        sign = self.__tspec_sign__
+        bound = sign.bind(*args, **kwargs)
+        params = sign.params
 
         # The memo for replacement.
         memo: dict[Thunk, Thunk] = {}
@@ -118,7 +135,7 @@ class ThunkOp(Op):
     def apply(self, *args, **kwargs) -> typing.Self:
         "`thunk`, as a function of the same name."
 
-        return type(self)(self.thunk(*args, **kwargs), self.__name__)
+        return type(self)(self.thunk(*args, **kwargs), self.__name__, self.returns)
 
     @property
     def _codes(self):
@@ -153,29 +170,6 @@ class ThunkOp(Op):
         return inputs
 
     @property
-    def signature(self) -> CallSign:
-        # One parameter per name, ordered by first appearance.
-        params = {
-            func_input_op(op).name: func_input_op(op).param
-            for op in self._input_thunks()
-        }
-        return call_sign(params.values())
-
-    @property
-    def __tspec_sign__(self) -> TSpecSign:
-        "The signature in tspecs: `FuncInputOp.tspec` per parameter, the return is not checked (`AnyTSpec`)."
-
-        tspecs = {
-            func_input_op(op).name: func_input_op(op).tspec
-            for op in self._input_thunks()
-        }
-        params = (
-            tspec_param(p.name, p.kind, default=p.default, annotation=tspecs[p.name])
-            for p in self.signature.param_list
-        )
-        return tspec_sign(params, return_annotation=AnyTSpec())
-
-    @property
     def output(self) -> Thunk[typing.Any]:
         return self._output
 
@@ -206,10 +200,7 @@ class ThunkOpEnv(OpExec):
                 continue
 
             input = func_input_op(sub_op)
-
-            # Perform checks here.
-            input.tspec.assert_is_in(value := self.bounded[input.name])
-            input_mapping[sub_op] = value_thunk(value)
+            input_mapping[sub_op] = value_thunk(self.bounded[input.name])
 
         # Replace placeholder with concrete values.
         replaced = op.replace(input_mapping)
