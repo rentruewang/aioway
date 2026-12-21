@@ -12,14 +12,13 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 from aioway.ops import (
     HEAD_RULES,
     Autos,
-    HfFwdOp,
+    check_tspecs,
     hf_fake_mode,
     hf_fwd_thunk,
     hf_gen_thunk,
     value_thunk,
 )
-from aioway.t import all_fake, tokens_tspec
-from aioway.t.faten import RouteFatenMode
+from aioway.t import all_fake
 
 
 def test_all_heads(heads):
@@ -79,12 +78,8 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
         thunk = hf_fwd_thunk(
             value_thunk(T.BatchFeature(ins)), model=model, head=head.auto
         )
-        out = thunk()
-
-    # Fake outputs: value checks need `RouteFatenMode`.
-    with RouteFatenMode().activate():
-        assert isinstance(thunk.op, HfFwdOp)
-        thunk.op.sig.output.assert_is_in(out)
+        with check_tspecs():
+            thunk()
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -95,12 +90,8 @@ def test_fake_forward_detr(timm, inputs):
         model = auto.from_config(CONFIG_MAPPING["detr"]()).eval()
         ins = inputs(Autos(auto, T.AutoImageProcessor), model.config)
         thunk = hf_fwd_thunk(value_thunk(T.BatchFeature(ins)), model=model, head=auto)
-        out = thunk()
-
-    # Fake outputs: value checks need `RouteFatenMode`.
-    with RouteFatenMode().activate():
-        assert isinstance(thunk.op, HfFwdOp)
-        thunk.op.sig.output.assert_is_in(out)
+        with check_tspecs():
+            thunk()
 
 
 @pytest.mark.parametrize(
@@ -139,9 +130,5 @@ def test_fake_generate(gen, inputs):
             head=gen.auto,
             settings=settings,
         )
-        out = thunk()
-
-    # Fake outputs: value checks need `RouteFatenMode`.
-    vocab = model.config.get_text_config().vocab_size
-    with RouteFatenMode().activate():
-        tokens_tspec(vocab).assert_is_in(out)
+        with check_tspecs():
+            thunk()
