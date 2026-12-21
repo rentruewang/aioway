@@ -12,12 +12,7 @@ from torch import nn
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
-from aioway.t import (
-    RouteFatenMode,
-    dict_tspec,
-    is_tensor_container,
-    register_module_forward_hook,
-)
+from aioway.t import RouteFatenMode, dict_tspec, is_tensor_container
 lazy from aioway._signs import TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
@@ -42,6 +37,10 @@ __all__ = [
 
 _STAMPS = itertools.count()
 "Build order of `Thunk`s, always increasing."
+
+
+_check_tspecs = False
+"Whether `Op` calls are checked against `__tspec_sign__`, see `check_tspecs`."
 
 
 class OpTSpecMismatch(ValueError):
@@ -191,6 +190,14 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
 
     THUNK: typing.ClassVar[type[Thunk]] = Thunk
     "The `Thunk` type `thunk` builds, `Thunk` by default. Override for a custom `sync`."
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        # TSpec checks, no-op outside `check_tspecs`.
+        # Hooks are the official way of patching `__call__` in `nn.Module`.
+        self.register_forward_pre_hook(_check_args, with_kwargs=True)
+        self.register_forward_hook(_check_return)
 
     def __eq__(self, other) -> bool:
         return isinstance(other, nn.Module) and module_eq(self, other)
@@ -353,18 +360,28 @@ def is_value_thunk(thunk: Thunk) -> bool:
 def check_tspecs() -> cabc.Generator[None]:
     "Check every `Op` call (eager or lazy) against its `__tspec_sign__` in this scope."
 
-    with register_module_forward_hook(_check_tspecs, with_kwargs=True):
+    global _check_tspecs
+
+    before = _check_tspecs
+    _check_tspecs = True
+    try:
         yield
+    finally:
+        _check_tspecs = before
 
 
-def _check_tspecs(module: nn.Module, args, kwargs, output, /) -> None:
-    if not isinstance(module, Op):
-        return
-
-    if (sign := module.__tspec_sign__) is NotImplemented:
+def _check_args(op: Op, args, kwargs, /) -> None:
+    if not _check_tspecs or (sign := op.__tspec_sign__) is NotImplemented:
         return
 
     bound = sign.bind(*args, **kwargs)
     with RouteFatenMode().activate():
         dict_tspec(sign.args_annot()).assert_is_in(bound.arguments)
+
+
+def _check_return(op: Op, args, output, /) -> None:
+    if not _check_tspecs or (sign := op.__tspec_sign__) is NotImplemented:
+        return
+
+    with RouteFatenMode().activate():
         sign.return_annotation.assert_is_in(output)

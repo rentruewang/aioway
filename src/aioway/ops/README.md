@@ -32,7 +32,7 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 # TSpec checks
 
 `Thunk`s do not infer or check tspecs (gradual typing: unannotated is unchecked).
-Under `with check_tspecs():` (a global forward hook), every `Op` call with a `__tspec_sign__`
+Under `with check_tspecs():` (forward pre / post hooks each `Op` registers), every `Op` call with a `__tspec_sign__`
 has its args and return checked (on actual values, fake or real), eagerly or from a `Thunk`.
 `NotImplemented` (default): unchecked. Outside the context nothing is checked.
 `ThunkOp`: `FuncInputOp.tspec` per param, `returns` for the return.
