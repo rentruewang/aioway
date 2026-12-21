@@ -11,6 +11,8 @@ from torch.nn.modules import module as _M
 __all__ = [
     "ModulePreHook",
     "ModuleHook",
+    "ModuleKwargsPreHook",
+    "ModuleKwargsHook",
     "register_module_forward_pre_hook",
     "register_module_forward_hook",
     "register_module_full_backward_pre_hook",
@@ -30,6 +32,18 @@ class ModuleHook(typing.Protocol):
     def __call__(self, module: nn.Module, input, output) -> typing.Any: ...
 
 
+class ModuleKwargsPreHook(typing.Protocol):
+    "`ModulePreHook` with `with_kwargs=True`."
+
+    def __call__(self, module: nn.Module, args, kwargs, /) -> typing.Any: ...
+
+
+class ModuleKwargsHook(typing.Protocol):
+    "`ModuleHook` with `with_kwargs=True`."
+
+    def __call__(self, module: nn.Module, args, kwargs, output, /) -> typing.Any: ...
+
+
 @ctxl.contextmanager
 def register_module_forward_pre_hook(hook: ModulePreHook):
     """
@@ -46,14 +60,21 @@ def register_module_forward_pre_hook(hook: ModulePreHook):
 
 
 @ctxl.contextmanager
-def register_module_forward_hook(hook: ModuleHook, *, always_call: bool = False):
+def register_module_forward_hook(
+    hook: ModuleHook | ModuleKwargsHook,
+    *,
+    with_kwargs: bool = False,
+    always_call: bool = False,
+):
     """
     The context manager version of global `register_module_forward_hook`,
     with the hook removed automatically outside of the scope.
     See `torch` documentation for `register_module_forward_hook` does.
     """
 
-    handle = _M.register_module_forward_hook(hook, always_call=always_call)
+    handle = _M.register_module_forward_hook(
+        hook, with_kwargs=with_kwargs, always_call=always_call
+    )
     try:
         yield handle
     finally:
@@ -91,14 +112,19 @@ def register_module_full_backward_hook(hook: ModuleHook):
 
 
 @ctxl.contextmanager
-def nn_module_register_forward_pre_hook(module: nn.Module, hook: ModulePreHook):
+def nn_module_register_forward_pre_hook(
+    module: nn.Module,
+    hook: ModulePreHook | ModuleKwargsPreHook,
+    *,
+    with_kwargs: bool = False,
+):
     """
     The context manager version of `nn.Module.register_forward_pre_hook`,
     with the hook removed automatically outside of the scope.
     See `torch` documentation for `nn.Module.register_forward_pre_hook` does.
     """
 
-    handle = module.register_forward_pre_hook(hook)
+    handle = module.register_forward_pre_hook(hook, with_kwargs=with_kwargs)
     try:
         yield handle
     finally:
@@ -107,7 +133,11 @@ def nn_module_register_forward_pre_hook(module: nn.Module, hook: ModulePreHook):
 
 @ctxl.contextmanager
 def nn_module_register_forward_hook(
-    module: nn.Module, hook: ModuleHook, *, always_call: bool = False
+    module: nn.Module,
+    hook: ModuleHook | ModuleKwargsHook,
+    *,
+    with_kwargs: bool = False,
+    always_call: bool = False,
 ):
     """
     The context manager version of `nn.Module.register_forward_hook`,
@@ -115,7 +145,9 @@ def nn_module_register_forward_hook(
     See `torch` documentation for `nn.Module.register_forward_hook` does.
     """
 
-    handle = module.register_forward_hook(hook, always_call=always_call)
+    handle = module.register_forward_hook(
+        hook, with_kwargs=with_kwargs, always_call=always_call
+    )
     try:
         yield handle
     finally:
