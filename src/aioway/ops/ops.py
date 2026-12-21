@@ -32,64 +32,12 @@ __all__ = [
 ]
 
 
-class OpTSpecMismatch(ValueError):
-    "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
-
-
-class Op[T = typing.Any](nn.Module, abc.ABC):
-    """
-    A function: config in `__init__` (modules are submodules), the body in `forward`.
-
-    Called eagerly on real values, or lazily with `thunk`.
-
-    Unlike `nn.Module`, `Op` compares by content.
-    So 2 "identical" `Op` registered in the same module it might be deduplicated.
-    """
-
-    THUNK: typing.ClassVar[type[OpThunk]]
-    "The `Thunk` type `thunk` builds, `OpThunk` by default. Override for a custom `sync`."
-
-    def __eq__(self, other) -> bool:
-        return isinstance(other, nn.Module) and module_eq(self, other)
-
-    def __hash__(self) -> int:
-        return module_hash(self)
-
-    @abc.abstractmethod
-    def forward(self, *args, **kwargs) -> T:
-        raise NotImplementedError
-
-    def thunk(self, *args, **kwargs) -> OpThunk[T]:
-        "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
-
-        return self.THUNK(self, args, kwargs)
-
-
-class ValueOp[T = object](Op[T]):
-    "Returns its input `value`, a `typ`."
-
-    def __init__(self, typ: type[T] = object) -> None:
-        super().__init__()
-        self.typ = typ
-
-    def forward(self, value: T) -> T:
-        assert isinstance(value, self.typ), type(value)
-        return value
-
-
-class ConstOp[T = object](Op[T]):
-    "Returns `value`, a constant."
-
-    def __init__(self, value: T) -> None:
-        super().__init__()
-        self.value = value
-
-    def forward(self) -> T:
-        return self.value
-
-
 _STAMPS = itertools.count()
 "Build order of `Thunk`s, always increasing."
+
+
+class OpTSpecMismatch(ValueError):
+    "The tspecs of a `Thunk` do not fit, e.g. an HF head with no signature yet."
 
 
 @typing.dataclass_transform(eq_default=False, field_specifiers=(dcls.field,))
@@ -258,7 +206,56 @@ class OpThunk[T = typing.Any](Thunk[T]):
         return self.op(*args, **kwargs)
 
 
-Op.THUNK = OpThunk
+class Op[T = typing.Any](nn.Module, abc.ABC):
+    """
+    A function: config in `__init__` (modules are submodules), the body in `forward`.
+
+    Called eagerly on real values, or lazily with `thunk`.
+
+    Unlike `nn.Module`, `Op` compares by content.
+    So 2 "identical" `Op` registered in the same module it might be deduplicated.
+    """
+
+    THUNK: typing.ClassVar[type[OpThunk]] = OpThunk
+    "The `Thunk` type `thunk` builds, `OpThunk` by default. Override for a custom `sync`."
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, nn.Module) and module_eq(self, other)
+
+    def __hash__(self) -> int:
+        return module_hash(self)
+
+    @abc.abstractmethod
+    def forward(self, *args, **kwargs) -> T:
+        raise NotImplementedError
+
+    def thunk(self, *args, **kwargs) -> OpThunk[T]:
+        "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
+
+        return self.THUNK(self, args, kwargs)
+
+
+class ValueOp[T = object](Op[T]):
+    "Returns its input `value`, a `typ`."
+
+    def __init__(self, typ: type[T] = object) -> None:
+        super().__init__()
+        self.typ = typ
+
+    def forward(self, value: T) -> T:
+        assert isinstance(value, self.typ), type(value)
+        return value
+
+
+class ConstOp[T = object](Op[T]):
+    "Returns `value`, a constant."
+
+    def __init__(self, value: T) -> None:
+        super().__init__()
+        self.value = value
+
+    def forward(self) -> T:
+        return self.value
 
 
 class EffectMixin:
