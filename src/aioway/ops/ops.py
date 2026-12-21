@@ -1,6 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
+import contextlib as ctxl
 import dataclasses as dcls
 import itertools
 import typing
@@ -11,13 +12,20 @@ from torch import nn
 
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
-from aioway.t import is_tensor_container
+from aioway.t import (
+    RouteFatenMode,
+    dict_tspec,
+    is_tensor_container,
+    register_module_forward_hook,
+)
+lazy from aioway._signs import TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
 lazy from .funcs import ThunkOp
 
 __all__ = [
+    "check_tspecs",
     "Op",
     "ValueOp",
     "ConstOp",
@@ -190,6 +198,12 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def __hash__(self) -> int:
         return module_hash(self)
 
+    @property
+    def __tspec_sign__(self) -> TSpecSign:
+        "The tspec signature, checked under `check_tspecs`. `NotImplemented` (default): unchecked."
+
+        return NotImplemented
+
     @abc.abstractmethod
     def forward(self, *args, **kwargs) -> T:
         raise NotImplementedError
@@ -333,3 +347,24 @@ def tensor_thunk(tensor: torch.Tensor) -> Thunk[torch.Tensor]:
 def is_value_thunk(thunk: Thunk) -> bool:
     "Whether `thunk` applies a `ValueOp`."
     return isinstance(thunk.op, ValueOp)
+
+
+@ctxl.contextmanager
+def check_tspecs() -> cabc.Generator[None]:
+    "Check every `Op` call (eager or lazy) against its `__tspec_sign__` in this scope."
+
+    with register_module_forward_hook(_check_tspecs, with_kwargs=True):
+        yield
+
+
+def _check_tspecs(module: nn.Module, args, kwargs, output, /) -> None:
+    if not isinstance(module, Op):
+        return
+
+    if (sign := module.__tspec_sign__) is NotImplemented:
+        return
+
+    bound = sign.bind(*args, **kwargs)
+    with RouteFatenMode().activate():
+        dict_tspec(sign.args_annot()).assert_is_in(bound.arguments)
+        sign.return_annotation.assert_is_in(output)

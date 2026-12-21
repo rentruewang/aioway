@@ -23,7 +23,7 @@ def op_cmd(func: ThunkOp) -> cabc.Callable[..., OpDset]:
     """
 
     def run(*args, **kwargs) -> OpDset:
-        return OpDset(func, func.signature.bind(*args, **kwargs))
+        return OpDset(func, func.__tspec_sign__.bind(*args, **kwargs))
 
     run.__name__ = run.__qualname__ = func.__name__
     run.__doc__ = op_cmd.__doc__
