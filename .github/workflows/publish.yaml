@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: 🔔 Check out
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: ⬇️ Python PDM
         uses: pdm-project/setup-pdm@v4

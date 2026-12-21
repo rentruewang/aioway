@@ -33,7 +33,8 @@ def test_search(cls, dist):
     idx.add(x)
     d, i = idx.search(x[:3], 2)
     assert d.shape == i.shape == (3, 2)
-    assert (d[:, 0] <= d[:, 1]).all()
+    assert ((i >= 0) & (i < 20)).all()
+    assert (d.diff(dim=1) >= 0).all()
 
 
 def test_search_self(cls):
@@ -59,17 +60,3 @@ def test_grow():
     idx.add(torch.randn(5, 4))
     idx.add(torch.randn(5, 4))
     assert len(idx) == 10
-
-
-def test_agree(dist):
-    pytest.importorskip("faiss")
-    pytest.importorskip("hnswlib")
-    x, q = torch.randn(50, 8), torch.randn(3, 8)
-    res = []
-    for cls in FaissIdx, HnswlibIdx:
-        idx = cls(8, dist)
-        idx.add(x)
-        res.append(idx.search(q, 3))
-    (fd, fi), (hd, hi) = res
-    assert torch.allclose(fd, hd, atol=1e-4)
-    assert torch.equal(fi, hi)

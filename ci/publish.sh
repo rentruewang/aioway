@@ -2,4 +2,4 @@
 
 source "$(dirname "$0")/common.sh"
 
-run pdm publish
+run_pdm publish

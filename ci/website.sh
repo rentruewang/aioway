@@ -2,4 +2,4 @@
 
 source "$(dirname "$0")/common.sh"
 
-run pdm run zensical build --clean
+run_pdm run zensical build --clean

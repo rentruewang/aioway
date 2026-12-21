@@ -27,3 +27,13 @@ run() {
         echo_run "$@"
     fi
 }
+
+run_pdm() {
+    local cmd="$1"
+    shift
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+        run pdm "$cmd" -v "$@"
+    else
+        run pdm "$cmd" "$@"
+    fi
+}

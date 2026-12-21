@@ -2,4 +2,4 @@
 
 source "$(dirname "$0")/common.sh"
 
-run pdm sync -G:all
+run_pdm sync -G:all

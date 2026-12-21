@@ -2,4 +2,4 @@
 
 source "$(dirname "$0")/common.sh"
 
-run pdm run pre-commit run --all-files --show-diff-on-failure "$@"
+run_pdm run pre-commit run --all-files --show-diff-on-failure "$@"
