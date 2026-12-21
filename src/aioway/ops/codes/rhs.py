@@ -11,8 +11,8 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
-from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.composed import is_func_input_thunk
+from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
 from aioway.ops.ops import EffectMixin, Thunk
 from aioway.ops.thunks import CallOp, ModuleOp, module_op_of

@@ -16,8 +16,8 @@ from aioway.t import RouteFatenMode, dict_tspec, is_tensor_container
 lazy from aioway._signs import TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
-lazy from .execs import executor
 lazy from .composed import ThunkOp
+lazy from .execs import executor
 
 __all__ = [
     "check_tspecs",
