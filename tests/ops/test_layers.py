@@ -40,8 +40,8 @@ def _ops():
     yield GridLayerOp(nn.Conv1d(3, 5, kernel_size=3)).thunk(_tensor(8, 3, 16))
 
 
-@pytest.fixture(params=_ops(), ids=lambda op: type(op.op).__name__)
-def op(request: pytest.FixtureRequest):
+@pytest.fixture(params=_ops(), ids=lambda thunk: type(thunk.op).__name__)
+def thunk(request: pytest.FixtureRequest):
     return request.param
 
 
@@ -53,15 +53,15 @@ def softmax_op() -> SoftmaxOp:
 class TestUnary:
     "Layers of one input."
 
-    def test_call(self, op):
-        [input] = op.args
-        tt.assert_close(op(), op.op.func(input()))
+    def test_call(self, thunk):
+        [input] = thunk.args
+        tt.assert_close(thunk(), thunk.op.func(input()))
 
-    def test_sync(self, op):
-        assert set(op.sync()) == set(op.op.func.parameters())
+    def test_sync(self, thunk):
+        assert set(thunk.sync()) == set(thunk.op.func.parameters())
 
-    def test_deps(self, op):
-        assert op.__deps__ == op.args
+    def test_deps(self, thunk):
+        assert thunk.__deps__ == thunk.args
 
     def test_unsupported(self):
         with pytest.raises(TypeError):
@@ -129,9 +129,9 @@ def regression_loss(request: pytest.FixtureRequest) -> nn.Module:
     return request.param
 
 
-def _replace_first_input(score: OpThunk, op: Thunk) -> OpThunk:
+def _replace_first_input(score: OpThunk, thunk: Thunk) -> OpThunk:
     "Rebuild `score` with its first input replaced."
-    return dcls.replace(score, args=(op, *score.args[1:]))
+    return dcls.replace(score, args=(thunk, *score.args[1:]))
 
 
 class TestLoss:
@@ -150,10 +150,10 @@ class TestLoss:
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)
-        op = SameShapeLossOp(regression_loss).thunk(_floats(x), _floats(x.clone()))
-        tt.assert_close(op(), torch.tensor(0.0))
+        thunk = SameShapeLossOp(regression_loss).thunk(_floats(x), _floats(x.clone()))
+        tt.assert_close(thunk(), torch.tensor(0.0))
 
     def test_cross_entropy_uniform(self):
         logits = _floats(torch.zeros(8, 3))
-        op = ClassLossOp(nn.CrossEntropyLoss()).thunk(logits, _classes(8, 3))
-        tt.assert_close(op(), torch.tensor(math.log(3)))
+        thunk = ClassLossOp(nn.CrossEntropyLoss()).thunk(logits, _classes(8, 3))
+        tt.assert_close(thunk(), torch.tensor(math.log(3)))

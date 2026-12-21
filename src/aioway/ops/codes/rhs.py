@@ -11,7 +11,7 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
-from aioway.ops.effects import BackwardThunk, ClipGradNormThunk, StepThunk
+from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
 from aioway.ops.ops import EffectMixin, OpThunk, Thunk
@@ -47,9 +47,9 @@ def _fcall(func_name: str, it: RhsItem) -> str:
     return render_fcall(func_name, *args, **kwargs)
 
 
-def _applies(op: Thunk, typ: type) -> bool:
-    "Whether `op` applies an `Op` of `typ`."
-    return isinstance(op, OpThunk) and isinstance(op.op, typ)
+def _applies(thunk: Thunk, typ: type) -> bool:
+    "Whether `thunk` applies an `Op` of `typ`."
+    return isinstance(thunk, OpThunk) and isinstance(thunk.op, typ)
 
 
 def _is_module_op(it: RhsItem) -> bool:
@@ -71,9 +71,9 @@ def _call_rhs(it: RhsItem) -> str:
     return _fcall(render_torch_func_name(it.thunk.op.func), it)
 
 
-def _ref(op: Thunk, it: RhsItem) -> str:
-    "The name of `op`, effects are `None` (no LHS, so not named)."
-    return "None" if isinstance(op, EffectMixin) else it.vars[op]
+def _ref(thunk: Thunk, it: RhsItem) -> str:
+    "The name of `thunk`, effects are `None` (no LHS, so not named)."
+    return "None" if _applies(thunk, EffectMixin) else it.vars[thunk]
 
 
 @RHS_RULES.register(lambda it: _applies(it.thunk, TupleGatherOp))
@@ -113,35 +113,41 @@ def _has_members(it: RhsItem, typ: type) -> bool:
     for us to access local scope that are not varaibles, for now.
     """
 
-    return isinstance(it.thunk, typ) and it.members is not None
+    return _applies(it.thunk, typ) and it.members is not None
 
 
 # Effects, the specific ones (need `self`) first, then the generic fallback.
-@RHS_RULES.register(lambda it: _has_members(it, BackwardThunk))
+@RHS_RULES.register(lambda it: _applies(it.thunk, BackwardOp))
 def _backward_rhs(it: RhsItem) -> str:
-    "`self.<module>.zero_grad(); loss.backward()`."
-    assert isinstance(it.thunk, BackwardThunk) and it.members is not None
-    module = it.members.get_or_name(it.thunk.module)
-    return f"self.{module}.zero_grad(); {it.vars[it.thunk.loss]}.backward()"
+    "`loss.backward()`."
+    assert isinstance(it.thunk, OpThunk)
+    [loss] = it.thunk.args
+    return f"{it.vars[loss]}.backward()"
 
 
-@RHS_RULES.register(lambda it: _has_members(it, ClipGradNormThunk))
+@RHS_RULES.register(lambda it: _has_members(it, ClipGradNormOp))
 def _clip_rhs(it: RhsItem) -> str:
-    "`nn.utils.clip_grad_norm_(self.<module>.parameters(), max_norm)`."
-    assert isinstance(it.thunk, ClipGradNormThunk) and it.members is not None
-    module = it.members.get_or_name(it.thunk.module)
-    return f"nn.utils.clip_grad_norm_(self.{module}.parameters(), {it.thunk.max_norm})"
+    "`nn.utils.clip_grad_norm_(<self.optimizer params>, max_norm)`."
+    assert isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, ClipGradNormOp)
+    assert it.members is not None
+    clip = it.thunk.op
+    opt = it.members.get_or_name(clip.optimizer)
+    params = f'[p for g in self.{opt}.param_groups for p in g["params"]]'
+    return f"nn.utils.clip_grad_norm_({params}, {clip.max_norm})"
 
 
-@RHS_RULES.register(lambda it: _has_members(it, StepThunk))
+@RHS_RULES.register(lambda it: _has_members(it, StepOp))
 def _step_rhs(it: RhsItem) -> str:
-    "`self.<optimizer>.step()`."
-    assert isinstance(it.thunk, StepThunk) and it.members is not None
-    return f"self.{it.members.get_or_name(it.thunk.optimizer)}.step()"
+    "`self.<optimizer>.step(); self.<optimizer>.zero_grad()`."
+    assert isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, StepOp)
+    assert it.members is not None
+    opt = it.members.get_or_name(it.thunk.op.optimizer)
+    return f"self.{opt}.step(); self.{opt}.zero_grad()"
 
 
-@RHS_RULES.register(lambda it: isinstance(it.thunk, EffectMixin))
+@RHS_RULES.register(lambda it: _applies(it.thunk, EffectMixin))
 def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
+    assert isinstance(it.thunk, OpThunk)
     deps = [_ref(d, it) for d in it.thunk.__deps__]
-    return render_fcall(type(it.thunk).__name__.lower(), *deps)
+    return render_fcall(type(it.thunk.op).__name__.lower(), *deps)

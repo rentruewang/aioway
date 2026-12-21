@@ -1,8 +1,7 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"`HfFwdThunk`: HF `forward` on a dict of kwargs."
+"`HfFwdOp`: HF `forward` on a dict of kwargs."
 
-import dataclasses as dcls
 import inspect
 import typing
 
@@ -12,11 +11,11 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.ops import OpTSpecMismatch, Thunk
+from aioway.ops.ops import Op, OpThunk, OpTSpecMismatch, Thunk
 
 from .rules import HEAD_RULES, HeadSignIO
 
-__all__ = ["HfFwdThunk"]
+__all__ = ["HfFwdOp", "hf_fwd_thunk"]
 
 
 def _register_dict(cls: typing.Any) -> None:
@@ -33,20 +32,18 @@ _register_dict(T.BatchEncoding)
 _register_dict(T.BatchFeature)
 
 
-class HfFwdThunk(Thunk):
+class HfFwdOp(Op):
     """
     An HF head's `forward` on `x`, a dict of `forward` kwargs (e.g. a tokenizer's `BatchEncoding`).
     Keys `forward` doesn't take are dropped. Contract from `HEAD_RULES[head]`.
+
+    `model` is the huggingface module, `head` the `AutoModelFor*` class, e.g. from `Autos.model`.
     """
 
-    x: Thunk
-    "The input e.g. BatchEncoding as an object not unpacked signautre."
-
-    model: nn.Module = dcls.field(kw_only=True)
-    "The huggingface module."
-
-    head: type = dcls.field(kw_only=True)
-    "The `AutoModelFor*` class, e.g. from `Autos.model`."
+    def __init__(self, model: nn.Module, head: type) -> None:
+        super().__init__()
+        self.model = model
+        self.head = head
 
     @property
     def sig(self) -> HeadSignIO:
@@ -56,11 +53,11 @@ class HfFwdThunk(Thunk):
         return rule(self.model.config)
 
     @typing.override
-    def execute(self) -> td.TensorDict | torch.Tensor:
+    def forward(self, x) -> td.TensorDict | torch.Tensor:
         # Skip using `.bind` because it checks the argument.
         # Basically this allows missing keys. `x` unpacked here.
         params = inspect.signature(self.model.forward).parameters
-        out = self.model(**{k: v for k, v in self.x().items() if k in params})
+        out = self.model(**{k: v for k, v in x.items() if k in params})
 
         # A bare tensor `forward` (e.g. Decision): its output tspec is a tensor tspec.
         if isinstance(out, torch.Tensor):
@@ -71,3 +68,11 @@ class HfFwdThunk(Thunk):
         fields = {k: out[k] for k in st.fields.items}
         first = next(iter(fields.values()))
         return td.TensorDict(fields, batch_size=first.shape[: 1 + level])
+
+
+# Utilities ====
+
+
+def hf_fwd_thunk(x: Thunk, *, model: nn.Module, head: type) -> OpThunk:
+    "The `head`'s `forward` on `x`, as a `Thunk`."
+    return HfFwdOp(model, head).thunk(x)

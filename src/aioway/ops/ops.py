@@ -46,6 +46,9 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     So 2 "identical" `Op` registered in the same module it might be deduplicated.
     """
 
+    THUNK: typing.ClassVar[type[OpThunk]]
+    "The `Thunk` type `thunk` builds, `OpThunk` by default. Override for a custom `sync`."
+
     def __eq__(self, other) -> bool:
         return isinstance(other, nn.Module) and module_eq(self, other)
 
@@ -59,19 +62,7 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def thunk(self, *args, **kwargs) -> OpThunk[T]:
         "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
-        return OpThunk(self, args, kwargs)
-
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        """
-        The mod/ref set in compiler. Merged (since we do not need extensive reordering).
-        Since tensors are the only resources we care about, it's a set of tensors.
-
-        There are used for scheduling the effects (implicit dependencies),
-        so inputs are excluded (only state), since inputs are explicit dependencies,
-        and thus this function is only dependent on `self`.
-        """
-
-        return self.parameters()
+        return self.THUNK(self, args, kwargs)
 
 
 class ValueOp[T = object](Op[T]):
@@ -241,7 +232,16 @@ class OpThunk[T = typing.Any](Thunk[T]):
 
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
-        return self.op.sync()
+        """
+        The mod/ref set in compiler. Merged (since we do not need extensive reordering).
+        Since tensors are the only resources we care about, it's a set of tensors.
+
+        There are used for scheduling the effects (implicit dependencies),
+        so inputs are excluded (only state), since inputs are explicit dependencies,
+        and thus by default this is only dependent on `op` (its parameters).
+        """
+
+        return self.op.parameters()
 
     @typing.override
     def execute(self) -> T:
@@ -256,6 +256,9 @@ class OpThunk[T = typing.Any](Thunk[T]):
             is_leaf=lambda obj: isinstance(obj, Thunk),
         )
         return self.op(*args, **kwargs)
+
+
+Op.THUNK = OpThunk
 
 
 class EffectMixin:

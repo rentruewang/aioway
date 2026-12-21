@@ -7,16 +7,16 @@ from torch import nn, optim
 from aioway._signs import call_param
 from aioway.ops import (
     RHS_RULES,
-    BackwardThunk,
-    ClipGradNormThunk,
     OpFunc,
     RhsItem,
-    StepThunk,
-    TrainStepThunk,
     VarName,
+    backward_thunk,
     call_thunk,
+    clip_grad_norm_thunk,
     dict_gather_thunk,
     func_input_thunk,
+    step_thunk,
+    train_step_thunk,
 )
 from aioway.t import NotNullTSpec
 
@@ -27,12 +27,12 @@ def _effects():
     loss = call_thunk(
         torch.sum, (func_input_thunk(call_param("x"), NotNullTSpec()),), {}
     )
-    backward = BackwardThunk(loss, net)
+    backward = backward_thunk(loss)
     return loss, [
         backward,
-        ClipGradNormThunk(backward, net, 1.0),
-        StepThunk(backward, opt),
-        TrainStepThunk(loss, net, opt),
+        clip_grad_norm_thunk(backward, opt, 1.0),
+        step_thunk(backward, opt),
+        train_step_thunk(loss, opt),
     ]
 
 
