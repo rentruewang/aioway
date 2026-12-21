@@ -8,7 +8,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway.ops import (
     DagOpExec,
     Op,
@@ -184,7 +184,7 @@ def test_dag_build_order():
 
 
 def inp(name: str) -> Thunk:
-    return func_input_thunk(call_param(name), int_tensor_tspec())
+    return func_input_thunk(Param(name), int_tensor_tspec())
 
 
 def test_func_name():
@@ -226,15 +226,13 @@ def test_func_input_mismatch():
     # Same name, different param.
     diff_param = sum_count(
         0,
-        [x, func_input_thunk(call_param("x", default=0), int_tensor_tspec())],
+        [x, func_input_thunk(Param("x", default=0), int_tensor_tspec())],
     )
     with pytest.raises(TypeError, match="same name"):
         ThunkOp(diff_param)
 
     # Same name, different typ.
-    diff_typ = sum_count(
-        0, [x, func_input_thunk(call_param("x")), float_tensor_tspec()]
-    )
+    diff_typ = sum_count(0, [x, func_input_thunk(Param("x")), float_tensor_tspec()])
     with pytest.raises(TypeError, match="same name"):
         ThunkOp(diff_typ)
 
@@ -291,7 +289,7 @@ def test_func_module():
     f = ThunkOp(
         call_thunk(
             func=layer,
-            args=(func_input_thunk(call_param("x"), float_tensor_tspec()),),
+            args=(func_input_thunk(Param("x"), float_tensor_tspec()),),
             kwargs={},
         )
     )

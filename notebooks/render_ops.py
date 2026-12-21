@@ -19,7 +19,7 @@ import rich
 import torch
 from rich import pretty
 
-from aioway._signs import call_param
+from aioway._signs import Param
 
 # %%
 from aioway.ops import ThunkOp, call_thunk, func_input_thunk
@@ -38,8 +38,8 @@ pretty.install()
 # step 3: activated = relu(difference)
 
 # %%
-x = func_input_thunk(call_param("x"), tensor_tspec())
-y = func_input_thunk(call_param("y"), tensor_tspec())
+x = func_input_thunk(Param("x"), tensor_tspec())
+y = func_input_thunk(Param("y"), tensor_tspec())
 
 summed = call_thunk(func=torch.add, args=(x, y), kwargs={})
 product = call_thunk(func=torch.mul, args=(summed, x), kwargs={})
@@ -80,8 +80,8 @@ from aioway.ops import call_thunk, render_op_module
 linear = nn.Linear(3, 3)
 norm = nn.LayerNorm(3)
 
-x = func_input_thunk(call_param("x"), tensor_tspec())
-y = func_input_thunk(call_param("y"), tensor_tspec())
+x = func_input_thunk(Param("x"), tensor_tspec())
+y = func_input_thunk(Param("y"), tensor_tspec())
 
 hidden = call_thunk(func=linear, args=(x,), kwargs={})
 activated = call_thunk(func=torch.relu, args=(hidden,), kwargs={})

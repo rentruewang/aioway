@@ -8,7 +8,7 @@ from torch import nn
 
 from aioway._signs import (
     BndArgs,
-    CallParam,
+    Param,
     TSpecSign,
     tspec_param,
     tspec_sign,
@@ -221,7 +221,7 @@ class ThunkOpEnv(OpExec):
 class FuncInputOp[T = typing.Any](Op[T]):
     "The placeholder of a function parameter, replaced by the bound value on call."
 
-    def __init__(self, param: CallParam, tspec: TSpec | None = None) -> None:
+    def __init__(self, param: Param, tspec: TSpec | None = None) -> None:
         super().__init__()
         self.param = param
         self.tspec = NotNullTSpec() if tspec is None else tspec
@@ -240,7 +240,7 @@ class FuncInputOp[T = typing.Any](Op[T]):
 # Utilities ====
 
 
-def func_input_thunk(param: CallParam, tspec: TSpec | None = None) -> Thunk:
+def func_input_thunk(param: Param, tspec: TSpec | None = None) -> Thunk:
     "The placeholder of `param`, as a `Thunk`."
     return FuncInputOp(param, tspec).thunk()
 

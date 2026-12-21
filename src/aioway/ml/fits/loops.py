@@ -7,7 +7,7 @@ import torch
 from rich import progress
 from torch import nn, optim
 
-from aioway._signs import call_param
+from aioway._signs import Param
 from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
@@ -144,4 +144,4 @@ def _set_training_mode(model: nn.Module, to: bool):
 
 def _input(name: str) -> Thunk:
     "A placeholder for the step function's `name` argument."
-    return func_input_thunk(call_param(name))
+    return func_input_thunk(Param(name))
