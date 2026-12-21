@@ -5,7 +5,7 @@
 import typing
 
 from aioway._utils import SeqRuleList, seq_rule_list
-from aioway.ops.ops import EffectMixin, OpThunk, Thunk
+from aioway.ops.ops import EffectMixin, Thunk
 
 lazy from .codes import VarName
 
@@ -34,9 +34,7 @@ def _return(it: LhsItem) -> str:
 
 
 # Effects return `None`, no LHS.
-@LHS_RULES.register(
-    lambda it: isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, EffectMixin)
-)
+@LHS_RULES.register(lambda it: isinstance(it.thunk.op, EffectMixin))
 def _effect(it: LhsItem) -> str:
     return ""
 

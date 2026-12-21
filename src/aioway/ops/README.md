@@ -5,10 +5,13 @@ TSpecs (`aioway.t.tspecs`) are the types / signatures of `Thunk`s.
 
 Like SQL, `Thunk`s are trees that only exist on RHS.
 
+An `Op` is a function (`nn.Module`, config in `__init__`, body in `forward`).
+A `Thunk` is an `Op` applied lazily on args (`op.thunk(*args)`), `Thunk` args are its deps.
+
 # Execution
 
 Since we want to keep the design ergonomic,
-every `Thunk` defines its own computation as a method,
+every `Thunk` computes by evaluating its deps and calling its `Op`,
 and we pretend it's a simple recursion on the dependencies.
 
 But since it's not a simple tree, some execution should cache the `Thunk`'s output,

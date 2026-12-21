@@ -11,7 +11,7 @@ import transformers as T
 from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
-from aioway.ops.ops import Op, OpThunk, OpTSpecMismatch, Thunk
+from aioway.ops.ops import Op, OpTSpecMismatch, Thunk
 
 from .rules import HEAD_RULES, HeadSignIO
 
@@ -73,6 +73,6 @@ class HfFwdOp(Op):
 # Utilities ====
 
 
-def hf_fwd_thunk(x: Thunk, *, model: nn.Module, head: type) -> OpThunk:
+def hf_fwd_thunk(x: Thunk, *, model: nn.Module, head: type) -> Thunk:
     "The `head`'s `forward` on `x`, as a `Thunk`."
     return HfFwdOp(model, head).thunk(x)

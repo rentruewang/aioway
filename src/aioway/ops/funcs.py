@@ -18,7 +18,7 @@ from aioway._signs import (
 from aioway.t import AnyTSpec, NotNullTSpec, TSpec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Op, OpThunk, Thunk, value_thunk
+from .ops import Op, Thunk, value_thunk
 from .thunks import is_module_thunk, module_op_of
 lazy from .codes import render_op_module
 
@@ -266,20 +266,20 @@ class FuncInputOp[T = typing.Any](Op[T]):
 # Utilities ====
 
 
-def func_input_thunk(param: CallParam, tspec: TSpec | None = None) -> OpThunk:
+def func_input_thunk(param: CallParam, tspec: TSpec | None = None) -> Thunk:
     "The placeholder of `param`, as a `Thunk`."
     return FuncInputOp(param, tspec).thunk()
 
 
-def is_func_input_thunk(thunk: Thunk) -> typing.TypeIs[OpThunk]:
+def is_func_input_thunk(thunk: Thunk) -> bool:
     "Whether `thunk` applies a `FuncInputOp`."
-    return isinstance(thunk, OpThunk) and isinstance(thunk.op, FuncInputOp)
+    return isinstance(thunk.op, FuncInputOp)
 
 
 def func_input_op(thunk: Thunk) -> FuncInputOp:
     "The `FuncInputOp` that `thunk` applies."
 
-    if isinstance(thunk, OpThunk) and isinstance(thunk.op, FuncInputOp):
+    if isinstance(thunk.op, FuncInputOp):
         return thunk.op
 
     raise TypeError(f"Not a function input: {thunk}.")

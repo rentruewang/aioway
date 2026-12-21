@@ -33,7 +33,6 @@ from aioway._signs import call_param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
     OpFunc,
-    OpThunk,
     Thunk,
     call_thunk,
     func_input_thunk,
@@ -161,7 +160,7 @@ class OpHist:
 
         return OpFunc(self.output.replace(mapping))
 
-    def _signature_inputs(self) -> list[OpThunk]:
+    def _signature_inputs(self) -> list[Thunk]:
         "The placeholders reachable from `output`, in post order."
 
         free = set(self.input_index.values())

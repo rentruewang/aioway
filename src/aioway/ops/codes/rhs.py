@@ -14,7 +14,7 @@ from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
-from aioway.ops.ops import EffectMixin, OpThunk, Thunk
+from aioway.ops.ops import EffectMixin, Thunk
 from aioway.ops.thunks import CallOp, ModuleOp, module_op_of
 from aioway.t import render_torch_func_name
 
@@ -41,7 +41,6 @@ class RhsItem(typing.NamedTuple):
 
 def _fcall(func_name: str, it: RhsItem) -> str:
     "`func(...)`, for ops that are a single call."
-    assert isinstance(it.thunk, OpThunk)
     args = tree_map_only(Thunk, it.vars.__getitem__, it.thunk.args)
     kwargs = tree_map_only(Thunk, it.vars.__getitem__, it.thunk.kwargs)
     return render_fcall(func_name, *args, **kwargs)
@@ -49,7 +48,7 @@ def _fcall(func_name: str, it: RhsItem) -> str:
 
 def _applies(thunk: Thunk, typ: type) -> bool:
     "Whether `thunk` applies an `Op` of `typ`."
-    return isinstance(thunk, OpThunk) and isinstance(thunk.op, typ)
+    return isinstance(thunk.op, typ)
 
 
 def _is_module_op(it: RhsItem) -> bool:
@@ -67,7 +66,7 @@ def _module_rhs(it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _applies(it.thunk, CallOp))
 def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
-    assert isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, CallOp)
+    assert isinstance(it.thunk.op, CallOp)
     return _fcall(render_torch_func_name(it.thunk.op.func), it)
 
 
@@ -79,7 +78,6 @@ def _ref(thunk: Thunk, it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _applies(it.thunk, TupleGatherOp))
 def _tuple_gather_rhs(it: RhsItem) -> str:
     "`(a, b, ...)`."
-    assert isinstance(it.thunk, OpThunk)
     names = [_ref(o, it) for o in it.thunk.args]
     return "(" + ", ".join(names) + ("," if len(names) == 1 else "") + ")"
 
@@ -87,7 +85,6 @@ def _tuple_gather_rhs(it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _applies(it.thunk, DictGatherOp))
 def _dict_gather_rhs(it: RhsItem) -> str:
     "`frozendict(a=a, b=b, ...)`."
-    assert isinstance(it.thunk, OpThunk)
     names = {k: _ref(v, it) for k, v in it.thunk.kwargs.items()}
     return render_fcall("frozendict", **names)
 
@@ -120,7 +117,6 @@ def _has_members(it: RhsItem, typ: type) -> bool:
 @RHS_RULES.register(lambda it: _applies(it.thunk, BackwardOp))
 def _backward_rhs(it: RhsItem) -> str:
     "`loss.backward()`."
-    assert isinstance(it.thunk, OpThunk)
     [loss] = it.thunk.args
     return f"{it.vars[loss]}.backward()"
 
@@ -128,7 +124,7 @@ def _backward_rhs(it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _has_members(it, ClipGradNormOp))
 def _clip_rhs(it: RhsItem) -> str:
     "`nn.utils.clip_grad_norm_(<self.optimizer params>, max_norm)`."
-    assert isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, ClipGradNormOp)
+    assert isinstance(it.thunk.op, ClipGradNormOp)
     assert it.members is not None
     clip = it.thunk.op
     opt = it.members.get_or_name(clip.optimizer)
@@ -139,7 +135,7 @@ def _clip_rhs(it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _has_members(it, StepOp))
 def _step_rhs(it: RhsItem) -> str:
     "`self.<optimizer>.step(); self.<optimizer>.zero_grad()`."
-    assert isinstance(it.thunk, OpThunk) and isinstance(it.thunk.op, StepOp)
+    assert isinstance(it.thunk.op, StepOp)
     assert it.members is not None
     opt = it.members.get_or_name(it.thunk.op.optimizer)
     return f"self.{opt}.step(); self.{opt}.zero_grad()"
@@ -148,6 +144,5 @@ def _step_rhs(it: RhsItem) -> str:
 @RHS_RULES.register(lambda it: _applies(it.thunk, EffectMixin))
 def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
-    assert isinstance(it.thunk, OpThunk)
     deps = [_ref(d, it) for d in it.thunk.__deps__]
     return render_fcall(type(it.thunk.op).__name__.lower(), *deps)
