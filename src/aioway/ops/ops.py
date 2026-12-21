@@ -17,7 +17,7 @@ lazy from aioway._signs import TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
-lazy from .funcs import ThunkOp
+lazy from .composed import ThunkOp
 
 __all__ = [
     "check_tspecs",

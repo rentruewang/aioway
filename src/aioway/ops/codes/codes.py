@@ -15,7 +15,7 @@ from rich import syntax
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import TSpecSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.funcs import ThunkOp, func_input_op, is_func_input_thunk
+from aioway.ops.composed import ThunkOp, func_input_op, is_func_input_thunk
 from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
