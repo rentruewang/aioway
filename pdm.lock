@@ -5,7 +5,7 @@
 groups = ["default", "api", "build", "checks", "debugging", "docs", "faiss", "hnswlib", "sklearn", "tests"]
 strategy = ["inherit_metadata"]
 lock_version = "4.6.0"
-content_hash = "sha256:3274edcdad8bcb3cb217aa5aa6e7992c1b43a27847e6963b32348858e4a84e3b"
+content_hash = "sha256:817ef9142ae0d33eeaceb80b2372152969c2d2b37cc60e48f1fe3e9c78cd4b70"
 
 [[metadata.targets]]
 requires_python = ">=3.15"
@@ -2842,6 +2842,35 @@ files = [
 ]
 
 [[package]]
+name = "portalocker"
+version = "4.5.0"
+requires_python = ">=3.10"
+summary = "Cross-platform file locking, with Redis, PID-file and bounded-semaphore locks"
+groups = ["default"]
+marker = "sys_platform == \"win32\""
+files = [
+    {file = "portalocker-4.5.0-py3-none-any.whl", hash = "sha256:a7155dbbf4b07379980cc01bd2cd367bbb5fcf9646703cd9193ed364a9730c1a"},
+    {file = "portalocker-4.5.0.tar.gz", hash = "sha256:80a98b111507da89685729816248e2d52e29fa78fd2523ae1b64b55817690fce"},
+]
+
+[[package]]
+name = "portalocker"
+version = "4.5.0"
+extras = ["win32"]
+requires_python = ">=3.10"
+summary = "Cross-platform file locking, with Redis, PID-file and bounded-semaphore locks"
+groups = ["default"]
+marker = "sys_platform == \"win32\""
+dependencies = [
+    "portalocker==4.5.0,>=4.2",
+    "pywin32>=226; sys_platform == \"win32\" and extra == \"win32\"",
+]
+files = [
+    {file = "portalocker-4.5.0-py3-none-any.whl", hash = "sha256:a7155dbbf4b07379980cc01bd2cd367bbb5fcf9646703cd9193ed364a9730c1a"},
+    {file = "portalocker-4.5.0.tar.gz", hash = "sha256:80a98b111507da89685729816248e2d52e29fa78fd2523ae1b64b55817690fce"},
+]
+
+[[package]]
 name = "pre-commit"
 version = "4.7.0"
 requires_python = ">=3.11"
@@ -3380,7 +3409,7 @@ name = "pywin32"
 version = "312"
 requires_python = ">=3.9"
 summary = "Python for Windows Extensions"
-groups = ["api"]
+groups = ["default", "api"]
 marker = "sys_platform == \"win32\""
 files = [
     {file = "pywin32-312-cp315-cp315-win32.whl", hash = "sha256:5c1fbe4a937a73ae9297384a3da38518cbc694c68ad8a809b2e19acd350f03ed"},
@@ -3898,6 +3927,23 @@ files = [
 ]
 
 [[package]]
+name = "tensordict-nightly"
+version = "2026.12.21"
+requires_python = ">=3.10"
+summary = "A dict[str, torch.Tensor] that behaves like one tensor."
+groups = ["default"]
+dependencies = [
+    "cloudpickle",
+    "numpy",
+    "pyvers<0.3.0,>=0.2.0",
+    "torch>=2.11.0a0",
+    "typing-extensions>=4.0; python_version < \"3.11\"",
+]
+files = [
+    {file = "tensordict_nightly-2026.12.21-py3-none-any.whl", hash = "sha256:30c30eb8cab560bd953dbe431b552a1f942d5dd941c660db90a55c9e7613debd"},
+]
+
+[[package]]
 name = "terminado"
 version = "0.19.0"
 requires_python = ">=3.11"
@@ -4032,12 +4078,9 @@ files = [
 ]
 
 [[package]]
-name = "torchrl"
-version = "0.15.0"
+name = "torchrl-nightly"
+version = "2026.12.21"
 requires_python = ">=3.10"
-git = "https://github.com/pytorch/rl"
-ref = "v0.15.0"
-revision = "a711ef99d29f31ce6bc49ce5da499ddd87b4b1f8"
 summary = "A modular, primitive-first, python-first PyTorch library for Reinforcement Learning"
 groups = ["default"]
 dependencies = [
@@ -4045,9 +4088,15 @@ dependencies = [
     "hoptorch>=0.1.4",
     "numpy",
     "packaging",
+    "portalocker[win32]>=4.2; sys_platform == \"win32\"",
     "pyvers>=0.2.3",
-    "tensordict<0.16.0,>=0.15.2",
+    "tensordict-nightly",
     "torch>=2.11.0a0",
+]
+files = [
+    {file = "torchrl_nightly-2026.12.21-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:5a1ae996247eba9fca31ab95fd6a21dedc850ffb25eac97e093b97860783554f"},
+    {file = "torchrl_nightly-2026.12.21-cp315-cp315-manylinux1_x86_64.whl", hash = "sha256:67518cd31da15e7d928a7a67360fc4c560a6639a9faf6a60a485aae2151ade0b"},
+    {file = "torchrl_nightly-2026.12.21-cp315-cp315-win_amd64.whl", hash = "sha256:fb0068f7b842706dec8ef939ce55ee5479ff2ea6bc6a53899e4e770a0f0e4847"},
 ]
 
 [[package]]
