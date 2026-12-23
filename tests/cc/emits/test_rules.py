@@ -17,7 +17,8 @@ from aioway.cc.emits import (
 )
 from aioway.t import image_tspec, tensor_tspec
 
-VEC, OUT = float_list_tspec(4), float_list_tspec(2)
+VEC = float_list_tspec(4)
+OUT = float_list_tspec(2)
 IMG = float_range_list_tspec(0, 1, 3, 8, 8)
 CLS = int_range_item_tspec(0, 9)
 CONV = ImageRegressorEmit([5], [3], [1])

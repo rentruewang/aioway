@@ -49,7 +49,8 @@ class ImageRegressorEmit(Emit):
             return NotImplemented
 
         # Observation should be [C, H, W].
-        ins, outs = shape_of(observ, 3), shape_of(action, 1)
+        ins = shape_of(observ, 3)
+        outs = shape_of(action, 1)
         if ins is None or outs is None:
             return NotImplemented
 

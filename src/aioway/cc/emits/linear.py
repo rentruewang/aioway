@@ -25,7 +25,8 @@ def linear_regression(observ: TSpec, action: TSpec) -> Op:
     if family_of(observ) != "float" or family_of(action) != "float":
         return NotImplemented
 
-    ins, outs = shape_of(observ, 1), shape_of(action, 1)
+    ins = shape_of(observ, 1)
+    outs = shape_of(action, 1)
     if ins is None or outs is None:
         return NotImplemented
 
@@ -44,7 +45,8 @@ class ClfLogitHeadEmit(Emit):
         if family_of(action) != "int" or rng is None:
             return NotImplemented
 
-        ins, outs = shape_of(observ, 1), shape_of(action, 0)
+        ins = shape_of(observ, 1)
+        outs = shape_of(action, 0)
         if ins is None or outs is None:
             return NotImplemented
 
@@ -84,7 +86,8 @@ class MlpEmit(_MlpEmit):
         if family_of(observ) != "float" or family_of(action) != "float":
             return NotImplemented
 
-        ins, outs = shape_of(observ, 1), shape_of(action, 1)
+        ins = shape_of(observ, 1)
+        outs = shape_of(action, 1)
         if ins is None or outs is None:
             return NotImplemented
 
