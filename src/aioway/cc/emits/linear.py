@@ -9,11 +9,7 @@ from ._utils import Activation, linear_tree, observ_op
 from .emitters import Emit, emitter_function
 from .tspecs import family_of, range_of, shape_of
 
-__all__ = [
-    "linear_regression",
-    "ClfLogitHeadEmit",
-    "MlpEmit",
-]
+__all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 
 
 @emitter_function
