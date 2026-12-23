@@ -3,11 +3,10 @@
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec
+from aioway.t import TSpec, family_of, range_of, shape_of
 
 from ._utils import Activation, linear_tree, observ_op
 from .emitters import Emit, emitter_function
-from .tspecs import family_of, range_of, shape_of
 
 __all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 

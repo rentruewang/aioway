@@ -9,11 +9,10 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec, fake_mode
+from aioway.t import TSpec, fake_mode, family_of, range_of, shape_of
 
 from ._utils import Activation, linear_tree, observ_op
 from .emitters import Emit
-from .tspecs import family_of, range_of, shape_of
 
 __all__ = ["ImageRegressorEmit"]
 
