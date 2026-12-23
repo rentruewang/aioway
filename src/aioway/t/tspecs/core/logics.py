@@ -83,11 +83,11 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
             explosion = itertools.product(*sub_cnfs)
             clauses = [tuple(itertools.chain(*p)) for p in explosion]
 
-        # NOT AND (L) = OR (NOT L)
+        # De Morgan.
         case NotTSpec(AndTSpec(parts)):
             return _cnf_list(OrTSpec(tuple(~p for p in parts)))
 
-        # NOT OR (L) = AND (NOT L)
+        # De Morgan.
         case NotTSpec(OrTSpec(parts)):
             return _cnf_list(AndTSpec(tuple(~p for p in parts)))
 
