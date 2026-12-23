@@ -55,13 +55,23 @@ class NotTSpec(TSpec):
         return super().is_in(obj) and not self.tspec.is_in(obj)
 
 
+# CNF ====
+
+
 def cnf(tspec: TSpec, /) -> tuple[TSpec, ...]:
     """
     Conjunctive normal form: the parts to `&`, each is an `|`, a `~`, or not a logic tspec.
     E.g. `(a & b) | (a & c)` -> `(a, b | c)`.
     """
 
-    return tuple(c[0] if len(c) == 1 else OrTSpec(c) for c in _cnf_list(tspec))
+    return tuple(_maybe_unpack(*ors) for ors in _cnf_list(tspec))
+
+
+def _maybe_unpack(*tspec: TSpec) -> TSpec:
+    if len(tspec) == 1:
+        return tspec[0]
+    else:
+        return OrTSpec(tspec)
 
 
 def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
