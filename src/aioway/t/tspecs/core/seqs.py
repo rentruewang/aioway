@@ -13,14 +13,13 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
-from .extends import Refine
 from .tspecs import (
     AnyTSpec,
     KindTSpec,
     TSpec,
 )
 
-__all__ = ["AxisOrdering", "LengthRefine", "ListKindTSpec", "SeqTSpec"]
+__all__ = ["AxisOrdering", "ListKindTSpec", "SeqTSpec"]
 
 
 class AxisOrdering(enum.Enum):
@@ -39,33 +38,22 @@ class AxisOrdering(enum.Enum):
     "Sums to 1."
 
 
-class LengthRefine(Refine):
-    "A seq / set of exactly `length` items."
-
-    length: int
-
-
 class ListKindTSpec(KindTSpec):
     """
-    Shared by seq and set: `inner[length]`, one list dim at `-ndim`. Length from `LengthRefine`, else any.
+    Shared by seq and set: `inner[length]`, one list dim at `-ndim`.
     Checks dim `-ndim`, then `inner` on one element (dim removed, batch kept): recursive from the end.
     """
 
     inner: TSpec = AnyTSpec()
     "The tspec of each element. `AnyTSpec` = any element."
 
-    @property
-    def length(self) -> int:
-        "`-1` if any."
-
-        r = self.refine.get(LengthRefine)
-        return r.length if isinstance(r, LengthRefine) else -1
+    length: int = -1
+    "`-1` if any."
 
     @property
     def shape_glob(self) -> ShapeGlob:
-        inner_dims = (
-            self.inner.shape_glob.dims if isinstance(self.inner, KindTSpec) else ()
-        )
+        inner = self.inner.extract(KindTSpec)
+        inner_dims = inner.shape_glob.dims if inner is not None else ()
         return ShapeGlob((self.length, *inner_dims))
 
     def is_in(self, obj, /) -> bool:

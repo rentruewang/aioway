@@ -2,7 +2,7 @@
 
 """
 The item kind: one element per example, no list dims.
-`ItemTSpec` (a tensor, the primitive), `TClassTSpec` (a tensorclass), `TDictTSpec` (a tensordict).
+`TensorTSpec` (a tensor, the primitive), `TClassTSpec` (a tensorclass), `TDictTSpec` (a tensordict).
 Any leading dims of an item are batch.
 """
 
@@ -16,53 +16,61 @@ import torch
 from aioway.t._utils import tcol_to_tdict
 from aioway.t.attrs import DTypeFamily, parse_attr
 
-from .extends import Fields, Refine, TypeReq
+from .extends import Fields, TypeReq
 from .tspecs import InvalidValueForTSpec, KindTSpec, TSpec
 
 __all__ = [
-    "DTypeRefine",
-    "GradRefine",
-    "RangeRefine",
-    "ItemTSpec",
+    "DTypeTSpec",
+    "GradTSpec",
+    "RangeTSpec",
+    "TensorTSpec",
     "FieldsTSpec",
     "TClassTSpec",
     "TDictTSpec",
 ]
 
 
-class DTypeRefine(Refine):
+class DTypeTSpec(TSpec[torch.Tensor]):
     "A tensor of this dtype family."
 
     family: DTypeFamily
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
-        return parse_attr(obj).dtype.family == self.family
+        return (
+            isinstance(obj, torch.Tensor)
+            and parse_attr(obj).dtype.family == self.family
+        )
 
 
-class GradRefine(Refine):
+class GradTSpec(TSpec[torch.Tensor]):
     "A tensor that requires grad or not."
 
     requires_grad: bool
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
-        return parse_attr(obj).requires_grad == self.requires_grad
+        return (
+            isinstance(obj, torch.Tensor)
+            and parse_attr(obj).requires_grad == self.requires_grad
+        )
 
 
-class RangeRefine(Refine):
+class RangeTSpec(TSpec[torch.Tensor]):
     "A tensor whose values are in `[low, high]`."
 
     low: float
     high: float
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
-        return bool(((obj >= self.low) & (obj <= self.high)).all())
+        return isinstance(obj, torch.Tensor) and bool(
+            ((obj >= self.low) & (obj <= self.high)).all()
+        )
 
 
-class ItemTSpec(KindTSpec[torch.Tensor]):
-    "A tensor, one element per example. Any shape: it's all batch."
+class TensorTSpec(KindTSpec[torch.Tensor]):
+    "A tensor. Any shape: it's all batch."
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
-        return isinstance(obj, torch.Tensor) and super().is_in(obj)
+        return isinstance(obj, torch.Tensor)
 
 
 class FieldsTSpec[T](KindTSpec[T]):

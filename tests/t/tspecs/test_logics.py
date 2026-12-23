@@ -56,21 +56,22 @@ def test_not(x, ok: bool):
     assert (x in ~LOW) == ok
 
 
+# Not `LOW` and `HIGH`, they are `&`s themselves.
 def test_flat():
-    assert (LOW | HIGH | LOW) == OrTSpec((LOW, HIGH, LOW))
-    assert (LOW & HIGH & LOW) == AndTSpec((LOW, HIGH, LOW))
+    assert (A | B | A) == OrTSpec((A, B, A))
+    assert (A & B & A) == AndTSpec((A, B, A))
 
 
 def test_flat_nested():
-    deep = OrTSpec((LOW, OrTSpec((HIGH, OrTSpec((LOW,))))))
-    assert (deep | HIGH) == OrTSpec((LOW, HIGH, LOW, HIGH))
-    assert (HIGH | deep) == OrTSpec((HIGH, LOW, HIGH, LOW))
+    deep = OrTSpec((A, OrTSpec((B, OrTSpec((A,))))))
+    assert (deep | B) == OrTSpec((A, B, A, B))
+    assert (B | deep) == OrTSpec((B, A, B, A))
 
 
 def test_flat_mixed():
     # Only same op flattens.
-    assert ((LOW & HIGH) | LOW) == OrTSpec((AndTSpec((LOW, HIGH)), LOW))
-    assert ((LOW | HIGH) & LOW) == AndTSpec((OrTSpec((LOW, HIGH)), LOW))
+    assert ((A & B) | A) == OrTSpec((AndTSpec((A, B)), A))
+    assert ((A | B) & A) == AndTSpec((OrTSpec((A, B)), A))
 
 
 A, B, C = AnyTSpec(), NotNullTSpec(), UnitTSpec()
