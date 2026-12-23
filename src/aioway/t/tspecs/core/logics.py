@@ -100,5 +100,8 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
             return [(tspec,)]
 
     # `a & (a | b)` is `a`.
-    clauses = list(dict.fromkeys(tuple(dict.fromkeys(c)) for c in clauses))
-    return [c for c in clauses if not any(set(o) < set(c) for o in clauses)]
+    order_unique = lambda x: tuple(dict.fromkeys(x))
+    unique = order_unique(order_unique(c) for c in clauses)
+
+    # `a` -> `{a}`, `(a | b)` -> `{a, b}`, so use `<`.
+    return [c for c in unique if not any(set(o) < set(c) for o in unique)]
