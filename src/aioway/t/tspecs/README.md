@@ -16,6 +16,5 @@ They come back in a generic way, likely as an optional attribute on `Op` (not `T
 
 ## Logic
 
-`TSpec` (con)
-Combine tspecs with `&`, `|`, `~`. `tspec.extract(cls)` gets the first `cls` that always holds, or `None`.
-It reads the conjunctive normal form (`cnf`), so a fact shared by both sides of an `|` is found too.
+`TSpec` are boolean values. So they can be combined with `&` `|` `~`.
+They can be simplified into CNF by `cnf` function.
