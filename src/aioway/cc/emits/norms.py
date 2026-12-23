@@ -7,35 +7,32 @@ import typing
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import SeqTSpec, sized_tspec, strip_refine
+from aioway.t import TSpec
 
 from ._utils import observ_op
-from .emitters import Emit, EmitKey, emitter_function
-from .tspecs import family_of
+from .emitters import Emit, emitter_function
+from .tspecs import family_of, shape_of
 
-__all__ = ["NormEmitter", "NormType", "layer_norm_emitter"]
+__all__ = ["NormEmit", "NormType", "layer_norm_emit"]
 
 type NormType = typing.Literal["instance", "batch"]
 
 
-class NormEmitter(Emit[SeqTSpec, SeqTSpec]):
+class NormEmit(Emit):
     norm_type: NormType
     "The type of normalization layer."
 
     ndim: typing.Literal[1, 2, 3] = 2
     "Non channel dims: 1d, 2d or 3d norm, a rule each."
 
-    @property
-    def key(self) -> EmitKey:
-        tspec = sized_tspec(*[-1] * (self.ndim + 1))
-        return EmitKey(strip_refine(tspec), strip_refine(tspec))
-
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         if observ != action or family_of(observ) != "float":
             return NotImplemented
 
-        shape = observ.shape.torch()
-        module = self._get_norm(len(shape) - 1, shape[0])
+        if (shape := shape_of(observ, self.ndim + 1)) is None:
+            return NotImplemented
+
+        module = self._get_norm(self.ndim, shape[0])
         return ThunkOp(wrap_nn_op(module, observ_op()))
 
     def _get_norm(self, non_channel_ndim: int, num_features: int) -> nn.Module:
@@ -43,9 +40,12 @@ class NormEmitter(Emit[SeqTSpec, SeqTSpec]):
         return klass(num_features=num_features)
 
 
-@emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
-def layer_norm_emitter(observ: SeqTSpec, action: SeqTSpec) -> Op:
+@emitter_function
+def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
     if observ != action or family_of(observ) != "float":
         return NotImplemented
 
-    return ThunkOp(wrap_nn_op(nn.LayerNorm(observ.shape.torch()), observ_op()))
+    if (shape := shape_of(observ, 1)) is None:
+        return NotImplemented
+
+    return ThunkOp(wrap_nn_op(nn.LayerNorm(shape.torch()), observ_op()))
