@@ -73,7 +73,7 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
         # Merge AND trivially: `(a & (b | c)) & d` = `a & (b | c) & d`
         # This simply applies that to a list.
         case AndTSpec(parts):
-            clauses = [clause for part in parts for clause in _cnf_list(part)]
+            ands = [clause for part in parts for clause in _cnf_list(part)]
 
         # Distribute OR over AND: `(a & b) | (c & d)` = `(a | c) & (b | c) & (a | d) & (b | d)`.
         # Pick 1 clause from each child and join them, for every combination (so `n^k` clauses).
@@ -81,7 +81,7 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
             # Convert to `&`s.
             sub_cnfs = [_cnf_list(part) for part in parts]
             explosion = itertools.product(*sub_cnfs)
-            clauses = [tuple(itertools.chain(*p)) for p in explosion]
+            ands = [tuple(itertools.chain(*p)) for p in explosion]
 
         # De Morgan. `~(a & b)` = `~a | ~b`
         case NotTSpec(AndTSpec(parts)):
@@ -101,7 +101,7 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
 
     # `a | a` is `a`, `a & a` is `a`. Keeps the order.
     order_unique = lambda x: tuple(dict.fromkeys(x))
-    unique = order_unique(order_unique(c) for c in clauses)
+    uniques = order_unique(order_unique(ors) for ors in ands)
 
     # `a & (a | b)` is `a`: `{a} < {a, b}`, so drop `(a | b)`.
-    return [c for c in unique if not any(set(o) < set(c) for o in unique)]
+    return [us for us in uniques if not any(set(other) < set(us) for other in uniques)]
