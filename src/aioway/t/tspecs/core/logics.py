@@ -2,13 +2,14 @@
 
 "Logic tspecs: `AndTSpec`, `OrTSpec`, `NotTSpec`, built with `&`, `|`, `~` on `TSpec`s."
 
+import itertools
 import typing
 
 from aioway.t.overrides import has_real
 
 from .tspecs import TSpec
 
-__all__ = ["AndTSpec", "OrTSpec", "NotTSpec"]
+__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf"]
 
 
 class AndTSpec(TSpec):
@@ -52,3 +53,65 @@ class NotTSpec(TSpec):
             return super().is_in(obj)
 
         return super().is_in(obj) and not self.tspec.is_in(obj)
+
+
+# CNF ====
+
+
+def cnf(tspec: TSpec, /) -> tuple[TSpec, ...]:
+    """
+    Conjunctive normal form: the parts to `&`, each is an `|`, a `~`, or not a logic tspec.
+    E.g. `(a & b) | (a & c)` -> `(a, b | c)`.
+    """
+
+    return tuple(_maybe_unpack(*ors) for ors in _cnf_list(tspec))
+
+
+def _maybe_unpack(*tspec: TSpec) -> TSpec:
+    if len(tspec) == 1:
+        return tspec[0]
+    else:
+        return OrTSpec(tspec)
+
+
+def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
+    """
+    Convert a composed tspec into a list of `or` clauses we `and` together.
+    """
+
+    match tspec:
+        # Merge AND trivially: `(a & (b | c)) & d` = `a & (b | c) & d`
+        # This simply applies that to a list.
+        case AndTSpec(parts):
+            ands = [clause for part in parts for clause in _cnf_list(part)]
+
+        # Distribute OR over AND: `(a & b) | (c & d)` = `(a | c) & (b | c) & (a | d) & (b | d)`.
+        # Pick 1 clause from each child and join them, for every combination (so `n^k` clauses).
+        case OrTSpec(parts):
+            # Convert to `&`s.
+            sub_cnfs = [_cnf_list(part) for part in parts]
+            explosion = itertools.product(*sub_cnfs)
+            ands = [tuple(itertools.chain(*p)) for p in explosion]
+
+        # De Morgan. `~(a & b)` = `~a | ~b`
+        case NotTSpec(AndTSpec(parts)):
+            return _cnf_list(OrTSpec(tuple(~p for p in parts)))
+
+        # De Morgan. `~(a | b)` = `~a & ~b`
+        case NotTSpec(OrTSpec(parts)):
+            return _cnf_list(AndTSpec(tuple(~p for p in parts)))
+
+        # `~~a` = `a`
+        case NotTSpec(NotTSpec(part)):
+            return _cnf_list(part)
+
+        # The default case.
+        case _:
+            return [(tspec,)]
+
+    # `a | a` is `a`, `a & a` is `a`. Keeps the order.
+    order_unique = lambda x: tuple(dict.fromkeys(x))
+    uniques = order_unique(order_unique(ors) for ors in ands)
+
+    # `a & (a | b)` is `a`: `{a} < {a, b}`, so drop `(a | b)`.
+    return [us for us in uniques if not any(set(other) < set(us) for other in uniques)]
