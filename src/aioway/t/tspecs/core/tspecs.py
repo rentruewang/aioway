@@ -38,12 +38,16 @@ class _TSpecDclsMixin:
 
 class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
     """
-    The base type for `TSpec`s.
+    What a batch of data means, on top of its shape and dtype.
+    E.g. an image, tokens, a distribution over labels.
 
-    A `TSpec` in `aioway` reprsents a batch of data,
-    describing how it behaves and how we can interact with it.
+    Made of:
 
-    For instance, images, videos, texts, trees etc.
+    - Contracts: can be checked on the data, e.g. shape, dtype, range, sums to 1.
+    - Tags: what the data can't show, e.g. the sample rate, which text encoder
+      made it, what a dim is (time, height, width).
+
+    So 2 tensors can pass the same contracts and still have different `TSpec`s.
     """
 
     def __contains__(self, value: T) -> bool:
