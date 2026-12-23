@@ -91,7 +91,7 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
         case NotTSpec(OrTSpec(parts)):
             return _cnf_list(AndTSpec(tuple(~p for p in parts)))
 
-        # NOT NOT L = L
+        # ~~A = A
         case NotTSpec(NotTSpec(part)):
             return _cnf_list(part)
 
