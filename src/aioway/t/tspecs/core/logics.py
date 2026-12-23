@@ -99,9 +99,9 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
         case _:
             return [(tspec,)]
 
-    # `a & (a | b)` is `a`.
+    # `a | a` is `a`, `a & a` is `a`. Keeps the order.
     order_unique = lambda x: tuple(dict.fromkeys(x))
     unique = order_unique(order_unique(c) for c in clauses)
 
-    # `a` -> `{a}`, `(a | b)` -> `{a, b}`, so use `<`.
+    # `a & (a | b)` is `a`: `{a} < {a, b}`, so drop `(a | b)`.
     return [c for c in unique if not any(set(o) < set(c) for o in unique)]
