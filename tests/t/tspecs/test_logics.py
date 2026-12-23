@@ -5,7 +5,12 @@ import torch
 
 from aioway.t import (
     AndTSpec,
+    AnyTSpec,
+    NotNullTSpec,
     OrTSpec,
+    TreeTSpec,
+    UnitTSpec,
+    cnf,
     int_range_tspec,
 )
 
@@ -66,3 +71,40 @@ def test_flat_mixed():
     # Only same op flattens.
     assert ((LOW & HIGH) | LOW) == OrTSpec((AndTSpec((LOW, HIGH)), LOW))
     assert ((LOW | HIGH) & LOW) == AndTSpec((OrTSpec((LOW, HIGH)), LOW))
+
+
+A, B, C = AnyTSpec(), NotNullTSpec(), UnitTSpec()
+
+
+@pytest.mark.parametrize(
+    "tspec, want",
+    [
+        (A, (A,)),
+        (~A, (~A,)),
+        (A & B, (A, B)),
+        (A | B, (A | B,)),
+        ((A & B) | C, (A | C, B | C)),
+        ((A & B) | (A & C), (A, B | C)),
+        (A & (A | B), (A,)),
+        (~(A & B), (~A | ~B,)),
+        (~(A | B), (~A, ~B)),
+        (~~A, (A,)),
+        (TreeTSpec(A & B), (TreeTSpec(A & B),)),  # Not a logic tspec.
+    ],
+)
+def test_cnf(tspec, want):
+    assert cnf(tspec) == want
+
+
+@pytest.mark.parametrize(
+    "tspec, want",
+    [
+        (B, B),
+        (A & B, B),
+        ((A & B) | (B & C), B),
+        (A | B, None),
+        (~B, None),
+    ],
+)
+def test_extract(tspec, want):
+    assert tspec.extract(NotNullTSpec) == want

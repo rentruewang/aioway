@@ -10,7 +10,7 @@ from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 
 from .extends import Refines
-lazy from .logics import AndTSpec, NotTSpec, OrTSpec
+lazy from .logics import AndTSpec, NotTSpec, OrTSpec, cnf
 
 __all__ = [
     "TSpec",
@@ -46,6 +46,9 @@ class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
     For instance, images, videos, texts, trees etc.
     """
 
+    def __contains__(self, value: T) -> bool:
+        return self.is_in(value)
+
     def __and__(self, other: TSpec, /) -> TSpec:
         "Valid for both, see `AndTSpec`."
 
@@ -61,8 +64,11 @@ class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
 
         return NotTSpec(self)
 
-    def __contains__(self, value: T) -> bool:
-        return self.is_in(value)
+    @typing.final
+    def extract[P: TSpec](self, cls: type[P], /) -> P | None:
+        "The first `cls` that always holds, see `cnf`. `None` if there is none."
+
+        return next((p for p in cnf(self) if isinstance(p, cls)), None)
 
     @typing.final
     def assert_is_in(self, obj: T, /) -> None:

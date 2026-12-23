@@ -2,13 +2,14 @@
 
 "Logic tspecs: `AndTSpec`, `OrTSpec`, `NotTSpec`, built with `&`, `|`, `~` on `TSpec`s."
 
+import itertools
 import typing
 
 from aioway.t.overrides import has_real
 
 from .tspecs import TSpec
 
-__all__ = ["AndTSpec", "OrTSpec", "NotTSpec"]
+__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf"]
 
 
 class AndTSpec(TSpec):
@@ -52,3 +53,52 @@ class NotTSpec(TSpec):
             return super().is_in(obj)
 
         return super().is_in(obj) and not self.tspec.is_in(obj)
+
+
+def cnf(tspec: TSpec, /) -> tuple[TSpec, ...]:
+    """
+    Conjunctive normal form: the parts to `&`, each is an `|`, a `~`, or not a logic tspec.
+    E.g. `(a & b) | (a & c)` -> `(a, b | c)`.
+    """
+
+    return tuple(c[0] if len(c) == 1 else OrTSpec(c) for c in _cnf_list(tspec))
+
+
+def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
+    """
+    Convert a composed tspec into a list of `or` clauses we `and` together.
+    """
+
+    match tspec:
+        # Merge AND trivially: `(a & (b | c)) & d` = `a & (b | c) & d`
+        # This simply applies that to a list.
+        case AndTSpec(parts):
+            clauses = [clause for part in parts for clause in _cnf_list(part)]
+
+        # Distribute OR over AND: `(a & b) | (c & d)` = `(a | c) & (b | c) & (a | d) & (b | d)`.
+        # Pick 1 clause from each child and join them, for every combination (so `n^k` clauses).
+        case OrTSpec(parts):
+            # Convert to `&`s.
+            sub_cnfs = [_cnf_list(part) for part in parts]
+            explosion = itertools.product(*sub_cnfs)
+            clauses = [tuple(itertools.chain(*p)) for p in explosion]
+
+        # NOT AND (L) = OR (NOT L)
+        case NotTSpec(AndTSpec(parts)):
+            return _cnf_list(OrTSpec(tuple(~p for p in parts)))
+
+        # NOT OR (L) = AND (NOT L)
+        case NotTSpec(OrTSpec(parts)):
+            return _cnf_list(AndTSpec(tuple(~p for p in parts)))
+
+        # NOT NOT L = L
+        case NotTSpec(NotTSpec(part)):
+            return _cnf_list(part)
+
+        # The default case.
+        case _:
+            return [(tspec,)]
+
+    # `a & (a | b)` is `a`.
+    clauses = list(dict.fromkeys(tuple(dict.fromkeys(c)) for c in clauses))
+    return [c for c in clauses if not any(set(o) < set(c) for o in clauses)]
