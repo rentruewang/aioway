@@ -97,7 +97,7 @@ def _cnf_list(tspec: TSpec, /) -> list[tuple[TSpec, ...]]:
         case NotTSpec(AndTSpec(parts)):
             return _cnf_list(OrTSpec(tuple(~p for p in parts)))
 
-        # De Morgan.`~(a | b)` = `~a & ~b`
+        # De Morgan. `~(a | b)` = `~a & ~b`
         case NotTSpec(OrTSpec(parts)):
             return _cnf_list(AndTSpec(tuple(~p for p in parts)))
 

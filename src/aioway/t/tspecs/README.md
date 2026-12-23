@@ -16,5 +16,5 @@ They come back in a generic way, likely as an optional attribute on `Op` (not `T
 
 ## Logic
 
-`TSpec` are boolean values. So they can be combined with `&` `|` `~`.
+`TSpec`s are like booleans. So they can be combined with `&` `|` `~`.
 They can be simplified into CNF by `cnf` function.
