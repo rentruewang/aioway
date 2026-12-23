@@ -6,8 +6,11 @@ from aioway.t import (
     DTypeFamily,
     DTypeRefine,
     ItemTSpec,
+    KindTSpec,
     RangeRefine,
     SeqTSpec,
+    Shape,
+    TSpec,
     float_range_tspec,
     float_tensor_tspec,
     int_range_tspec,
@@ -23,6 +26,7 @@ __all__ = [
     "leaf_of",
     "family_of",
     "range_of",
+    "shape_of",
 ]
 
 
@@ -78,3 +82,11 @@ def range_of(tspec: object, /) -> RangeRefine | None:
         return None
 
     return leaf.refine.get(RangeRefine)
+
+
+def shape_of(tspec: TSpec, ndim: int, /) -> Shape | None:
+    "The shape per example, `None` if unknown, not exact, or not `ndim` dims."
+
+    kind = tspec.extract(KindTSpec)
+    shape = kind.shape_glob.exact_shape if kind is not None else None
+    return shape if shape is not None and len(shape) == ndim else None

@@ -2,8 +2,6 @@
 
 "Generic utilities to build tspecs. Outside `aioway.t.tspecs`, build tspecs with these (also `audio`, `vision`, `text`, `probs`)."
 
-import dataclasses as dcls
-import typing
 from collections import abc as cabc
 
 import tensordict as td
@@ -13,7 +11,6 @@ from .core import (
     AxisOrdering,
     DictTSpec,
     DTypeRefine,
-    Fields,
     ItemTSpec,
     LengthRefine,
     RangeRefine,
@@ -38,7 +35,6 @@ __all__ = [
     "pair_tspec",
     "sized_tspec",
     "padded_set_tspec",
-    "strip_refine",
 ]
 
 
@@ -147,31 +143,3 @@ def padded_set_tspec(inner: TSpec, size: int = -1) -> SetTSpec:
 
     refine = Refines.of(LengthRefine(length=size)) if size != -1 else Refines()
     return SetTSpec(inner, refine=refine)
-
-
-def strip_refine(val: typing.Any, /) -> typing.Any:
-    """
-    Without `Refines` at any level, only the structure is left.
-
-    Since core tspecs should rarely change (refines change more),
-    and that this function strips the refinements, using `match` is ok.
-    """
-
-    match val:
-        case Refines():
-            return Refines()
-        case TSpec():
-            fields = {
-                f.name: strip_refine(getattr(val, f.name))
-                for f in dcls.fields(val)
-                if f.init
-            }
-            return dcls.replace(val, **fields)
-        case Fields():
-            return Fields(strip_refine(val.items))
-        case tuple():
-            return tuple(strip_refine(v) for v in val)
-        case frozendict():
-            return frozendict({k: strip_refine(v) for k, v in val.items()})
-        case _:
-            return val

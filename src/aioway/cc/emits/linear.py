@@ -3,21 +3,21 @@
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import ItemTSpec, SeqTSpec, sized_tspec, strip_refine
+from aioway.t import TSpec
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit, EmitKey, emitter_function
-from .tspecs import family_of, range_of
+from .emitters import Emit, emitter_function
+from .tspecs import family_of, range_of, shape_of
 
 __all__ = [
     "linear_regression",
-    "ClfLogitHead",
-    "MlpEmitter",
+    "ClfLogitHeadEmit",
+    "MlpEmit",
 ]
 
 
-@emitter_function(EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1))))
-def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> Op:
+@emitter_function
+def linear_regression(observ: TSpec, action: TSpec) -> Op:
     """
     `Linear` from float to float.
     """
@@ -25,24 +25,27 @@ def linear_regression(observ: SeqTSpec, action: SeqTSpec) -> Op:
     if family_of(observ) != "float" or family_of(action) != "float":
         return NotImplemented
 
-    in_shape, out_shape = observ.shape.torch(), action.shape.torch()
-    return ThunkOp(linear_tree(observ_op(), in_shape, out_shape))
+    ins, outs = shape_of(observ, 1), shape_of(action, 1)
+    if ins is None or outs is None:
+        return NotImplemented
+
+    return ThunkOp(linear_tree(observ_op(), ins.torch(), outs.torch()))
 
 
-class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
+class ClfLogitHeadEmit(Emit):
     "Emits a classification head."
 
     emitter: Emit
     "Emits a regression model."
 
-    @property
-    def key(self) -> EmitKey:
-        return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(ItemTSpec()))
-
-    def emit(self, observ: SeqTSpec, action: ItemTSpec, /) -> Op:
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         rng = range_of(action)
 
         if family_of(action) != "int" or rng is None:
+            return NotImplemented
+
+        ins, outs = shape_of(observ, 1), shape_of(action, 0)
+        if ins is None or outs is None:
             return NotImplemented
 
         first = self.emitter(observ, observ)
@@ -53,11 +56,10 @@ class ClfLogitHead(Emit[SeqTSpec, ItemTSpec]):
         action_count = int(rng.high - rng.low + 1)
 
         flat = wrap_nn_op(nn.Flatten(), first.thunk(observ_op()))
-        in_features = observ.shape.numel()
-        return ThunkOp(wrap_nn_op(nn.Linear(in_features, action_count), flat))
+        return ThunkOp(wrap_nn_op(nn.Linear(ins.numel(), action_count), flat))
 
 
-class _MlpEmitter(Emit[SeqTSpec, SeqTSpec]):
+class _MlpEmit(Emit):
     """
     Emits an MLP.
     """
@@ -73,20 +75,20 @@ class _MlpEmitter(Emit[SeqTSpec, SeqTSpec]):
     """
 
 
-class MlpEmitter(_MlpEmitter):
+class MlpEmit(_MlpEmit):
     """
     Emits `Linear`s with activations in between.
     """
 
-    @property
-    def key(self) -> EmitKey:
-        return EmitKey(strip_refine(sized_tspec(-1)), strip_refine(sized_tspec(-1)))
-
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         if family_of(observ) != "float" or family_of(action) != "float":
             return NotImplemented
 
-        sizes = [observ.shape[-1], *self.hidden_sizes, action.shape[-1]]
+        ins, outs = shape_of(observ, 1), shape_of(action, 1)
+        if ins is None or outs is None:
+            return NotImplemented
+
+        sizes = [ins[0], *self.hidden_sizes, outs[0]]
         activation = Activation(self.activation).nn_type
 
         op = observ_op()

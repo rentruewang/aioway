@@ -9,16 +9,16 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import SeqTSpec, fake_mode, sized_tspec, strip_refine
+from aioway.t import TSpec, fake_mode
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit, EmitKey
-from .tspecs import family_of, range_of
+from .emitters import Emit
+from .tspecs import family_of, range_of, shape_of
 
-__all__ = ["ImageRegressorEmitter"]
+__all__ = ["ImageRegressorEmit"]
 
 
-class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
+class ImageRegressorEmit(Emit):
     """
     The emitter for images -> regression.
     """
@@ -41,13 +41,7 @@ class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
     def __len__(self) -> int:
         return self._size
 
-    @property
-    def key(self) -> EmitKey:
-        return EmitKey(
-            strip_refine(sized_tspec(-1, -1, -1)), strip_refine(sized_tspec(-1))
-        )
-
-    def emit(self, observ: SeqTSpec, action: SeqTSpec, /) -> Op:
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         if family_of(observ) != "float" or range_of(observ) is None:
             return NotImplemented
 
@@ -55,12 +49,14 @@ class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
             return NotImplemented
 
         # Observation should be [C, H, W].
-        shape = observ.shape.torch()
+        ins, outs = shape_of(observ, 3), shape_of(action, 1)
+        if ins is None or outs is None:
+            return NotImplemented
 
         activation = Activation(self.activation).nn_type
 
         out_channels = self._as_list(self.channels)
-        in_channels = [shape[0], *out_channels[:-1]]
+        in_channels = [ins[0], *out_channels[:-1]]
         kernels = self._as_list(self.kernels)
         strides = self._as_list(self.strides)
 
@@ -77,10 +73,10 @@ class ImageRegressorEmitter(Emit[SeqTSpec, SeqTSpec]):
 
         # Run a fake sample through the convs, for their output shape.
         with fake_mode():
-            sim_out = ThunkOp(op)(torch.zeros(1, *shape))
+            sim_out = ThunkOp(op)(torch.zeros(1, *ins))
 
         # Flattens, then a linear final layer.
-        return ThunkOp(linear_tree(op, sim_out.shape[1:], action.shape.torch()))
+        return ThunkOp(linear_tree(op, sim_out.shape[1:], outs.torch()))
 
     @functools.cached_property
     def _size(self) -> int:
