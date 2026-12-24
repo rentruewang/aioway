@@ -9,7 +9,6 @@ import typing
 from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 
-from .extends import Refines
 lazy from .logics import AndTSpec, NotTSpec, OrTSpec, cnf
 
 __all__ = [
@@ -152,17 +151,11 @@ class KindTSpec[T = typing.Any](ShapeMixin, TSpec[T]):
     The base of the 4 kinds: item, seq, set, tree.
     """
 
-    refine: Refines = dcls.field(default=Refines(), kw_only=True)
-    "Value facts, e.g. `Refines.of(AudioRefine(sample_rate=16000))`."
-
     @property
     def shape_glob(self) -> ShapeGlob:
         "No list dims by default (item, struct, dict, tree). Seq / set add theirs."
 
         return ShapeGlob.empty()
-
-    def is_in(self, obj: T, /) -> bool:
-        return super().is_in(obj) and self.refine.is_in(obj)
 
 
 class UnitTSpec(TSpec[None]):

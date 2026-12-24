@@ -2,36 +2,31 @@
 
 "Audio tspecs: waves, spectrograms."
 
-from .core import AxisOrdering, LengthRefine, Refine, Refines, SeqTSpec
+from .core import AxisOrdering, TSpec
 from .utils import float_tensor_tspec, seq
 
-__all__ = ["AudioRefine", "wave_tspec", "spectrogram_tspec"]
+__all__ = ["SampleRateTSpec", "wave_tspec", "spectrogram_tspec"]
 
 
-class AudioRefine(Refine):
+class SampleRateTSpec(TSpec):
     "Audio sampled at `sample_rate` Hz. Different rates are different tspecs."
 
     sample_rate: int
 
+    def is_in(self, obj, /) -> bool:
+        # The value can't show it.
+        return True
 
-def wave_tspec(sample_rate: int) -> SeqTSpec:
+
+def wave_tspec(sample_rate: int) -> TSpec:
     "Mono audio sampled at `sample_rate` Hz, `Temporal[float]`, `[S]`."
 
-    return SeqTSpec(
-        float_tensor_tspec(),
-        ordering=AxisOrdering.TEMPORAL,
-        refine=Refines.of(AudioRefine(sample_rate=sample_rate)),
-    )
+    wave = seq(float_tensor_tspec(), AxisOrdering.TEMPORAL)
+    return wave & SampleRateTSpec(sample_rate)
 
 
-def spectrogram_tspec(bins: int, sample_rate: int) -> SeqTSpec:
+def spectrogram_tspec(bins: int, sample_rate: int) -> TSpec:
     "Real spectrogram, `Spatial[Temporal[float]]`, `[bins, frames]`, e.g. Whisper's log-mel."
 
     frames = seq(float_tensor_tspec(), AxisOrdering.TEMPORAL)
-    return SeqTSpec(
-        frames,
-        ordering=AxisOrdering.SPATIAL,
-        refine=Refines.of(
-            LengthRefine(length=bins), AudioRefine(sample_rate=sample_rate)
-        ),
-    )
+    return seq(frames, AxisOrdering.SPATIAL, bins) & SampleRateTSpec(sample_rate)

@@ -7,11 +7,10 @@ import typing
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec
+from aioway.t import TSpec, family_of, shape_of
 
 from ._utils import observ_op
 from .emitters import Emit, emitter_function
-from .tspecs import family_of, shape_of
 
 __all__ = ["NormEmit", "NormType", "layer_norm_emit"]
 

@@ -10,14 +10,12 @@ import torch
 from .core import (
     AxisOrdering,
     DictTSpec,
-    DTypeRefine,
-    ItemTSpec,
-    LengthRefine,
-    RangeRefine,
-    Refines,
+    DTypeTSpec,
+    RangeTSpec,
     SeqTSpec,
     SetTSpec,
     TDictTSpec,
+    TensorTSpec,
     TSpec,
     TupleTSpec,
 )
@@ -51,38 +49,34 @@ class Pair(td.TensorClass):
 # Items ====
 
 
-def tensor_tspec() -> ItemTSpec:
+def tensor_tspec() -> TensorTSpec:
     "Any tensor."
 
-    return ItemTSpec()
+    return TensorTSpec()
 
 
-def float_tensor_tspec() -> ItemTSpec:
+def float_tensor_tspec() -> TSpec:
     "A float tensor."
 
-    return ItemTSpec(refine=Refines.of(DTypeRefine(family="float")))
+    return TensorTSpec() & DTypeTSpec("float")
 
 
-def int_tensor_tspec() -> ItemTSpec:
+def int_tensor_tspec() -> TSpec:
     "An int tensor."
 
-    return ItemTSpec(refine=Refines.of(DTypeRefine(family="int")))
+    return TensorTSpec() & DTypeTSpec("int")
 
 
-def int_range_tspec(low: int, high: int) -> ItemTSpec:
+def int_range_tspec(low: int, high: int) -> TSpec:
     "An int tensor, values in `[low, high]`, e.g. a class id."
 
-    return ItemTSpec(
-        refine=Refines.of(DTypeRefine(family="int"), RangeRefine(low=low, high=high))
-    )
+    return int_tensor_tspec() & RangeTSpec(low, high)
 
 
-def float_range_tspec(low: float, high: float) -> ItemTSpec:
+def float_range_tspec(low: float, high: float) -> TSpec:
     "A float tensor, values in `[low, high]`, e.g. pixels."
 
-    return ItemTSpec(
-        refine=Refines.of(DTypeRefine(family="float"), RangeRefine(low=low, high=high))
-    )
+    return float_tensor_tspec() & RangeTSpec(low, high)
 
 
 def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
@@ -119,14 +113,13 @@ def pair_tspec(input: TSpec, target: TSpec) -> TDictTSpec:
 def seq(
     inner: TSpec, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
 ) -> SeqTSpec:
-    refine = Refines.of(LengthRefine(length=length)) if length != -1 else Refines()
-    return SeqTSpec(inner, ordering=ordering, refine=refine)
+    return SeqTSpec(inner, length, ordering=ordering)
 
 
-def sized_tspec(*shape: int, inner: ItemTSpec = ItemTSpec()) -> SeqTSpec | ItemTSpec:
+def sized_tspec(*shape: int, inner: TSpec = TensorTSpec()) -> TSpec:
     "Nested sized seqs of `shape`, ending with the item `inner`."
 
-    tspec: SeqTSpec | ItemTSpec = inner
+    tspec = inner
 
     for length in reversed(shape):
         tspec = seq(tspec, length=length)
@@ -141,5 +134,4 @@ def padded_set_tspec(inner: TSpec, size: int = -1) -> SetTSpec:
     Empty slots are marked by the producer, e.g. a "no object" class.
     """
 
-    refine = Refines.of(LengthRefine(length=size)) if size != -1 else Refines()
-    return SetTSpec(inner, refine=refine)
+    return SetTSpec(inner, size)
