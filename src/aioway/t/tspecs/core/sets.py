@@ -23,7 +23,8 @@ class SetTSpec(TSpec[TSet]):
 
     def is_in(self, obj: TSet, /) -> bool:
         return (
-            isinstance(obj, TSet)
+            True
+            and isinstance(obj, TSet)
             and self.length in (-1, len(obj))
             and all(self.inner.is_in(item) for item in obj)
         )
