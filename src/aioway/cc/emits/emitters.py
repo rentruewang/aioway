@@ -13,11 +13,23 @@ from aioway.t import DTypeTSpec, NotTSpec, OrTSpec, TSpec, cnf
 
 __all__ = [
     "Emit",
+    "EmitKey",
     "emit",
     "emitter_function",
 ]
 
 type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
+
+
+class EmitKey(typing.NamedTuple):
+    """
+    The parts the inputs must have, more is fine.
+    Dtypes must be equal, others (shape, range) must be there, with any value.
+    """
+
+    observ: TSpec
+    action: TSpec
+
 
 type _Parts = frozenset[tuple[str, TSpec | type[TSpec]]]
 "What the observation and the action have, see `_parts`."
@@ -56,11 +68,8 @@ class Emit(_EmitterDclsMixin, abc.ABC):
 
     @property
     @abc.abstractmethod
-    def key(self) -> tuple[TSpec, TSpec]:
-        """
-        The parts that `observ` and `action` must have, more is fine.
-        Dtypes must be equal, others (shape, range) must be there, with any value.
-        """
+    def key(self) -> EmitKey:
+        "What the inputs must have."
 
         raise NotImplementedError
 
@@ -115,8 +124,8 @@ class _FuncEmit(Emit):
     "What the action must have."
 
     @property
-    def key(self) -> tuple[TSpec, TSpec]:
-        return self.observ, self.action
+    def key(self) -> EmitKey:
+        return EmitKey(self.observ, self.action)
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         return self.function(observ, action)

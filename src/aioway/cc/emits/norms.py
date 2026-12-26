@@ -10,7 +10,7 @@ from aioway.ops import Op, ThunkOp, wrap_nn_op
 from aioway.t import TSpec, float_tensor_tspec, shape_of, shape_tspec
 
 from ._utils import observ_op
-from .emitters import Emit, emitter_function
+from .emitters import Emit, EmitKey, emitter_function
 
 __all__ = ["NormEmit", "NormType", "layer_norm_emit"]
 
@@ -25,10 +25,10 @@ class NormEmit(Emit):
     "Non channel dims: 1d, 2d or 3d norm, a rule each."
 
     @property
-    def key(self) -> tuple[TSpec, TSpec]:
-        return (
-            float_tensor_tspec() & shape_tspec(),
-            float_tensor_tspec() & shape_tspec(),
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec() & shape_tspec(),
+            action=float_tensor_tspec() & shape_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:

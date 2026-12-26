@@ -14,7 +14,7 @@ from aioway.t import (
 )
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit, emitter_function
+from .emitters import Emit, EmitKey, emitter_function
 
 __all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 
@@ -46,8 +46,11 @@ class ClfLogitHeadEmit(Emit):
     "Emits a regression model."
 
     @property
-    def key(self) -> tuple[TSpec, TSpec]:
-        return float_tensor_tspec() & shape_tspec(), int_tensor_tspec() & range_tspec()
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec() & shape_tspec(),
+            action=int_tensor_tspec() & range_tspec(),
+        )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         if (rng := range_of(action)) is None:
@@ -95,10 +98,10 @@ class MlpEmit(_MlpEmit):
     """
 
     @property
-    def key(self) -> tuple[TSpec, TSpec]:
-        return (
-            float_tensor_tspec() & shape_tspec(),
-            float_tensor_tspec() & shape_tspec(),
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec() & shape_tspec(),
+            action=float_tensor_tspec() & shape_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:

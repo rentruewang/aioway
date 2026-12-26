@@ -19,7 +19,7 @@ from aioway.t import (
 )
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit
+from .emitters import Emit, EmitKey
 
 __all__ = ["ImageRegressorEmit"]
 
@@ -48,10 +48,10 @@ class ImageRegressorEmit(Emit):
         return self._size
 
     @property
-    def key(self) -> tuple[TSpec, TSpec]:
-        return (
-            float_tensor_tspec() & shape_tspec() & range_tspec(),
-            float_tensor_tspec() & shape_tspec(),
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec() & shape_tspec() & range_tspec(),
+            action=float_tensor_tspec() & shape_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
