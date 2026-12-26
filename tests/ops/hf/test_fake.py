@@ -18,7 +18,7 @@ from aioway.ops import (
     hf_gen_thunk,
     value_thunk,
 )
-from aioway.t import all_fake, fields_of
+from aioway.t import all_fake
 
 
 def test_all_heads(heads):
@@ -104,9 +104,9 @@ def test_fake_forward_detr(timm, inputs):
 )
 def test_vlm_pixels(pixels: torch.Tensor, ok: bool):
     config = CONFIG_MAPPING["llava"]()
-    fields = fields_of(HEAD_RULES[T.AutoModelForImageTextToText](config).input)
-    assert fields is not None
-    pixel_values = fields["pixel_values"]
+    pixel_values = HEAD_RULES[T.AutoModelForImageTextToText](config).input.fields[
+        "pixel_values"
+    ]
     assert (pixels in pixel_values) == ok
 
 

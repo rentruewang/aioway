@@ -17,7 +17,7 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING
 
 from aioway._utils import DictRuleList, seq_rule_list, type_rule_list
 from aioway.ops import Autos, hf_fake_mode, hf_faten_rules
-from aioway.t import device_mode, fake_mode, fields_of, route_faten_mode
+from aioway.t import device_mode, fake_mode, route_faten_mode
 
 B, L = 2, 8
 "Batch size, sequence length of the fake inputs."
@@ -367,7 +367,7 @@ def _inputs(autos: Autos, config) -> dict:
         "input_features": lambda: torch.rand(B, 100, _cfg(config, "num_mel_bins", 80)),
         "past_values": lambda: torch.rand(B, 64),
     }
-    return {k: common[k]() for k in fields_of(autos.sign(config).input) or ()}
+    return {k: common[k]() for k in autos.sign(config).input.fields}
 
 
 @pytest.fixture
