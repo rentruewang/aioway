@@ -4,7 +4,7 @@ import torch
 from torch.utils import data as du
 
 from aioway.io import DatasetIdxDset, IdxComposedDset, InputTargetDset
-from aioway.t import float_list_tspec, int_range_item_tspec, tdict_tspec
+from aioway.t import float_list_tspec, int_range_tspec, tdict_tspec
 
 
 def _dset(tspec, *shape: int) -> DatasetIdxDset:
@@ -25,9 +25,7 @@ def test_composed_tspec():
 
 
 def test_input_target_tspec():
-    dset = InputTargetDset(
-        _dset(float_list_tspec(3), 3), _dset(int_range_item_tspec(0, 9))
-    )
+    dset = InputTargetDset(_dset(float_list_tspec(3), 3), _dset(int_range_tspec(0, 9)))
     assert dset.__tspec__ == tdict_tspec(
-        {"input": float_list_tspec(3), "target": int_range_item_tspec(0, 9)}
+        {"input": float_list_tspec(3), "target": int_range_tspec(0, 9)}
     )

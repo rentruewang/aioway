@@ -11,7 +11,7 @@ from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
 from aioway.ops import Thunk, ThunkOp, call_thunk, func_input_thunk, tuple_gather_thunk
-from aioway.t import NotNullTSpec
+from aioway.t import not_null_tspec
 
 
 class _Tensors(IdxDset):
@@ -31,11 +31,11 @@ class _Tensors(IdxDset):
 
     @property
     def __tspec__(self):
-        return NotNullTSpec()
+        return not_null_tspec()
 
 
 def _inp(name: str) -> Thunk:
-    return func_input_thunk(Param(name), NotNullTSpec())
+    return func_input_thunk(Param(name), not_null_tspec())
 
 
 @pytest.fixture
@@ -137,5 +137,5 @@ class TestMaterialize:
 
 
 def test_tspec_is_returns():
-    func = ThunkOp(_inp("a"), "a", returns=NotNullTSpec())
-    assert op_cmd(func)(_arange(3)).__tspec__ == NotNullTSpec()
+    func = ThunkOp(_inp("a"), "a", returns=not_null_tspec())
+    assert op_cmd(func)(_arange(3)).__tspec__ == not_null_tspec()

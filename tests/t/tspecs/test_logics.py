@@ -11,7 +11,9 @@ from aioway.t import (
     TreeTSpec,
     UnitTSpec,
     cnf,
+    equivalent,
     extract,
+    implies,
     int_range_tspec,
 )
 
@@ -99,6 +101,23 @@ def test_cnf(tspec, want):
 
 
 @pytest.mark.parametrize(
+    "left, right, want",
+    [
+        (A & (B & C), (A & B) & C, True),
+        (A & (B | C), (A & B) | (A & C), True),
+        (A | (B & C), (A | B) & (A | C), True),
+        (~(A & B), ~A | ~B, True),
+        (A & (A | B), A, True),
+        (A & B, A, False),
+        (A & B, A | B, False),
+        (A & B, B & A, False),  # Ordered, see `equivalent`.
+    ],
+)
+def test_cnf_eq(left, right, want):
+    assert (cnf(left) == cnf(right)) == want
+
+
+@pytest.mark.parametrize(
     "tspec, want",
     [
         (B, B),
@@ -110,3 +129,23 @@ def test_cnf(tspec, want):
 )
 def test_extract(tspec, want):
     assert extract(tspec, NotNullTSpec) == want
+
+
+@pytest.mark.parametrize(
+    "tspec, needs, want",
+    [
+        (A & B, A, True),
+        (A, A & B, False),
+        (A, A | B, True),
+        (A | B, A, False),
+        (A & B, B & A, True),
+        (A | B, B | A, True),
+    ],
+)
+def test_implies(tspec, needs, want):
+    assert implies(tspec, needs) == want
+
+
+def test_equivalent():
+    assert equivalent(A & (B | C), (C | B) & A)
+    assert not equivalent(A & B, A)

@@ -3,13 +3,12 @@
 import abc
 import contextlib as ctxl
 import dataclasses as dcls
-import functools
 import typing
 from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
 from aioway.ops import Op
-from aioway.t import OrTSpec, TSpec, cnf
+from aioway.t import TSpec, implies
 
 __all__ = ["Emit", "EmitKey", "emit"]
 
@@ -23,7 +22,7 @@ class EmitKey(typing.NamedTuple):
     action: TSpec
 
     def matches(self, observ: TSpec, action: TSpec, /) -> bool:
-        return _implies(observ, self.observ) and _implies(action, self.action)
+        return implies(observ, self.observ) and implies(action, self.action)
 
     def register(self, function: _EmitLike, /) -> Emit:
         "The decorator to wrap a function as an `Emit`, with this as its `key`."
@@ -116,21 +115,3 @@ class _FuncEmit(Emit):
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         return self.function(observ, action)
-
-
-def _implies(tspec: TSpec, needs: TSpec, /) -> bool:
-    "Every clause of `needs` has a clause of `tspec` that is a subset, e.g. `a & b` implies `a | c`."
-
-    return all(
-        any(clause <= need for clause in _clauses(tspec)) for need in _clauses(needs)
-    )
-
-
-@functools.lru_cache
-def _clauses(tspec: TSpec, /) -> tuple[frozenset[TSpec], ...]:
-    "The `cnf`, each `|` as a set, e.g. `a & (b | c)` -> `({a}, {b, c})`."
-
-    return tuple(
-        frozenset(part.tspecs if isinstance(part, OrTSpec) else (part,))
-        for part in cnf(tspec)
-    )

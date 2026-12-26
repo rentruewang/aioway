@@ -7,7 +7,7 @@ import typing
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec, float_tensor_tspec, shape_of
+from aioway.t import TSpec, equivalent, float_tensor_tspec, shape_of
 
 from ._utils import observ_op
 from .emitters import Emit, EmitKey
@@ -32,7 +32,7 @@ class NormEmit(Emit):
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        if observ != action:
+        if not equivalent(observ, action):
             return NotImplemented
 
         shape = shape_of(observ)
@@ -52,7 +52,7 @@ class NormEmit(Emit):
     action=float_tensor_tspec(),
 ).register
 def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
-    if observ != action:
+    if not equivalent(observ, action):
         return NotImplemented
 
     shape = shape_of(observ)

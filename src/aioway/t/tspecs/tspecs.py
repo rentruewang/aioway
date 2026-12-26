@@ -16,6 +16,8 @@ __all__ = [
     "NotNullTSpec",
     "UnitTSpec",
     "AnyTSpec",
+    "any_tspec",
+    "not_null_tspec",
 ]
 
 
@@ -124,3 +126,18 @@ def _flatten(cls: type[AndTSpec | OrTSpec], tspec: typing.Any) -> tuple[TSpec, .
         return (tspec,)
 
     return tuple(part for d in tspec.tspecs for part in _flatten(cls, d))
+
+
+# Constructors ====
+
+
+def any_tspec() -> AnyTSpec:
+    "Any value."
+
+    return AnyTSpec()
+
+
+def not_null_tspec() -> NotNullTSpec:
+    "Any tensor container, no `None`s."
+
+    return NotNullTSpec()

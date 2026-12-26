@@ -7,7 +7,7 @@ from torch import testing as tt
 
 from aioway.cmds import dedup
 from aioway.io import IdxDset
-from aioway.t import NotNullTSpec
+from aioway.t import not_null_tspec
 
 
 class _Rows(IdxDset):
@@ -27,7 +27,7 @@ class _Rows(IdxDset):
 
     @property
     def __tspec__(self):
-        return NotNullTSpec()
+        return not_null_tspec()
 
 
 @pytest.fixture

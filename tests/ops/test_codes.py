@@ -18,13 +18,13 @@ from aioway.ops import (
     step_thunk,
     train_step_thunk,
 )
-from aioway.t import NotNullTSpec
+from aioway.t import not_null_tspec
 
 
 def _effects():
     net = nn.Linear(2, 1)
     opt = optim.SGD(net.parameters(), lr=0.1)
-    loss = call_thunk(torch.sum, (func_input_thunk(Param("x"), NotNullTSpec()),), {})
+    loss = call_thunk(torch.sum, (func_input_thunk(Param("x"), not_null_tspec()),), {})
     backward = backward_thunk(loss)
     return loss, [
         backward,
@@ -44,7 +44,7 @@ def test_effect_renders(members, idx):
 
 
 def test_dict_gather_renders():
-    ins = {k: func_input_thunk(Param(k), NotNullTSpec()) for k in "ab"}
+    ins = {k: func_input_thunk(Param(k), not_null_tspec()) for k in "ab"}
     func = ThunkOp(dict_gather_thunk(**ins))
     assert "return frozendict(a=a, b=b)" in str(func)
 

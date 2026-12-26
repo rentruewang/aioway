@@ -8,7 +8,7 @@ from collections import abc as cabc
 import tensordict as td
 from torch import nn
 
-from aioway.t import NotNullTSpec, TSpec, tdict_tspec
+from aioway.t import TSpec, not_null_tspec, tdict_tspec
 
 from .ariths import CountMetric, MaxMetric, MeanMetric, MinMetric, StdMetric
 from .metrics import Metric
@@ -47,7 +47,7 @@ class ColStatMetric(Metric[typing.Any, td.TensorDict]):
 
     @typing.override
     def _input_tspec(self) -> TSpec:
-        return NotNullTSpec()
+        return not_null_tspec()
 
     @typing.override
     def _output_tspec(self) -> TSpec[td.TensorDict]:

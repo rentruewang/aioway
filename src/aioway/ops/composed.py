@@ -13,7 +13,7 @@ from aioway._signs import (
     tspec_param,
     tspec_sign,
 )
-from aioway.t import AnyTSpec, NotNullTSpec, TSpec
+from aioway.t import TSpec, any_tspec, not_null_tspec
 
 from .execs import OpExec, executor, set_executor
 from .ops import Op, Thunk, value_thunk
@@ -55,7 +55,7 @@ class ThunkOp(Op):
         self._output = output
         self._name = name
         self._thunk_ops = nn.ModuleList(t.op for t in output.post_order())
-        self.returns = AnyTSpec() if returns is None else returns
+        self.returns = any_tspec() if returns is None else returns
         "The return tspec, checked on call."
 
         # Compute signature, may also raise errors.
@@ -224,7 +224,7 @@ class FuncInputOp[T = typing.Any](Op[T]):
     def __init__(self, param: Param, tspec: TSpec | None = None) -> None:
         super().__init__()
         self.param = param
-        self.tspec = NotNullTSpec() if tspec is None else tspec
+        self.tspec = not_null_tspec() if tspec is None else tspec
 
     @typing.override
     def forward(self) -> T:
