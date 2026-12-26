@@ -6,9 +6,25 @@ import typing
 
 from aioway.t.attrs import DTypeFamily, Shape
 
-from .core import DTypeTSpec, KindTSpec, RangeTSpec, SeqTSpec, TSpec, extract
+from .core import (
+    DTypeTSpec,
+    KindTSpec,
+    LowerTSpec,
+    SeqTSpec,
+    TSpec,
+    UpperTSpec,
+    extract,
+)
 
-__all__ = ["Accessor", "leaf_of", "family_of", "range_of", "shape_of"]
+__all__ = [
+    "Accessor",
+    "leaf_of",
+    "family_of",
+    "lower_of",
+    "upper_of",
+    "range_of",
+    "shape_of",
+]
 
 
 @typing.runtime_checkable
@@ -34,10 +50,26 @@ def family_of(tspec: TSpec, /) -> DTypeFamily | None:
     return dtype.family if dtype is not None else None
 
 
-def range_of(tspec: TSpec, /) -> RangeTSpec | None:
-    "The value range of the leaf, `None` if unknown."
+def lower_of(tspec: TSpec, /) -> float | None:
+    "The lowest value of the leaf, `None` if unknown."
 
-    return extract(leaf_of(tspec), RangeTSpec)
+    lower = extract(leaf_of(tspec), LowerTSpec)
+    return lower.low if lower is not None else None
+
+
+def upper_of(tspec: TSpec, /) -> float | None:
+    "The highest value of the leaf, `None` if unknown."
+
+    upper = extract(leaf_of(tspec), UpperTSpec)
+    return upper.high if upper is not None else None
+
+
+def range_of(tspec: TSpec, /) -> tuple[float, float] | None:
+    "The `(low, high)` of the leaf, `None` if either is unknown."
+
+    low = lower_of(tspec)
+    high = upper_of(tspec)
+    return None if low is None or high is None else (low, high)
 
 
 def shape_of(tspec: TSpec, /) -> Shape | None:

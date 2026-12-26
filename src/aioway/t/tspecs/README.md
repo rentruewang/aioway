@@ -25,8 +25,8 @@ So a part shared by both sides of an `|` is found too.
 ## Composition
 
 Each contract or tag is its own `TSpec`, chained with `&`.
-E.g. `int_range_tspec(0, 9)` is `TensorTSpec() & DTypeTSpec("int") & RangeTSpec(0, 9)`.
+E.g. `int_range_tspec(0, 9)` is `TensorTSpec() & DTypeTSpec("int") & LowerTSpec(0) & UpperTSpec(9)`.
 
 To add one, subclass `TSpec`: `is_in` checks the value for a contract, and returns `True` for a tag.
 
-To get one back, use `extract(tspec, RangeTSpec)`, or an accessor (`accessors.py`), e.g. `range_of(tspec)`.
+To get one back, use `extract(tspec, LowerTSpec)`, or an accessor (`accessors.py`), e.g. `lower_of(tspec)`.

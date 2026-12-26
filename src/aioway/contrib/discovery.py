@@ -8,15 +8,13 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
-from aioway.cc.emits import float_list_tspec, int_list_tspec
 from aioway.t import (
     TSpec,
-    float_tensor_tspec,
-    int_tensor_tspec,
-    parse_attr,
+    dtype_tspec,
     sized_tspec,
     tcol_to_tdict,
     tdict_tspec,
+    tensor_tspec,
 )
 
 __all__ = ["batch_tspec", "iter_tspec", "tspec_of_tensor"]
@@ -53,50 +51,10 @@ def iter_tspec(stream: cabc.Iterable[typing.Any], /) -> TSpec:
 
 def tspec_of_tensor(tensor: torch.Tensor, /) -> TSpec:
     """
-    The tspec of a batched tensor, `[B, ...]`, by the first rule that matches.
+    The tspec of a batched tensor, `[B, ...]`: its shape and dtype.
 
     Ranges are not discovered, as they would differ batch by batch.
     """
 
-    for rule in _TENSOR_RULES:
-        if (tspec := rule(tensor)) is not NotImplemented:
-            return tspec
-
-    return sized_tspec(*tensor.shape[1:])
-
-
-def _float_item(tensor: torch.Tensor) -> TSpec:
-    if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "float":
-        return float_tensor_tspec()
-
-    return NotImplemented
-
-
-def _float_list(tensor: torch.Tensor) -> TSpec:
-    if tensor.ndim > 1 and parse_attr(tensor).dtype.family == "float":
-        return float_list_tspec(*tensor.shape[1:])
-
-    return NotImplemented
-
-
-def _int_item(tensor: torch.Tensor) -> TSpec:
-    if tensor.ndim == 1 and parse_attr(tensor).dtype.family == "int":
-        return int_tensor_tspec()
-
-    return NotImplemented
-
-
-def _int_list(tensor: torch.Tensor) -> TSpec:
-    if tensor.ndim > 1 and parse_attr(tensor).dtype.family == "int":
-        return int_list_tspec(*tensor.shape[1:])
-
-    return NotImplemented
-
-
-_TENSOR_RULES: list[cabc.Callable[[torch.Tensor], TSpec]] = [
-    _float_item,
-    _float_list,
-    _int_item,
-    _int_list,
-]
-"The rules for `tspec_of_tensor`, tried in order, the first match wins."
+    item = tensor_tspec() & dtype_tspec(tensor.dtype)
+    return sized_tspec(*tensor.shape[1:], inner=item)

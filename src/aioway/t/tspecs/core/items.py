@@ -22,7 +22,8 @@ from .tspecs import InvalidValueForTSpec, KindTSpec, TSpec
 __all__ = [
     "DTypeTSpec",
     "GradTSpec",
-    "RangeTSpec",
+    "LowerTSpec",
+    "UpperTSpec",
     "TensorTSpec",
     "FieldsTSpec",
     "TClassTSpec",
@@ -54,16 +55,22 @@ class GradTSpec(TSpec[torch.Tensor]):
         )
 
 
-class RangeTSpec(TSpec[torch.Tensor]):
-    "A tensor whose values are in `[low, high]`."
+class LowerTSpec(TSpec[torch.Tensor]):
+    "A tensor whose values are `>= low`."
 
     low: float
+
+    def is_in(self, obj: torch.Tensor, /) -> bool:
+        return isinstance(obj, torch.Tensor) and bool((obj >= self.low).all())
+
+
+class UpperTSpec(TSpec[torch.Tensor]):
+    "A tensor whose values are `<= high`."
+
     high: float
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
-        return isinstance(obj, torch.Tensor) and bool(
-            ((obj >= self.low) & (obj <= self.high)).all()
-        )
+        return isinstance(obj, torch.Tensor) and bool((obj <= self.high).all())
 
 
 class TensorTSpec(KindTSpec[torch.Tensor]):

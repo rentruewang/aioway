@@ -6,7 +6,7 @@ import torch
 from aioway.t import (
     AxisOrdering,
     DTypeTSpec,
-    RangeTSpec,
+    LowerTSpec,
     SeqTSpec,
     SetTSpec,
     TDictTSpec,
@@ -14,6 +14,7 @@ from aioway.t import (
     TNode,
     TreeTSpec,
     TSet,
+    UpperTSpec,
 )
 
 T, S, P = AxisOrdering.TEMPORAL, AxisOrdering.SPATIAL, AxisOrdering.PLAIN
@@ -51,8 +52,13 @@ class TestItem:
         assert torch.zeros(2) in FLOAT
         assert torch.zeros(2) not in INT
 
-    def test_range(self):
-        d = INT & RangeTSpec(0, 9)
+    def test_lower(self):
+        d = INT & LowerTSpec(0)
+        assert torch.tensor([0, 9]) in d
+        assert torch.tensor([-1]) not in d
+
+    def test_upper(self):
+        d = INT & UpperTSpec(9)
         assert torch.tensor([0, 9]) in d
         assert torch.tensor([10]) not in d
 
