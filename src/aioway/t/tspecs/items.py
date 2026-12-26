@@ -14,9 +14,8 @@ import tensordict as td
 import torch
 
 from aioway.t._utils import tcol_to_tdict
-from aioway.t.attrs import DTypeFamily, parse_attr
+from aioway.t.attrs import DType, DTypeFamily, DTypeLike, parse_attr
 
-from .extends import Fields, TypeReq
 from .tspecs import InvalidValueForTSpec, TSpec
 
 __all__ = [
@@ -28,6 +27,14 @@ __all__ = [
     "FieldsTSpec",
     "TClassTSpec",
     "TDictTSpec",
+    "tensor_tspec",
+    "dtype_tspec",
+    "float_tensor_tspec",
+    "int_tensor_tspec",
+    "range_tspec",
+    "int_range_tspec",
+    "float_range_tspec",
+    "tdict_tspec",
 ]
 
 
@@ -83,16 +90,16 @@ class TensorTSpec(TSpec[torch.Tensor]):
 class FieldsTSpec[T](TSpec[T]):
     "Shared by struct and dict: these fields, each in its tspec."
 
-    fields: Fields = Fields()
+    fields: frozendict[str, TSpec] = frozendict()
 
     def is_in(self, obj: T, /) -> bool:
         try:
-            fields = {key: self._field(obj, key) for key in self.fields.items}
+            fields = {key: self._field(obj, key) for key in self.fields}
         except InvalidValueForTSpec:
             return False
 
         return all(
-            tspec.is_in(fields[key]) for key, tspec in self.fields.items.items()
+            tspec.is_in(fields[key]) for key, tspec in self.fields.items()
         ) and super().is_in(obj)
 
     def _field(self, obj: T, key: str, /):
@@ -102,10 +109,10 @@ class FieldsTSpec[T](TSpec[T]):
 class TClassTSpec(FieldsTSpec[td.TensorClass]):
     "A tensorclass `cls`, fields fixed by `cls`. Only compares to structs."
 
-    cls: TypeReq = dcls.field(kw_only=True)
+    cls: type = dcls.field(kw_only=True)
 
     def is_in(self, obj: td.TensorClass, /) -> bool:
-        return isinstance(obj, self.cls.cls) and super().is_in(obj)
+        return isinstance(obj, self.cls) and super().is_in(obj)
 
     def _field(self, obj: td.TensorClass, key: str, /):
         return getattr(obj, key)
@@ -116,7 +123,7 @@ class TDictTSpec(FieldsTSpec[td.TensorDictBase]):
 
     @classmethod
     def from_mapping(cls, fields: cabc.Mapping[str, TSpec], /) -> typing.Self:
-        return cls(Fields(frozendict(fields)))
+        return cls(frozendict(fields))
 
     def _field(self, obj: td.TensorDictBase, key: str, /):
         try:
@@ -128,3 +135,54 @@ class TDictTSpec(FieldsTSpec[td.TensorDictBase]):
             raise InvalidValueForTSpec(f"missing key {key!r}")
 
         return obj[key]
+
+
+# Constructors ====
+
+
+def tensor_tspec() -> TensorTSpec:
+    "Any tensor."
+
+    return TensorTSpec()
+
+
+def dtype_tspec(dtype: DTypeLike, /) -> DTypeTSpec:
+    "The family of `dtype`, e.g. `torch.float32` is `float`."
+
+    return DTypeTSpec(DType.parse(dtype).family)
+
+
+def float_tensor_tspec() -> TSpec:
+    "A float tensor."
+
+    return TensorTSpec() & DTypeTSpec("float")
+
+
+def int_tensor_tspec() -> TSpec:
+    "An int tensor."
+
+    return TensorTSpec() & DTypeTSpec("int")
+
+
+def range_tspec(low: float, high: float) -> TSpec:
+    "Values in `[low, high]`, of any dtype."
+
+    return LowerTSpec(low) & UpperTSpec(high)
+
+
+def int_range_tspec(low: int, high: int) -> TSpec:
+    "An int tensor, values in `[low, high]`, e.g. a class id."
+
+    return int_tensor_tspec() & range_tspec(low, high)
+
+
+def float_range_tspec(low: float, high: float) -> TSpec:
+    "A float tensor, values in `[low, high]`, e.g. pixels."
+
+    return float_tensor_tspec() & range_tspec(low, high)
+
+
+def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
+    "A tensordict with these fields, other fields allowed."
+
+    return TDictTSpec.from_mapping(fields)

@@ -6,19 +6,10 @@ import typing
 
 from aioway.t.attrs import DTypeFamily, Shape, ShapeGlob
 
-from .core import (
-    AxesTSpec,
-    AxisOrdering,
-    DTypeTSpec,
-    LowerTSpec,
-    OrTSpec,
-    ShapeTSpec,
-    TensorTSpec,
-    TSpec,
-    UpperTSpec,
-    cnf,
-    extract,
-)
+from .items import DTypeTSpec, LowerTSpec, TensorTSpec, UpperTSpec
+from .logics import OrTSpec, cnf, extract
+from .seqs import AxesTSpec, AxisOrdering, ShapeTSpec
+from .tspecs import TSpec
 
 __all__ = [
     "Accessor",

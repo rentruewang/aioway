@@ -75,7 +75,7 @@ class HfFwdOp(Op):
 
         # The dict compatible output, prevalent in HF.
         level, st = self.sig.inner_most_tspec_level()
-        fields = {k: out[k] for k in st.fields.items}
+        fields = {k: out[k] for k in st.fields}
         first = next(iter(fields.values()))
         return td.TensorDict(fields, batch_size=first.shape[: 1 + level])
 

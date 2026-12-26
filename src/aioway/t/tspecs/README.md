@@ -7,6 +7,30 @@ Check `TSpec` class doc.
 - Contracts: Value constraints.
 - Tags: Provide info to the values.
 
+## Example
+
+```python
+import torch
+
+from aioway.t import family_of, float_range_tspec, range_of, shape_of, sized_tspec
+
+# 3 floats in `[0, 1]` per example.
+tspec = sized_tspec(3, inner=float_range_tspec(0, 1))
+
+# Check values. Dims in front are batch.
+assert torch.rand(8, 3) in tspec
+assert torch.rand(8, 4) not in tspec
+
+# Read it back.
+assert shape_of(tspec) == (3,)
+assert family_of(tspec) == "float"
+assert range_of(tspec) == (0, 1)
+
+# Combine.
+either = tspec | sized_tspec(4)
+assert torch.rand(8, 4) in either
+```
+
 ## Enforcement
 
 `Op`s do not check tspecs: they are optional, and mostly unused, so the checks are removed for now.
