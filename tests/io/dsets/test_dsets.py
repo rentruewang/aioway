@@ -3,9 +3,8 @@
 import torch
 from torch.utils import data as du
 
-from aioway.cc.emits import float_list_tspec, int_range_item_tspec
 from aioway.io import DatasetIdxDset, IdxComposedDset, InputTargetDset
-from aioway.t import tdict_tspec
+from aioway.t import float_list_tspec, int_range_item_tspec, tdict_tspec
 
 
 def _dset(tspec, *shape: int) -> DatasetIdxDset:

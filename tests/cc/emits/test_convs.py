@@ -2,12 +2,8 @@
 
 import torch
 
-from aioway.cc.emits import (
-    ImageRegressorEmit,
-    float_list_tspec,
-    float_range_list_tspec,
-)
-from aioway.t import all_fake
+from aioway.cc.emits import ImageRegressorEmit
+from aioway.t import all_fake, float_list_tspec, float_range_list_tspec
 
 
 def test_emit_in_fake_mode(fake_mode_on):

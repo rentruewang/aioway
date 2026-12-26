@@ -6,9 +6,8 @@ import tensordict as td
 from torchvision import datasets as tvdsets
 from torchvision.transforms import v2 as tvt
 
-from aioway.cc.emits import float_range_list_tspec, int_range_item_tspec
 from aioway.io import InputTarget, InputTargetLikeDset
-from aioway.t import TSpec
+from aioway.t import TSpec, float_range_list_tspec, int_range_item_tspec
 
 __all__ = ["MnistDataset"]
 
