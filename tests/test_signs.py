@@ -26,7 +26,7 @@ from aioway._signs import (
 )
 from aioway._signs.tspecs import TSpecBndArgs, tspec_param, tspec_sign
 from aioway.ops import nn_forward_sign
-from aioway.t import AnyTSpec, tensor_tspec
+from aioway.t import any_tspec, tensor_tspec
 
 
 def _add_i(a: int, b: int) -> int:
@@ -411,7 +411,7 @@ class TestParam:
 
 def test_kinds():
     # `Any`: the wrong kinds are caught by the type check, here by the run time check.
-    dom: typing.Any = AnyTSpec()
+    dom: typing.Any = any_tspec()
     typ: typing.Any = int
 
     assert Param("x", annotation=typ).annotation is int
@@ -424,7 +424,7 @@ def test_kinds():
 
 
 def test_tspec_inspect():
-    any_, tensor = AnyTSpec(), tensor_tspec()
+    any_, tensor = any_tspec(), tensor_tspec()
 
     param = tspec_param("x", annotation=any_)
     assert param.to_inspect().annotation is inspect.Parameter.empty

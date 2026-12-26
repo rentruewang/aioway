@@ -3,10 +3,12 @@
 "Accessors: each reads 1 contract or tag of a tspec."
 
 import typing
+from collections import abc as cabc
 
 from aioway.t.attrs import DTypeFamily, Shape, ShapeGlob
 
-from .items import DTypeTSpec, LowerTSpec, TensorTSpec, UpperTSpec
+from .collections import DictTSpec
+from .items import DTypeTSpec, FieldsTSpec, LowerTSpec, TensorTSpec, UpperTSpec
 from .logics import OrTSpec, cnf, extract
 from .seqs import AxesTSpec, AxisOrdering, ShapeTSpec
 from .tspecs import TSpec
@@ -20,6 +22,8 @@ __all__ = [
     "shape_of",
     "ndim_of",
     "axes_of",
+    "fields_of",
+    "optional_of",
 ]
 
 
@@ -83,6 +87,23 @@ def axes_of(tspec: TSpec, /) -> tuple[AxisOrdering, ...] | None:
 
     axes = extract(tspec, AxesTSpec)
     return axes.orderings if axes is not None else None
+
+
+def fields_of(tspec: TSpec, /) -> cabc.Mapping[str, TSpec] | None:
+    "The tspec of each (required) field, `None` if it has no fields."
+
+    if (tcol := extract(tspec, FieldsTSpec)) is not None:
+        return tcol.fields
+
+    mapping = extract(tspec, DictTSpec)
+    return mapping.fields if mapping is not None else None
+
+
+def optional_of(tspec: TSpec, /) -> cabc.Mapping[str, TSpec] | None:
+    "The tspec of each optional field, `None` if it can't have any."
+
+    mapping = extract(tspec, DictTSpec)
+    return mapping.optional if mapping is not None else None
 
 
 def _shapes_differ(tspec: TSpec, /) -> bool:

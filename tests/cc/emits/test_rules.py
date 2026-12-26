@@ -20,7 +20,7 @@ from aioway.t import (
     float_range_list_tspec,
     float_range_tspec,
     image_tspec,
-    int_range_item_tspec,
+    int_range_tspec,
     int_tensor_tspec,
     range_tspec,
     seq,
@@ -31,7 +31,8 @@ from aioway.t import (
 VEC = float_list_tspec(4)
 OUT = float_list_tspec(2)
 IMG = float_range_list_tspec(0, 1, 3, 8, 8)
-CLS = int_range_item_tspec(0, 9)
+CLS = int_range_tspec(0, 9)
+UNIT = range_tspec(0, 1)
 CONV = ImageRegressorEmit([5], [3], [1])
 CLF = ClfLogitHeadEmit(linear_regression)
 OP = linear_regression(VEC, OUT)
@@ -43,6 +44,7 @@ OP = linear_regression(VEC, OUT)
         (linear_regression, VEC, OUT, (7, 4), (7, 2)),
         (MlpEmit([8]), VEC, OUT, (7, 4), (7, 2)),
         (layer_norm_emit, VEC, VEC, (7, 4), (7, 4)),
+        (layer_norm_emit, VEC & UNIT, UNIT & VEC, (7, 4), (7, 4)),
         (NormEmit("batch"), IMG, IMG, (7, 3, 8, 8), (7, 3, 8, 8)),
         (CONV, IMG, OUT, (7, 3, 8, 8), (7, 2)),
         (CLF, VEC, CLS, (7, 4), (7, 10)),

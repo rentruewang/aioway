@@ -2,6 +2,7 @@
 
 "Logic tspecs: `AndTSpec`, `OrTSpec`, `NotTSpec`, built with `&`, `|`, `~` on `TSpec`s."
 
+import functools
 import itertools
 import typing
 
@@ -9,7 +10,7 @@ from aioway.t.overrides import has_real
 
 from .tspecs import TSpec
 
-__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf", "extract"]
+__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf", "extract", "implies", "equivalent"]
 
 
 class AndTSpec(TSpec):
@@ -71,6 +72,30 @@ def extract[T: TSpec](tspec: TSpec, cls: type[T], /) -> T | None:
     "Extract from the `cnf` of `tspec`: the first part that is a `cls`, or `None`."
 
     return next((part for part in cnf(tspec) if isinstance(part, cls)), None)
+
+
+def implies(tspec: TSpec, needs: TSpec, /) -> bool:
+    "Every clause of `needs` has a clause of `tspec` that is a subset, e.g. `a & b` implies `a | c`."
+
+    return all(
+        any(clause <= need for clause in _clauses(tspec)) for need in _clauses(needs)
+    )
+
+
+def equivalent(left: TSpec, right: TSpec, /) -> bool:
+    "Both imply each other. Unlike `==`, `a & b` is equivalent to `b & a`."
+
+    return implies(left, right) and implies(right, left)
+
+
+@functools.lru_cache
+def _clauses(tspec: TSpec, /) -> tuple[frozenset[TSpec], ...]:
+    "The `cnf`, each `|` as a set, e.g. `a & (b | c)` -> `({a}, {b, c})`."
+
+    return tuple(
+        frozenset(part.tspecs if isinstance(part, OrTSpec) else (part,))
+        for part in cnf(tspec)
+    )
 
 
 def _maybe_unpack(*tspec: TSpec) -> TSpec:

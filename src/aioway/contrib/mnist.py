@@ -7,7 +7,7 @@ from torchvision import datasets as tvdsets
 from torchvision.transforms import v2 as tvt
 
 from aioway.io import InputTarget, InputTargetLikeDset
-from aioway.t import TSpec, float_range_list_tspec, int_range_item_tspec
+from aioway.t import TSpec, float_range_list_tspec, int_range_tspec
 
 __all__ = ["MnistDataset"]
 
@@ -35,7 +35,7 @@ class MnistDataset(InputTargetLikeDset):
 
     @property
     def target_tspec(self) -> TSpec:
-        return int_range_item_tspec(0, 9)
+        return int_range_tspec(0, 9)
 
     @property
     def collate_fn(self):

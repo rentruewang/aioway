@@ -4,6 +4,7 @@
 
 import dataclasses as dcls
 import typing
+from collections import abc as cabc
 
 import transformers as T
 
@@ -11,12 +12,11 @@ from aioway._utils import DictRuleList, type_rule_list
 from aioway.t import (
     AxisOrdering,
     DictTSpec,
-    TDictTSpec,
     TSpec,
     boxes_tspec,
     dict_tspec,
     dist_tspec,
-    extract,
+    fields_of,
     float_tensor_tspec,
     grid_tspec,
     image_tspec,
@@ -51,18 +51,18 @@ class HeadSignIO:
     "`seq` / `set` wrappers (1 list dim each) around a tdict: its keys = `ModelOutput` fields kept."
 
     def inner_most_tspec_level(self):
-        "List dims after batch, and the innermost tdict tspec."
+        "List dims after batch, and the fields of the innermost tdict tspec."
 
-        fields = extract(self.output, TDictTSpec)
+        fields = fields_of(self.output)
         assert fields is not None, self.output
         return _TSpecLevel(ndim_of(self.output), fields)
 
 
 class _TSpecLevel(typing.NamedTuple):
-    "How many list dims (`level`) are around the `tspec`."
+    "How many list dims (`level`) are around the `fields`."
 
     level: int
-    tspec: TDictTSpec
+    fields: cabc.Mapping[str, TSpec]
 
 
 # TSpec shorthands ====
