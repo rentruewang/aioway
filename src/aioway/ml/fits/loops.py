@@ -35,7 +35,7 @@ __all__ = ["Train", "Eval"]
 class Train:
     """
     One epoch of supervised training over a `Dset`.
-    The step is composed once as a `Function` (forward, loss, backward, step), then run per batch.
+    The step is composed once as a `Func` (forward, loss, backward, step), then run per batch.
 
     More epochs, validation and early stopping are for whoever calls it again.
     """

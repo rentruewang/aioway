@@ -13,7 +13,7 @@ __all__ = ["unroll_sequential"]
 
 def unroll_sequential(seq: nn.Sequential, /) -> Func:
     """
-    The `Function` of `seq`: a chain of layer `Thunk`s (by `wrap_nn`) on one input, `input`.
+    The `Func` of `seq`: a chain of layer `Thunk`s (by `wrap_nn`) on one input, `input`.
 
     Nested `nn.Sequential`s are unrolled too. Modules are shared with `seq`, not copied.
     """

@@ -35,17 +35,17 @@ class CodeRender(typing.Protocol):
 
 
 def render_op_func(func: Func, name: str = "forward") -> CodeRender:
-    "Render the `Function` as a python function."
+    "Render the `Func` as a python function."
     # No `modules`, there is no `self` in a plain function.
-    return _FunctionRenderer(func=func, vars=VarName(), members=None, name=name)()
+    return _FuncRenderer(func=func, vars=VarName(), members=None, name=name)()
 
 
 def render_op_module(func: Func, name: str = "Module") -> CodeRender:
-    "Render the `Function` as an `nn.Module` class."
+    "Render the `Func` as an `nn.Module` class."
     vars = VarName()
     modules = VarName()
 
-    forward = _FunctionRenderer(func=func, vars=vars, members=modules)()
+    forward = _FuncRenderer(func=func, vars=vars, members=modules)()
     return _ModuleRenderer(
         name=name, modules=list(modules.vars.values()), forward=forward
     )
@@ -136,9 +136,9 @@ class VarName:
 # The function renderer ====
 
 
-class _FunctionRenderer:
+class _FuncRenderer:
     """
-    Render the `Function` as a python function.
+    Render the `Func` as a python function.
 
     Tensors inside other objects (inputs or results) are named by their path,
     e.g. `tdict['a']`.

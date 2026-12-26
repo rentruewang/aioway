@@ -13,7 +13,7 @@ __all__ = ["observ_op", "linear_tree", "Activation"]
 
 
 def observ_op() -> Thunk[torch.Tensor]:
-    "The placeholder for the observation, the input of the emitted `Function`."
+    "The placeholder for the observation, the input of the emitted `Func`."
 
     return func_input_thunk(Param("observ"), float_tensor_tspec())
 

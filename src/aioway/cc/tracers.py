@@ -146,9 +146,9 @@ class OpHist:
     @property
     def exec(self) -> Func:
         """
-        The `Function` of the graph, with unproduced tensors as parameters.
+        The `Func` of the graph, with unproduced tensors as parameters.
 
-        Parameters are named `t0`, `t1`, ... in the order `Function` binds them
+        Parameters are named `t0`, `t1`, ... in the order `Func` binds them
         (post order from `output`), so names and positions always agree.
         """
 
