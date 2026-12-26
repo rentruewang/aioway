@@ -19,8 +19,6 @@ from aioway.t.attrs import DType, DTypeFamily, DTypeLike, parse_attr
 from .tspecs import InvalidValueForTSpec, TSpec
 
 __all__ = [
-    "Fields",
-    "TypeReq",
     "DTypeTSpec",
     "GradTSpec",
     "LowerTSpec",
@@ -38,24 +36,6 @@ __all__ = [
     "float_range_tspec",
     "tdict_tspec",
 ]
-
-
-@dcls.dataclass(frozen=True)
-class TypeReq:
-    "A Python class as a tspec field."
-
-    cls: type
-
-
-@dcls.dataclass(frozen=True)
-class Fields:
-    """
-    Named fields, each a `TSpec`.
-
-    This is needed because some types do not know the fields statically.
-    """
-
-    items: frozendict[str, typing.Any] = frozendict()
 
 
 class DTypeTSpec(TSpec[torch.Tensor]):
@@ -110,16 +90,16 @@ class TensorTSpec(TSpec[torch.Tensor]):
 class FieldsTSpec[T](TSpec[T]):
     "Shared by struct and dict: these fields, each in its tspec."
 
-    fields: Fields = Fields()
+    fields: frozendict[str, TSpec] = frozendict()
 
     def is_in(self, obj: T, /) -> bool:
         try:
-            fields = {key: self._field(obj, key) for key in self.fields.items}
+            fields = {key: self._field(obj, key) for key in self.fields}
         except InvalidValueForTSpec:
             return False
 
         return all(
-            tspec.is_in(fields[key]) for key, tspec in self.fields.items.items()
+            tspec.is_in(fields[key]) for key, tspec in self.fields.items()
         ) and super().is_in(obj)
 
     def _field(self, obj: T, key: str, /):
@@ -129,10 +109,10 @@ class FieldsTSpec[T](TSpec[T]):
 class TClassTSpec(FieldsTSpec[td.TensorClass]):
     "A tensorclass `cls`, fields fixed by `cls`. Only compares to structs."
 
-    cls: TypeReq = dcls.field(kw_only=True)
+    cls: type = dcls.field(kw_only=True)
 
     def is_in(self, obj: td.TensorClass, /) -> bool:
-        return isinstance(obj, self.cls.cls) and super().is_in(obj)
+        return isinstance(obj, self.cls) and super().is_in(obj)
 
     def _field(self, obj: td.TensorClass, key: str, /):
         return getattr(obj, key)
@@ -143,7 +123,7 @@ class TDictTSpec(FieldsTSpec[td.TensorDictBase]):
 
     @classmethod
     def from_mapping(cls, fields: cabc.Mapping[str, TSpec], /) -> typing.Self:
-        return cls(Fields(frozendict(fields)))
+        return cls(frozendict(fields))
 
     def _field(self, obj: td.TensorDictBase, key: str, /):
         try:
