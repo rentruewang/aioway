@@ -69,6 +69,7 @@ def range_of(tspec: TSpec, /) -> tuple[float, float] | None:
 
     low = lower_of(tspec)
     high = upper_of(tspec)
+    return None if low is None or high is None else (low, high)
     return (low, high) if low is not None and high is not None else None
 
 

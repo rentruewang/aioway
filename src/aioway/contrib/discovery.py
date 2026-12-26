@@ -9,12 +9,12 @@ import tensordict as td
 import torch
 
 from aioway.t import (
-    TensorTSpec,
     TSpec,
     dtype_tspec,
     sized_tspec,
     tcol_to_tdict,
     tdict_tspec,
+    tensor_tspec,
 )
 
 __all__ = ["batch_tspec", "iter_tspec", "tspec_of_tensor"]
@@ -56,5 +56,5 @@ def tspec_of_tensor(tensor: torch.Tensor, /) -> TSpec:
     Ranges are not discovered, as they would differ batch by batch.
     """
 
-    item = TensorTSpec() & dtype_tspec(tensor.dtype)
+    item = tensor_tspec() & dtype_tspec(tensor.dtype)
     return sized_tspec(*tensor.shape[1:], inner=item)
