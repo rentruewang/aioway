@@ -104,9 +104,8 @@ def test_fake_forward_detr(timm, inputs):
 )
 def test_vlm_pixels(pixels: torch.Tensor, ok: bool):
     config = CONFIG_MAPPING["llava"]()
-    pixel_values = HEAD_RULES[T.AutoModelForImageTextToText](config).input.fields[
-        "pixel_values"
-    ]
+    cfg = HEAD_RULES[T.AutoModelForImageTextToText](config)
+    pixel_values = cfg.input.fields["pixel_values"]
     assert (pixels in pixel_values) == ok
 
 
