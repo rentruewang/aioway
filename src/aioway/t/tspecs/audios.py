@@ -2,7 +2,8 @@
 
 "Audio tspecs: waves, spectrograms."
 
-from .core import AxisOrdering, TSpec
+from .seqs import AxisOrdering
+from .tspecs import TSpec
 from .utils import float_tensor_tspec, seq
 
 __all__ = ["SampleRateTSpec", "wave_tspec", "spectrogram_tspec"]

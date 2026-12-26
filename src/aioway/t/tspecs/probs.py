@@ -2,7 +2,8 @@
 
 "Probability tspecs: distributions (logits)."
 
-from .core import AxisOrdering, TSpec
+from .seqs import AxisOrdering
+from .tspecs import TSpec
 from .utils import float_tensor_tspec, seq
 
 __all__ = ["dist_tspec", "dists_tspec"]

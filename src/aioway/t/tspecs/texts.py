@@ -2,7 +2,8 @@
 
 "Text tspecs: tokens."
 
-from .core import AxisOrdering, TSpec
+from .seqs import AxisOrdering
+from .tspecs import TSpec
 from .utils import int_range_tspec, seq
 
 __all__ = ["tokens_tspec", "mask_tspec"]

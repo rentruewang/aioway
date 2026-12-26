@@ -2,7 +2,9 @@
 
 "Vision tspecs: grids, images, videos, boxes."
 
-from .core import AxisOrdering, TensorTSpec, TSpec
+from .items import TensorTSpec
+from .seqs import AxisOrdering
+from .tspecs import TSpec
 from .utils import int_range_tspec, seq, tensor_tspec
 
 __all__ = [

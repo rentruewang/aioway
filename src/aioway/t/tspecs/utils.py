@@ -9,23 +9,11 @@ import torch
 
 from aioway.t.attrs import DType, DTypeLike
 
-from .core import (
-    AndTSpec,
-    AxesTSpec,
-    AxisOrdering,
-    DictTSpec,
-    DTypeTSpec,
-    LowerTSpec,
-    NotTSpec,
-    OrTSpec,
-    ShapeTSpec,
-    TDictTSpec,
-    TensorTSpec,
-    TSpec,
-    TupleTSpec,
-    UpperTSpec,
-    extract,
-)
+from .collections import DictTSpec, TupleTSpec
+from .items import DTypeTSpec, LowerTSpec, TDictTSpec, TensorTSpec, UpperTSpec
+from .logics import AndTSpec, NotTSpec, OrTSpec, extract
+from .seqs import AxesTSpec, AxisOrdering, ShapeTSpec
+from .tspecs import TSpec
 
 __all__ = [
     "Pair",

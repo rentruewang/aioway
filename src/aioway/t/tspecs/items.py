@@ -16,10 +16,11 @@ import torch
 from aioway.t._utils import tcol_to_tdict
 from aioway.t.attrs import DTypeFamily, parse_attr
 
-from .extends import Fields, TypeReq
 from .tspecs import InvalidValueForTSpec, TSpec
 
 __all__ = [
+    "Fields",
+    "TypeReq",
     "DTypeTSpec",
     "GradTSpec",
     "LowerTSpec",
@@ -29,6 +30,24 @@ __all__ = [
     "TClassTSpec",
     "TDictTSpec",
 ]
+
+
+@dcls.dataclass(frozen=True)
+class TypeReq:
+    "A Python class as a tspec field."
+
+    cls: type
+
+
+@dcls.dataclass(frozen=True)
+class Fields:
+    """
+    Named fields, each a `TSpec`.
+
+    This is needed because some types do not know the fields statically.
+    """
+
+    items: frozendict[str, typing.Any] = frozendict()
 
 
 class DTypeTSpec(TSpec[torch.Tensor]):
