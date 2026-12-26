@@ -18,7 +18,11 @@ __all__ = [
 
 
 class CollectionTSpec[T = typing.Any](TSpec[T], abc.ABC):
-    "Base of loose collections: str keys, each item in its own `TSpec`."
+    """
+    Base of loose collections: str keys, each item in its own `TSpec`.
+
+    Exists for shared parts of the collections.
+    """
 
     @property
     @abc.abstractmethod
