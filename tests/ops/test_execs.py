@@ -249,7 +249,7 @@ def test_func_checks_input():
     with check_tspecs(), pytest.raises(AssertionError):
         func(torch.tensor(1.0))
 
-    # Lazily, as a nested node (`Function.thunk` inlines instead).
+    # Lazily, as a nested node (`Func.thunk` inlines instead).
     with check_tspecs(), pytest.raises(AssertionError):
         Op.thunk(func, tensor_thunk(torch.tensor(1.0)))()
 
