@@ -138,7 +138,7 @@ def seq(
 
     parts = inner.tspecs if isinstance(inner, AndTSpec) else (inner,)
 
-    # Their sides may have different dims.
+    # Right now we don't handle multiple possible shapes for simplcity.
     assert not any(
         isinstance(part, OrTSpec | NotTSpec) for part in parts
     ), f"Use `seq(a) | seq(b)`, not `seq(a | b)`, got {inner}."
