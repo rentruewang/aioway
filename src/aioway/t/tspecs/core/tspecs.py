@@ -9,7 +9,7 @@ import typing
 from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 
-lazy from .logics import AndTSpec, NotTSpec, OrTSpec, cnf
+lazy from .logics import AndTSpec, NotTSpec, OrTSpec
 
 __all__ = [
     "TSpec",
@@ -66,12 +66,6 @@ class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
         "Valid if this rejects it, see `NotTSpec`."
 
         return NotTSpec(self)
-
-    @typing.final
-    def extract[P: TSpec](self, cls: type[P], /) -> P | None:
-        "The first `cls` that always holds, see `cnf`. `None` if there is none."
-
-        return next((p for p in cnf(self) if isinstance(p, cls)), None)
 
     @typing.final
     def assert_is_in(self, obj: T, /) -> None:

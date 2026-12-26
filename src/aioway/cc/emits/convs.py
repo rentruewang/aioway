@@ -48,9 +48,12 @@ class ImageRegressorEmit(Emit):
             return NotImplemented
 
         # Observation should be [C, H, W].
-        ins = shape_of(observ, 3)
-        outs = shape_of(action, 1)
-        if ins is None or outs is None:
+        ins = shape_of(observ)
+        if ins is None or ins.ndim != 3:
+            return NotImplemented
+
+        outs = shape_of(action)
+        if outs is None or outs.ndim != 1:
             return NotImplemented
 
         activation = Activation(self.activation).nn_type

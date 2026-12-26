@@ -28,7 +28,8 @@ class NormEmit(Emit):
         if observ != action or family_of(observ) != "float":
             return NotImplemented
 
-        if (shape := shape_of(observ, self.ndim + 1)) is None:
+        shape = shape_of(observ)
+        if shape is None or shape.ndim != self.ndim + 1:
             return NotImplemented
 
         module = self._get_norm(self.ndim, shape[0])
@@ -44,7 +45,8 @@ def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
     if observ != action or family_of(observ) != "float":
         return NotImplemented
 
-    if (shape := shape_of(observ, 1)) is None:
+    shape = shape_of(observ)
+    if shape is None or shape.ndim != 1:
         return NotImplemented
 
     return ThunkOp(wrap_nn_op(nn.LayerNorm(shape.torch()), observ_op()))

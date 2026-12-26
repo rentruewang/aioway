@@ -18,3 +18,15 @@ They come back in a generic way, likely as an optional attribute on `Op` (not `T
 
 `TSpec`s are like booleans. So they can be combined with `&` `|` `~`.
 They can be simplified into CNF by `cnf` function.
+
+`extract(tspec, cls)` extracts from the CNF: the first part that is a `cls`, or `None`.
+So a part shared by both sides of an `|` is found too.
+
+## Composition
+
+Each contract or tag is its own `TSpec`, chained with `&`.
+E.g. `int_range_tspec(0, 9)` is `TensorTSpec() & DTypeTSpec("int") & RangeTSpec(0, 9)`.
+
+To add one, subclass `TSpec`: `is_in` checks the value for a contract, and returns `True` for a tag.
+
+To get one back, use `extract(tspec, RangeTSpec)`, or an accessor (`accessors.py`), e.g. `range_of(tspec)`.
