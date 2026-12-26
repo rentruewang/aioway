@@ -101,6 +101,23 @@ def test_cnf(tspec, want):
 
 
 @pytest.mark.parametrize(
+    "left, right, want",
+    [
+        (A & (B & C), (A & B) & C, True),
+        (A & (B | C), (A & B) | (A & C), True),
+        (A | (B & C), (A | B) & (A | C), True),
+        (~(A & B), ~A | ~B, True),
+        (A & (A | B), A, True),
+        (A & B, A, False),
+        (A & B, A | B, False),
+        (A & B, B & A, False),  # Ordered, see `equivalent`.
+    ],
+)
+def test_cnf_eq(left, right, want):
+    assert (cnf(left) == cnf(right)) == want
+
+
+@pytest.mark.parametrize(
     "tspec, want",
     [
         (B, B),
