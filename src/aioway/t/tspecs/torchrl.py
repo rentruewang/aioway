@@ -4,8 +4,8 @@
 
 lazy from torchrl import data as trl
 
-from .core import AndTSpec, LowerTSpec, TensorTSpec, TSpec, UpperTSpec
-from .utils import dtype_tspec, sized_tspec, tdict_tspec
+from .core import TSpec
+from .utils import dtype_tspec, range_tspec, sized_tspec, tdict_tspec, tensor_tspec
 
 __all__ = ["trl_tspec"]
 
@@ -13,21 +13,19 @@ __all__ = ["trl_tspec"]
 def trl_tspec(spec: trl.TensorSpec, /) -> TSpec:
     "Convert a torchrl spec. Raises `NotImplementedError` if a `TSpec` can't express it."
 
-    leaf = lambda *bounds: sized_tspec(
-        *spec.shape,
-        inner=AndTSpec((TensorTSpec(), dtype_tspec(spec.dtype), *bounds)),
-    )
+    item = lambda: tensor_tspec() & dtype_tspec(spec.dtype)
+    sized = lambda inner: sized_tspec(*spec.shape, inner=inner)
 
     match spec:
         # Subclasses of the cases below, but not convertible.
-        case trl.StackedComposite() | trl.MultiCategorical() | trl.Binary():
+        case trl.StackedComposite() | trl.MultiCategorical():
             pass
 
         case trl.Composite():
             return tdict_tspec({str(key): trl_tspec(val) for key, val in spec.items()})
 
         case trl.Unbounded():
-            return leaf()
+            return sized(item())
 
         case trl.Bounded():
             lows = spec.low.unique().tolist()
@@ -35,9 +33,9 @@ def trl_tspec(spec: trl.TensorSpec, /) -> TSpec:
 
             # A tspec has 1 bound for all elements.
             if len(lows) == len(highs) == 1:
-                return leaf(LowerTSpec(lows[0]), UpperTSpec(highs[0]))
+                return sized(item() & range_tspec(lows[0], highs[0]))
 
         case trl.Categorical(mask=None):
-            return leaf(LowerTSpec(0), UpperTSpec(spec.n - 1))
+            return sized(item() & range_tspec(0, spec.n - 1))
 
     raise NotImplementedError(f"Cannot convert {spec=}.")

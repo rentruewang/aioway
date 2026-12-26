@@ -7,15 +7,15 @@ import torch
 from aioway.cc.emits import float_list_tspec, int_list_tspec
 from aioway.contrib.discovery import batch_tspec, iter_tspec
 from aioway.t import (
-    DTypeTSpec,
-    TensorTSpec,
+    dtype_tspec,
     float_tensor_tspec,
     int_tensor_tspec,
     sized_tspec,
     tdict_tspec,
+    tensor_tspec,
 )
 
-BOOL = TensorTSpec() & DTypeTSpec("bool")
+BOOL = tensor_tspec() & dtype_tspec(torch.bool)
 
 
 @pytest.mark.parametrize(

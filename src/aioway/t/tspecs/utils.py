@@ -29,6 +29,7 @@ __all__ = [
     "dtype_tspec",
     "float_tensor_tspec",
     "int_tensor_tspec",
+    "range_tspec",
     "int_range_tspec",
     "float_range_tspec",
     "tdict_tspec",
@@ -77,16 +78,22 @@ def int_tensor_tspec() -> TSpec:
     return TensorTSpec() & DTypeTSpec("int")
 
 
+def range_tspec(low: float, high: float) -> TSpec:
+    "Values in `[low, high]`, of any dtype."
+
+    return LowerTSpec(low) & UpperTSpec(high)
+
+
 def int_range_tspec(low: int, high: int) -> TSpec:
     "An int tensor, values in `[low, high]`, e.g. a class id."
 
-    return int_tensor_tspec() & LowerTSpec(low) & UpperTSpec(high)
+    return int_tensor_tspec() & range_tspec(low, high)
 
 
 def float_range_tspec(low: float, high: float) -> TSpec:
     "A float tensor, values in `[low, high]`, e.g. pixels."
 
-    return float_tensor_tspec() & LowerTSpec(low) & UpperTSpec(high)
+    return float_tensor_tspec() & range_tspec(low, high)
 
 
 def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
