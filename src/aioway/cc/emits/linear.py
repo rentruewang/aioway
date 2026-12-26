@@ -20,9 +20,12 @@ def linear_regression(observ: TSpec, action: TSpec) -> Op:
     if family_of(observ) != "float" or family_of(action) != "float":
         return NotImplemented
 
-    ins = shape_of(observ, 1)
-    outs = shape_of(action, 1)
-    if ins is None or outs is None:
+    ins = shape_of(observ)
+    if ins is None or ins.ndim != 1:
+        return NotImplemented
+
+    outs = shape_of(action)
+    if outs is None or outs.ndim != 1:
         return NotImplemented
 
     return ThunkOp(linear_tree(observ_op(), ins.torch(), outs.torch()))
@@ -40,9 +43,12 @@ class ClfLogitHeadEmit(Emit):
         if family_of(action) != "int" or rng is None:
             return NotImplemented
 
-        ins = shape_of(observ, 1)
-        outs = shape_of(action, 0)
-        if ins is None or outs is None:
+        ins = shape_of(observ)
+        if ins is None or ins.ndim != 1:
+            return NotImplemented
+
+        outs = shape_of(action)
+        if outs is None or outs.ndim != 0:
             return NotImplemented
 
         first = self.emitter(observ, observ)
@@ -81,9 +87,12 @@ class MlpEmit(_MlpEmit):
         if family_of(observ) != "float" or family_of(action) != "float":
             return NotImplemented
 
-        ins = shape_of(observ, 1)
-        outs = shape_of(action, 1)
-        if ins is None or outs is None:
+        ins = shape_of(observ)
+        if ins is None or ins.ndim != 1:
+            return NotImplemented
+
+        outs = shape_of(action)
+        if outs is None or outs.ndim != 1:
             return NotImplemented
 
         sizes = [ins[0], *self.hidden_sizes, outs[0]]

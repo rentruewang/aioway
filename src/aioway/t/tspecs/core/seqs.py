@@ -13,6 +13,7 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
+from .logics import extract
 from .tspecs import (
     AnyTSpec,
     KindTSpec,
@@ -52,7 +53,7 @@ class ListKindTSpec(KindTSpec):
 
     @property
     def shape_glob(self) -> ShapeGlob:
-        inner = self.inner.extract(KindTSpec)
+        inner = extract(self.inner, KindTSpec)
         inner_dims = inner.shape_glob.dims if inner is not None else ()
         return ShapeGlob((self.length, *inner_dims))
 

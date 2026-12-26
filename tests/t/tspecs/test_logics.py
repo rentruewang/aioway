@@ -11,6 +11,7 @@ from aioway.t import (
     TreeTSpec,
     UnitTSpec,
     cnf,
+    extract,
     int_range_tspec,
 )
 
@@ -108,4 +109,4 @@ def test_cnf(tspec, want):
     ],
 )
 def test_extract(tspec, want):
-    assert tspec.extract(NotNullTSpec) == want
+    assert extract(tspec, NotNullTSpec) == want

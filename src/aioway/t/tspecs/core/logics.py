@@ -9,7 +9,7 @@ from aioway.t.overrides import has_real
 
 from .tspecs import TSpec
 
-__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf"]
+__all__ = ["AndTSpec", "OrTSpec", "NotTSpec", "cnf", "extract"]
 
 
 class AndTSpec(TSpec):
@@ -65,6 +65,12 @@ def cnf(tspec: TSpec, /) -> tuple[TSpec, ...]:
     """
 
     return tuple(_maybe_unpack(*ors) for ors in _cnf_list(tspec))
+
+
+def extract[T: TSpec](tspec: TSpec, cls: type[T], /) -> T | None:
+    "Extract from the `cnf` of `tspec`: the first part that is a `cls`, or `None`."
+
+    return next((part for part in cnf(tspec) if isinstance(part, cls)), None)
 
 
 def _maybe_unpack(*tspec: TSpec) -> TSpec:
