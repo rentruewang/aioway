@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from aioway._utils import is_list_of
-from aioway.ops import Op, ThunkOp, wrap_nn_op
+from aioway.ops import Function, Op, wrap_nn_op
 from aioway.t import (
     TSpec,
     fake_mode,
@@ -86,10 +86,10 @@ class ImageRegressorEmit(Emit):
 
         # Run a fake sample through the convs, for their output shape.
         with fake_mode():
-            sim_out = ThunkOp(op)(torch.zeros(1, *ins))
+            sim_out = Function(op)(torch.zeros(1, *ins))
 
         # Flattens, then a linear final layer.
-        return ThunkOp(linear_tree(op, sim_out.shape[1:], outs.torch()))
+        return Function(linear_tree(op, sim_out.shape[1:], outs.torch()))
 
     @functools.cached_property
     def _size(self) -> int:

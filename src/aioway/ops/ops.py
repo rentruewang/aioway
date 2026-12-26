@@ -16,8 +16,8 @@ from aioway.t import RouteFatenMode, dict_tspec, is_fake_mode_on, is_tensor_cont
 lazy from aioway._signs import BndArgs, Sign, TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
-lazy from .composed import ThunkOp
 lazy from .execs import executor
+lazy from .functions import Function
 lazy from .thunks import nn_forward_sign
 
 __all__ = [
@@ -227,10 +227,10 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
 
         return self.THUNK(self, _thunk_sign(self).bind(*args, **kwargs))
 
-    def apply(self, *args, **kwargs) -> ThunkOp:
+    def apply(self, *args, **kwargs) -> Function:
         "`thunk`, as a function (`FuncInputOp` args become its parameters)."
 
-        return ThunkOp(self.thunk(*args, **kwargs))
+        return Function(self.thunk(*args, **kwargs))
 
 
 class ValueOp[T = object](Op[T]):
