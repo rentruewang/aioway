@@ -20,8 +20,8 @@ from .ops import Op, Thunk, value_thunk
 lazy from .codes import render_op_module
 
 __all__ = [
-    "Function",
-    "FunctionEnv",
+    "Func",
+    "FuncEnv",
     "FuncInputOp",
     "func_input_op",
     "is_func_input_thunk",
@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 
-class Function(Op):
+class Func(Op):
     """
     The function kind for `Thunk`.
 
@@ -40,7 +40,7 @@ class Function(Op):
     that are found in post order traversal.
 
     On `__call__`, that signature is bound to the `__call__(*args, **kwargs)`
-    to produce the input, which is then fed to `FunctionEnv` to execute.
+    to produce the input, which is then fed to `FuncEnv` to execute.
 
     The `Op`s in the tree are submodules (parameters, `state_dict`, etc.).
     """
@@ -64,7 +64,7 @@ class Function(Op):
     @typing.override
     def forward(self, *args, **kwargs) -> typing.Any:
         bound = self.__tspec_sign__.bind(*args, **kwargs)
-        env = FunctionEnv(bound)
+        env = FuncEnv(bound)
 
         with set_executor(env):
             return self.output()
@@ -178,7 +178,7 @@ class Function(Op):
 
 
 @dcls.dataclass(frozen=True)
-class FunctionEnv(OpExec):
+class FuncEnv(OpExec):
     """
     The environment mapping that holds the function's input.
     """

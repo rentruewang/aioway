@@ -12,7 +12,7 @@ from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
     DagOpExec,
-    Function,
+    Func,
     Thunk,
     backward_thunk,
     call_thunk,
@@ -67,9 +67,7 @@ class Train:
                 for cb in self.callbacks:
                     cb.on_step_end(state)
 
-    def train_step(
-        self, model: nn.Module, optimizer: optim.Optimizer, loss
-    ) -> Function:
+    def train_step(self, model: nn.Module, optimizer: optim.Optimizer, loss) -> Func:
         "`(input, target) -> (None, loss)`, with the backward and step as effects."
 
         logits = call_thunk(model, (_input("input"),), {})
@@ -81,7 +79,7 @@ class Train:
             backward = clip_grad_norm_thunk(backward, optimizer, self.max_grad_norm)
         step = step_thunk(backward, optimizer)
 
-        return Function(tuple_gather_thunk(step, value), "train_step")
+        return Func(tuple_gather_thunk(step, value), "train_step")
 
 
 # Eval ====
@@ -122,12 +120,12 @@ class Eval:
 
         return sum(losses) / len(losses)
 
-    def eval_step(self, model: nn.Module, loss) -> Function:
+    def eval_step(self, model: nn.Module, loss) -> Func:
         "`(input, target) -> (logits, loss)`, no effects."
 
         logits = call_thunk(model, (_input("input"),), {})
         value = call_thunk(loss, (logits, _input("target")), {})
-        return Function(tuple_gather_thunk(logits, value), "eval_step")
+        return Func(tuple_gather_thunk(logits, value), "eval_step")
 
 
 # helpers ====

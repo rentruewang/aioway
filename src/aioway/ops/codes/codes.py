@@ -15,7 +15,7 @@ from rich import syntax
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import TSpecSign
 from aioway._utils import AnyDict, any_dict
-from aioway.ops.functions import Function, func_input_op, is_func_input_thunk
+from aioway.ops.funcs import Func, func_input_op, is_func_input_thunk
 from aioway.ops.ops import Thunk
 
 from .lhs import LHS_RULES, LhsItem
@@ -34,13 +34,13 @@ class CodeRender(typing.Protocol):
         "The source code, highlighted for `rich`."
 
 
-def render_op_func(func: Function, name: str = "forward") -> CodeRender:
+def render_op_func(func: Func, name: str = "forward") -> CodeRender:
     "Render the `Function` as a python function."
     # No `modules`, there is no `self` in a plain function.
     return _FunctionRenderer(func=func, vars=VarName(), members=None, name=name)()
 
 
-def render_op_module(func: Function, name: str = "Module") -> CodeRender:
+def render_op_module(func: Func, name: str = "Module") -> CodeRender:
     "Render the `Function` as an `nn.Module` class."
     vars = VarName()
     modules = VarName()
@@ -149,7 +149,7 @@ class _FunctionRenderer:
 
     def __init__(
         self,
-        func: Function,
+        func: Func,
         vars: VarName,
         members: VarName | None,
         name: str = "forward",
@@ -199,7 +199,7 @@ class _FunctionRenderer:
         return self._vars
 
     @property
-    def func(self) -> Function:
+    def func(self) -> Func:
         "The function to render."
         return self._func
 

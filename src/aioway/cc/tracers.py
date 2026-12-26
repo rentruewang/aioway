@@ -32,7 +32,7 @@ from aioway._pytrees import (
 from aioway._signs import Param
 from aioway._utils import AnyDict, Stack, any_dict
 from aioway.ops import (
-    Function,
+    Func,
     Thunk,
     call_thunk,
     func_input_thunk,
@@ -144,7 +144,7 @@ class OpHist:
         return [p.args[0] for p in self._signature_inputs()]
 
     @property
-    def exec(self) -> Function:
+    def exec(self) -> Func:
         """
         The `Function` of the graph, with unproduced tensors as parameters.
 
@@ -156,7 +156,7 @@ class OpHist:
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = func_input_thunk(Param(f"t{idx}"), tensor_tspec())
 
-        return Function(self.output.replace(mapping))
+        return Func(self.output.replace(mapping))
 
     def _signature_inputs(self) -> list[Thunk]:
         "The placeholders reachable from `output`, in post order."

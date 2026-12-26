@@ -5,13 +5,13 @@
 from torch import nn
 
 from aioway._signs import Param
-from aioway.ops import Function, Thunk, func_input_thunk, wrap_nn_op
+from aioway.ops import Func, Thunk, func_input_thunk, wrap_nn_op
 from aioway.t import tensor_tspec
 
 __all__ = ["unroll_sequential"]
 
 
-def unroll_sequential(seq: nn.Sequential, /) -> Function:
+def unroll_sequential(seq: nn.Sequential, /) -> Func:
     """
     The `Function` of `seq`: a chain of layer `Thunk`s (by `wrap_nn`) on one input, `input`.
 
@@ -19,7 +19,7 @@ def unroll_sequential(seq: nn.Sequential, /) -> Function:
     """
 
     input = func_input_thunk(Param("input"), tensor_tspec())
-    return Function(_unroll(seq, input))
+    return Func(_unroll(seq, input))
 
 
 def _unroll(seq: nn.Sequential, x: Thunk) -> Thunk:

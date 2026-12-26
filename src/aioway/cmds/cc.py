@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from aioway.cc import Rewrite, emit
 from aioway.io import OpDset
-from aioway.ops import Function, Op
+from aioway.ops import Func, Op
 from aioway.t import TSpec
 
 from .cmds import func_cmd
@@ -15,7 +15,7 @@ __all__ = ["op_cmd", "emit_one", "rewrite"]
 
 
 @func_cmd()
-def op_cmd(func: Function) -> cabc.Callable[..., OpDset]:
+def op_cmd(func: Func) -> cabc.Callable[..., OpDset]:
     """
     The function of `func`, with the same name and signature.
     Each `Dset` argument is replaced by its batch (pytree replace), other arguments pass through.
@@ -44,7 +44,7 @@ def emit_one(observ: TSpec, action: TSpec) -> Op:
 
 
 @func_cmd()
-def rewrite(model: Function, /, *, using: Rewrite) -> Function:
+def rewrite(model: Func, /, *, using: Rewrite) -> Func:
     """
     Adaptor for `Rewrite`.
 
@@ -54,4 +54,4 @@ def rewrite(model: Function, /, *, using: Rewrite) -> Function:
     if (output := using(model.output)) is NotImplemented:
         raise LookupError(f"{using} applies nowhere.")
 
-    return Function(output, model.__name__)
+    return Func(output, model.__name__)
