@@ -20,6 +20,7 @@ __all__ = [
     "AxisOrdering",
     "ShapeTSpec",
     "AxesTSpec",
+    "shape_tspec",
     "seq",
     "sized_tspec",
     "padded_set_tspec",
@@ -65,6 +66,12 @@ class AxesTSpec(TSpec):
 
 
 # Constructors ====
+
+
+def shape_tspec(*dims: int) -> ShapeTSpec:
+    "The trailing dims are `dims`. None: any shape."
+
+    return ShapeTSpec(dims)
 
 
 def seq(

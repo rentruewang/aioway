@@ -15,7 +15,14 @@ from aioway.cc.emits import (
     layer_norm_emit,
     linear_regression,
 )
-from aioway.t import image_tspec, tensor_tspec
+from aioway.t import (
+    AxisOrdering,
+    float_range_tspec,
+    image_tspec,
+    int_tensor_tspec,
+    seq,
+    tensor_tspec,
+)
 
 VEC = float_list_tspec(4)
 OUT = float_list_tspec(2)
@@ -49,10 +56,18 @@ def test_emits(rule, observ, action, ins, outs):
         (CONV, float_list_tspec(3, 8, 8), OUT),  # No range.
         (CONV, image_tspec(), OUT),  # No dtype.
         (CLF, VEC, tensor_tspec()),
+        (CLF, VEC, int_tensor_tspec()),  # No range.
+        (CLF, VEC, seq(CLS, length=5)),  # Not 1 class.
+        (linear_regression, VEC | OUT, OUT),  # 2 shapes.
     ],
 )
 def test_skips(rule, observ, action):
     assert rule(observ, action) is NotImplemented
+
+
+def test_extra_parts():
+    observ = seq(float_range_tspec(0, 1), AxisOrdering.SPATIAL, 4)
+    assert linear_regression(observ, OUT)(torch.zeros(7, 4)).shape == (7, 2)
 
 
 def test_consider():

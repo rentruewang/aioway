@@ -7,6 +7,7 @@ Any leading dims of an item are batch.
 """
 
 import dataclasses as dcls
+import math
 import typing
 from collections import abc as cabc
 
@@ -164,8 +165,8 @@ def int_tensor_tspec() -> TSpec:
     return TensorTSpec() & DTypeTSpec("int")
 
 
-def range_tspec(low: float, high: float) -> TSpec:
-    "Values in `[low, high]`, of any dtype."
+def range_tspec(low: float = -math.inf, high: float = math.inf) -> TSpec:
+    "Values in `[low, high]`, of any dtype. Default: any range."
 
     return LowerTSpec(low) & UpperTSpec(high)
 
