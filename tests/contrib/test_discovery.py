@@ -6,7 +6,16 @@ import torch
 
 from aioway.cc.emits import float_list_tspec, int_list_tspec
 from aioway.contrib.discovery import batch_tspec, iter_tspec
-from aioway.t import float_tensor_tspec, int_tensor_tspec, sized_tspec, tdict_tspec
+from aioway.t import (
+    DTypeTSpec,
+    TensorTSpec,
+    float_tensor_tspec,
+    int_tensor_tspec,
+    sized_tspec,
+    tdict_tspec,
+)
+
+BOOL = TensorTSpec() & DTypeTSpec("bool")
 
 
 @pytest.mark.parametrize(
@@ -16,7 +25,7 @@ from aioway.t import float_tensor_tspec, int_tensor_tspec, sized_tspec, tdict_ts
         (torch.rand(4, 3, 2), float_list_tspec(3, 2)),
         (torch.arange(4), int_tensor_tspec()),
         (torch.zeros(4, 3, dtype=torch.long), int_list_tspec(3)),
-        (torch.zeros(4, 3, dtype=torch.bool), sized_tspec(3)),
+        (torch.zeros(4, 3, dtype=torch.bool), sized_tspec(3, inner=BOOL)),
     ],
 )
 def test_tensor(tensor, tspec):

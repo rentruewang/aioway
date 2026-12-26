@@ -56,7 +56,8 @@ class ClfLogitHeadEmit(Emit):
         if first is NotImplemented:
             return NotImplemented
 
-        action_count = int(rng.high - rng.low + 1)
+        low, high = rng
+        action_count = int(high - low + 1)
 
         flat = wrap_nn_op(nn.Flatten(), first.thunk(observ_op()))
         return ThunkOp(wrap_nn_op(nn.Linear(ins.numel(), action_count), flat))

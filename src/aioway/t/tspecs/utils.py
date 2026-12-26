@@ -7,22 +7,26 @@ from collections import abc as cabc
 import tensordict as td
 import torch
 
+from aioway.t.attrs import DType, DTypeLike
+
 from .core import (
     AxisOrdering,
     DictTSpec,
     DTypeTSpec,
-    RangeTSpec,
+    LowerTSpec,
     SeqTSpec,
     SetTSpec,
     TDictTSpec,
     TensorTSpec,
     TSpec,
     TupleTSpec,
+    UpperTSpec,
 )
 
 __all__ = [
     "Pair",
     "tensor_tspec",
+    "dtype_tspec",
     "float_tensor_tspec",
     "int_tensor_tspec",
     "int_range_tspec",
@@ -55,6 +59,12 @@ def tensor_tspec() -> TensorTSpec:
     return TensorTSpec()
 
 
+def dtype_tspec(dtype: DTypeLike, /) -> DTypeTSpec:
+    "The family of `dtype`, e.g. `torch.float32` is `float`."
+
+    return DTypeTSpec(DType.parse(dtype).family)
+
+
 def float_tensor_tspec() -> TSpec:
     "A float tensor."
 
@@ -70,13 +80,13 @@ def int_tensor_tspec() -> TSpec:
 def int_range_tspec(low: int, high: int) -> TSpec:
     "An int tensor, values in `[low, high]`, e.g. a class id."
 
-    return int_tensor_tspec() & RangeTSpec(low, high)
+    return int_tensor_tspec() & LowerTSpec(low) & UpperTSpec(high)
 
 
 def float_range_tspec(low: float, high: float) -> TSpec:
     "A float tensor, values in `[low, high]`, e.g. pixels."
 
-    return float_tensor_tspec() & RangeTSpec(low, high)
+    return float_tensor_tspec() & LowerTSpec(low) & UpperTSpec(high)
 
 
 def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
