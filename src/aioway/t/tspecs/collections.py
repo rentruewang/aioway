@@ -14,6 +14,8 @@ __all__ = [
     "DictTSpec",
     "has_exact_items",
     "has_optional_items",
+    "dict_tspec",
+    "tuple_tspec",
 ]
 
 
@@ -127,3 +129,22 @@ def has_optional_items(
         for key, tspec in [*fields.items(), *optional.items()]
         if key in items
     )
+
+
+# Constructors ====
+
+
+def dict_tspec(
+    fields: cabc.Mapping[str, TSpec],
+    /,
+    optional: cabc.Mapping[str, TSpec] = frozendict(),
+) -> DictTSpec:
+    "A (loose) mapping with these keys, `optional` ones checked if present. Not homogeneous, see `tdict_tspec`."
+
+    return DictTSpec(frozendict(fields), frozendict(optional))
+
+
+def tuple_tspec(*tspecs: TSpec) -> TupleTSpec:
+    "A plain (loose) tuple, one tspec per item."
+
+    return TupleTSpec(tspecs)

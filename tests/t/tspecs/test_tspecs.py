@@ -13,12 +13,12 @@ from aioway.t import (
     int_range_tspec,
     int_tensor_tspec,
     pair_tspec,
+    seq,
     sized_image_tspec,
     tdict_tspec,
     tensor_tspec,
     video_tspec,
 )
-from aioway.t.tspecs.utils import seq
 
 # Hashing ====
 

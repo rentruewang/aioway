@@ -2,10 +2,9 @@
 
 "Vision tspecs: grids, images, videos, boxes."
 
-from .items import TensorTSpec
-from .seqs import AxisOrdering
+from .items import int_range_tspec, tensor_tspec
+from .seqs import AxisOrdering, seq
 from .tspecs import TSpec
-from .utils import int_range_tspec, seq, tensor_tspec
 
 __all__ = [
     "grid_tspec",
@@ -18,7 +17,7 @@ __all__ = [
 ]
 
 
-def grid_tspec(inner: TSpec = TensorTSpec()) -> TSpec:
+def grid_tspec(inner: TSpec = tensor_tspec()) -> TSpec:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     spatial = AxisOrdering.SPATIAL

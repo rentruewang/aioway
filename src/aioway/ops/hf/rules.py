@@ -25,13 +25,13 @@ from aioway.t import (
     ndim_of,
     padded_set_tspec,
     pixel_mask_tspec,
+    seq,
     spectrogram_tspec,
     tdict_tspec,
     tokens_tspec,
     video_tspec,
     wave_tspec,
 )
-from aioway.t.tspecs.utils import seq
 
 __all__ = ["HEAD_RULES", "HeadSignIO"]
 

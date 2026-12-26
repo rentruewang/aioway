@@ -4,8 +4,9 @@
 
 lazy from torchrl import data as trl
 
+from .items import dtype_tspec, range_tspec, tdict_tspec, tensor_tspec
+from .seqs import sized_tspec
 from .tspecs import TSpec
-from .utils import dtype_tspec, range_tspec, sized_tspec, tdict_tspec, tensor_tspec
 
 __all__ = ["trl_tspec"]
 

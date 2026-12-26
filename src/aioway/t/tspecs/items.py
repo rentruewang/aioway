@@ -14,7 +14,7 @@ import tensordict as td
 import torch
 
 from aioway.t._utils import tcol_to_tdict
-from aioway.t.attrs import DTypeFamily, parse_attr
+from aioway.t.attrs import DType, DTypeFamily, DTypeLike, parse_attr
 
 from .tspecs import InvalidValueForTSpec, TSpec
 
@@ -29,6 +29,14 @@ __all__ = [
     "FieldsTSpec",
     "TClassTSpec",
     "TDictTSpec",
+    "tensor_tspec",
+    "dtype_tspec",
+    "float_tensor_tspec",
+    "int_tensor_tspec",
+    "range_tspec",
+    "int_range_tspec",
+    "float_range_tspec",
+    "tdict_tspec",
 ]
 
 
@@ -147,3 +155,54 @@ class TDictTSpec(FieldsTSpec[td.TensorDictBase]):
             raise InvalidValueForTSpec(f"missing key {key!r}")
 
         return obj[key]
+
+
+# Constructors ====
+
+
+def tensor_tspec() -> TensorTSpec:
+    "Any tensor."
+
+    return TensorTSpec()
+
+
+def dtype_tspec(dtype: DTypeLike, /) -> DTypeTSpec:
+    "The family of `dtype`, e.g. `torch.float32` is `float`."
+
+    return DTypeTSpec(DType.parse(dtype).family)
+
+
+def float_tensor_tspec() -> TSpec:
+    "A float tensor."
+
+    return TensorTSpec() & DTypeTSpec("float")
+
+
+def int_tensor_tspec() -> TSpec:
+    "An int tensor."
+
+    return TensorTSpec() & DTypeTSpec("int")
+
+
+def range_tspec(low: float, high: float) -> TSpec:
+    "Values in `[low, high]`, of any dtype."
+
+    return LowerTSpec(low) & UpperTSpec(high)
+
+
+def int_range_tspec(low: int, high: int) -> TSpec:
+    "An int tensor, values in `[low, high]`, e.g. a class id."
+
+    return int_tensor_tspec() & range_tspec(low, high)
+
+
+def float_range_tspec(low: float, high: float) -> TSpec:
+    "A float tensor, values in `[low, high]`, e.g. pixels."
+
+    return float_tensor_tspec() & range_tspec(low, high)
+
+
+def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
+    "A tensordict with these fields, other fields allowed."
+
+    return TDictTSpec.from_mapping(fields)

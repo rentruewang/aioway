@@ -17,10 +17,10 @@ from aioway.t import (
     UpperTSpec,
     axes_of,
     ndim_of,
+    padded_set_tspec,
     shape_of,
 )
-from aioway.t.tspecs.utils import padded_set_tspec
-from aioway.t.tspecs.utils import seq as _seq
+from aioway.t import seq as _seq
 
 T, S, P = AxisOrdering.TEMPORAL, AxisOrdering.SPATIAL, AxisOrdering.PLAIN
 
