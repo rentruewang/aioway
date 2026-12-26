@@ -10,7 +10,7 @@ from aioway.ops import Op, ThunkOp, wrap_nn_op
 from aioway.t import TSpec, float_tensor_tspec, shape_of
 
 from ._utils import observ_op
-from .emitters import Emit, EmitKey, emitter_function
+from .emitters import Emit, EmitKey
 
 __all__ = ["NormEmit", "NormType", "layer_norm_emit"]
 
@@ -47,10 +47,10 @@ class NormEmit(Emit):
         return klass(num_features=num_features)
 
 
-@emitter_function(
+@EmitKey(
     observ=float_tensor_tspec(),
     action=float_tensor_tspec(),
-)
+).register
 def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
     if observ != action:
         return NotImplemented

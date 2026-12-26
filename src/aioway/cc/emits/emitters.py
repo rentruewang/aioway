@@ -11,7 +11,7 @@ from aioway._utils import AnySet, any_set
 from aioway.ops import Op
 from aioway.t import OrTSpec, TSpec, cnf
 
-__all__ = ["Emit", "EmitKey", "emit", "emitter_function"]
+__all__ = ["Emit", "EmitKey", "emit"]
 
 type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
 
@@ -24,6 +24,11 @@ class EmitKey(typing.NamedTuple):
 
     def matches(self, observ: TSpec, action: TSpec, /) -> bool:
         return _implies(observ, self.observ) and _implies(action, self.action)
+
+    def register(self, function: _EmitOp, /) -> Emit:
+        "The decorator to wrap a function as an `Emit`, with this as its `key`."
+
+        return _FuncEmit(function, self)
 
 
 _EMITTERS: AnySet[Emit] = any_set()
@@ -102,24 +107,15 @@ class _FuncEmit(Emit):
     The function to wrap.
     """
 
-    observ: TSpec
-    "What the observation must have."
-
-    action: TSpec
-    "What the action must have."
+    emit_key: EmitKey
+    "The `key` to return."
 
     @property
     def key(self) -> EmitKey:
-        return EmitKey(self.observ, self.action)
+        return self.emit_key
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         return self.function(observ, action)
-
-
-def emitter_function(*, observ: TSpec, action: TSpec) -> cabc.Callable[[_EmitOp], Emit]:
-    "The decorator to wrap a function as an `Emit`, with `(observ, action)` as its `key`."
-
-    return lambda function: _FuncEmit(function, observ, action)
 
 
 def _implies(tspec: TSpec, needs: TSpec, /) -> bool:

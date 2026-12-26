@@ -5,11 +5,11 @@ import torch
 
 from aioway.cc.emits import (
     ClfLogitHeadEmit,
+    EmitKey,
     ImageRegressorEmit,
     MlpEmit,
     NormEmit,
     emit,
-    emitter_function,
     float_list_tspec,
     float_range_list_tspec,
     int_range_item_tspec,
@@ -94,7 +94,7 @@ A, B, C = dtype_tspec(torch.float32), range_tspec(0, 1), sized_tspec(4)
     ],
 )
 def test_matches(key, observ, ok):
-    emitter = emitter_function(observ=key, action=A)(lambda observ, action: OP)
+    emitter = EmitKey(observ=key, action=A).register(lambda observ, action: OP)
     assert (emitter(observ, A) is OP) == ok
     assert emitter(observ, dtype_tspec(torch.int64)) is NotImplemented
 

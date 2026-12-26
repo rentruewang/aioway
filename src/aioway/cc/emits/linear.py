@@ -12,15 +12,15 @@ from aioway.t import (
 )
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit, EmitKey, emitter_function
+from .emitters import Emit, EmitKey
 
 __all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 
 
-@emitter_function(
+@EmitKey(
     observ=float_tensor_tspec(),
     action=float_tensor_tspec(),
-)
+).register
 def linear_regression(observ: TSpec, action: TSpec) -> Op:
     """
     `Linear` from float to float.
