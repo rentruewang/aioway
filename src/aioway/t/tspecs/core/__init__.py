@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"All tspec classes: bases, the 4 kinds (item, seq, set, tree), loose collections, logic (and / or / not). Outside core: utility functions."
+"All tspec classes: bases, items, list dims, sets, trees, loose collections, logic (and / or / not). Outside core: utility functions."
 
 from .collections import *
 from .extends import *

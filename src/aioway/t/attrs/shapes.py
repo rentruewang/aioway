@@ -12,7 +12,7 @@ from aioway._utils import is_list_of, is_tuple_of
 
 from ._bases import TorchAttrBase
 
-__all__ = ["ShapeLike", "Shape", "ShapeGlob", "WrongNdim", "InexactShape"]
+__all__ = ["ShapeLike", "Shape", "ShapeGlob", "WrongNdim"]
 
 type GlobDim = int | types.EllipsisType
 
@@ -22,10 +22,6 @@ type ShapeLike = int | cabc.Iterable[int] | Shape
 
 class WrongNdim(ValueError):
     "Raised if a value has fewer or more dims than a shape describes."
-
-
-class InexactShape(ValueError):
-    "Raised if a `ShapeGlob` matches more than 1 shape, where an exact `Shape` is needed."
 
 
 _is_tuple_of_int = is_tuple_of(int)

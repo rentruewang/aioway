@@ -10,17 +10,21 @@ import torch
 from aioway.t.attrs import DType, DTypeLike
 
 from .core import (
+    AndTSpec,
+    AxesTSpec,
     AxisOrdering,
     DictTSpec,
     DTypeTSpec,
     LowerTSpec,
-    SeqTSpec,
-    SetTSpec,
+    NotTSpec,
+    OrTSpec,
+    ShapeTSpec,
     TDictTSpec,
     TensorTSpec,
     TSpec,
     TupleTSpec,
     UpperTSpec,
+    extract,
 )
 
 __all__ = [
@@ -129,12 +133,32 @@ def pair_tspec(input: TSpec, target: TSpec) -> TDictTSpec:
 
 def seq(
     inner: TSpec, ordering: AxisOrdering = AxisOrdering.PLAIN, length: int = -1
-) -> SeqTSpec:
-    return SeqTSpec(inner, length, ordering=ordering)
+) -> TSpec:
+    "A list of `inner`: 1 more dim in front of the ones it has."
+
+    parts = inner.tspecs if isinstance(inner, AndTSpec) else (inner,)
+
+    # Their sides may have different dims.
+    assert not any(
+        isinstance(part, OrTSpec | NotTSpec) for part in parts
+    ), f"Use `seq(a) | seq(b)`, not `seq(a | b)`, got {inner}."
+
+    shape = extract(inner, ShapeTSpec)
+    axes = extract(inner, AxesTSpec)
+    dims = shape.dims if shape is not None else ()
+    orderings = axes.orderings if axes is not None else ()
+
+    return AndTSpec(
+        (
+            *(p for p in parts if not isinstance(p, ShapeTSpec | AxesTSpec)),
+            ShapeTSpec((length, *dims)),
+            AxesTSpec((ordering, *orderings)),
+        )
+    )
 
 
 def sized_tspec(*shape: int, inner: TSpec = TensorTSpec()) -> TSpec:
-    "Nested sized seqs of `shape`, ending with the item `inner`."
+    "A list of `inner`, `shape` in front of its dims."
 
     tspec = inner
 
@@ -144,11 +168,11 @@ def sized_tspec(*shape: int, inner: TSpec = TensorTSpec()) -> TSpec:
     return tspec
 
 
-def padded_set_tspec(inner: TSpec, size: int = -1) -> SetTSpec:
+def padded_set_tspec(inner: TSpec, size: int = -1) -> TSpec:
     """
     An unordered set padded to `size`, `[size, ...]`, e.g. detection queries.
 
     Empty slots are marked by the producer, e.g. a "no object" class.
     """
 
-    return SetTSpec(inner, size)
+    return seq(inner, length=size)

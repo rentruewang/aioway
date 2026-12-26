@@ -6,14 +6,13 @@ from aioway.t.cols import TNode
 
 from .tspecs import (
     AnyTSpec,
-    KindTSpec,
     TSpec,
 )
 
 __all__ = ["TreeTSpec"]
 
 
-class TreeTSpec(KindTSpec[TNode]):
+class TreeTSpec(TSpec[TNode]):
     "A `TNode` tree. Replaces `TNodeTSpec`."
 
     data: TSpec = AnyTSpec()

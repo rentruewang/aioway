@@ -17,7 +17,7 @@ from aioway.t._utils import tcol_to_tdict
 from aioway.t.attrs import DTypeFamily, parse_attr
 
 from .extends import Fields, TypeReq
-from .tspecs import InvalidValueForTSpec, KindTSpec, TSpec
+from .tspecs import InvalidValueForTSpec, TSpec
 
 __all__ = [
     "DTypeTSpec",
@@ -73,14 +73,14 @@ class UpperTSpec(TSpec[torch.Tensor]):
         return isinstance(obj, torch.Tensor) and bool((obj <= self.high).all())
 
 
-class TensorTSpec(KindTSpec[torch.Tensor]):
+class TensorTSpec(TSpec[torch.Tensor]):
     "A tensor. Any shape: it's all batch."
 
     def is_in(self, obj: torch.Tensor, /) -> bool:
         return isinstance(obj, torch.Tensor)
 
 
-class FieldsTSpec[T](KindTSpec[T]):
+class FieldsTSpec[T](TSpec[T]):
     "Shared by struct and dict: these fields, each in its tspec."
 
     fields: Fields = Fields()

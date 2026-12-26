@@ -4,26 +4,30 @@
 
 import typing
 
-from aioway.t.attrs import DTypeFamily, Shape
+from aioway.t.attrs import DTypeFamily, Shape, ShapeGlob
 
 from .core import (
+    AxesTSpec,
+    AxisOrdering,
     DTypeTSpec,
-    KindTSpec,
     LowerTSpec,
-    SeqTSpec,
+    OrTSpec,
+    ShapeTSpec,
+    TensorTSpec,
     TSpec,
     UpperTSpec,
+    cnf,
     extract,
 )
 
 __all__ = [
     "Accessor",
-    "leaf_of",
     "family_of",
     "lower_of",
     "upper_of",
     "range_of",
     "shape_of",
+    "axes_of",
 ]
 
 
@@ -34,38 +38,29 @@ class Accessor[T](typing.Protocol):
     def __call__(self, tspec: TSpec, /) -> T | None: ...
 
 
-def leaf_of(tspec: TSpec, /) -> TSpec:
-    "What is at the bottom of nested seqs."
-
-    while (outer := extract(tspec, SeqTSpec)) is not None:
-        tspec = outer.inner
-
-    return tspec
-
-
 def family_of(tspec: TSpec, /) -> DTypeFamily | None:
-    "The dtype family of the leaf, `None` if unknown."
+    "The dtype family, `None` if unknown."
 
-    dtype = extract(leaf_of(tspec), DTypeTSpec)
+    dtype = extract(tspec, DTypeTSpec)
     return dtype.family if dtype is not None else None
 
 
 def lower_of(tspec: TSpec, /) -> float | None:
-    "The lowest value of the leaf, `None` if unknown."
+    "The lowest value, `None` if unknown."
 
-    lower = extract(leaf_of(tspec), LowerTSpec)
+    lower = extract(tspec, LowerTSpec)
     return lower.low if lower is not None else None
 
 
 def upper_of(tspec: TSpec, /) -> float | None:
-    "The highest value of the leaf, `None` if unknown."
+    "The highest value, `None` if unknown."
 
-    upper = extract(leaf_of(tspec), UpperTSpec)
+    upper = extract(tspec, UpperTSpec)
     return upper.high if upper is not None else None
 
 
 def range_of(tspec: TSpec, /) -> tuple[float, float] | None:
-    "The `(low, high)` of the leaf, `None` if either is unknown."
+    "The `(low, high)`, `None` if either is unknown."
 
     low = lower_of(tspec)
     high = upper_of(tspec)
@@ -73,7 +68,30 @@ def range_of(tspec: TSpec, /) -> tuple[float, float] | None:
 
 
 def shape_of(tspec: TSpec, /) -> Shape | None:
-    "The shape per example, `None` if unknown or not exact."
+    "The shape per example, `()` if a tensor has no list dims, `None` if unknown or not exact."
 
-    kind = extract(tspec, KindTSpec)
-    return kind.shape_glob.exact_shape if kind is not None else None
+    if (shape := extract(tspec, ShapeTSpec)) is not None:
+        return ShapeGlob(shape.dims).exact_shape
+
+    if extract(tspec, TensorTSpec) is None or _shapes_differ(tspec):
+        return None
+
+    return Shape.parse()
+
+
+def axes_of(tspec: TSpec, /) -> tuple[AxisOrdering, ...] | None:
+    "The ordering of each list dim, `None` if unknown."
+
+    axes = extract(tspec, AxesTSpec)
+    return axes.orderings if axes is not None else None
+
+
+def _shapes_differ(tspec: TSpec, /) -> bool:
+    "If the sides of an `|` have different shapes, e.g. `image | vec`."
+
+    return any(
+        isinstance(part, ShapeTSpec)
+        for either in cnf(tspec)
+        if isinstance(either, OrTSpec)
+        for part in either.tspecs
+    )

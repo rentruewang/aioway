@@ -11,12 +11,13 @@ from aioway._utils import DictRuleList, type_rule_list
 from aioway.t import (
     AxisOrdering,
     DictTSpec,
-    ListKindTSpec,
     TDictTSpec,
     TSpec,
+    axes_of,
     boxes_tspec,
     dict_tspec,
     dist_tspec,
+    extract,
     float_tensor_tspec,
     grid_tspec,
     image_tspec,
@@ -52,15 +53,13 @@ class HeadSignIO:
     def inner_most_tspec_level(self):
         "List dims after batch, and the innermost tdict tspec."
 
-        ndim, dom = 0, self.output
-        while isinstance(dom, ListKindTSpec):
-            ndim, dom = ndim + 1, dom.inner
-        assert isinstance(dom, TDictTSpec), dom
-        return _TSpecLevel(ndim, dom)
+        fields = extract(self.output, TDictTSpec)
+        assert fields is not None, self.output
+        return _TSpecLevel(len(axes_of(self.output) or ()), fields)
 
 
 class _TSpecLevel(typing.NamedTuple):
-    "Get how many `level`s the `tspec` is nested."
+    "How many list dims (`level`) are around the `tspec`."
 
     level: int
     tspec: TDictTSpec

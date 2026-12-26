@@ -7,7 +7,6 @@ import pytest
 from aioway.t import (
     AnyTSpec,
     AxisOrdering,
-    SeqTSpec,
     SetTSpec,
     TreeTSpec,
     float_tensor_tspec,
@@ -19,6 +18,7 @@ from aioway.t import (
     tensor_tspec,
     video_tspec,
 )
+from aioway.t.tspecs.utils import seq
 
 # Hashing ====
 
@@ -35,7 +35,7 @@ from aioway.t import (
         lambda: tdict_tspec(
             {"x": float_tensor_tspec(), "y": sized_image_tspec(3, 4, 5)}
         ),
-        lambda: SeqTSpec(float_tensor_tspec(), ordering=AxisOrdering.TEMPORAL),
+        lambda: seq(float_tensor_tspec(), AxisOrdering.TEMPORAL),
         lambda: SetTSpec(float_tensor_tspec()),
         lambda: TreeTSpec(tdict_tspec({"x": float_tensor_tspec()})),
     ]
