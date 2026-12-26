@@ -8,9 +8,7 @@ from aioway.t import (
     float_tensor_tspec,
     int_tensor_tspec,
     range_of,
-    range_tspec,
     shape_of,
-    shape_tspec,
 )
 
 from ._utils import Activation, linear_tree, observ_op
@@ -20,8 +18,8 @@ __all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 
 
 @emitter_function(
-    observ=float_tensor_tspec() & shape_tspec(),
-    action=float_tensor_tspec() & shape_tspec(),
+    observ=float_tensor_tspec(),
+    action=float_tensor_tspec(),
 )
 def linear_regression(observ: TSpec, action: TSpec) -> Op:
     """
@@ -48,8 +46,8 @@ class ClfLogitHeadEmit(Emit):
     @property
     def key(self) -> EmitKey:
         return EmitKey(
-            observ=float_tensor_tspec() & shape_tspec(),
-            action=int_tensor_tspec() & range_tspec(),
+            observ=float_tensor_tspec(),
+            action=int_tensor_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
@@ -100,8 +98,8 @@ class MlpEmit(_MlpEmit):
     @property
     def key(self) -> EmitKey:
         return EmitKey(
-            observ=float_tensor_tspec() & shape_tspec(),
-            action=float_tensor_tspec() & shape_tspec(),
+            observ=float_tensor_tspec(),
+            action=float_tensor_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:

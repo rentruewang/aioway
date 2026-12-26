@@ -1,15 +1,15 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import abc
-import collections
 import contextlib as ctxl
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
 from aioway.ops import Op
-from aioway.t import DTypeTSpec, NotTSpec, OrTSpec, TSpec, cnf
+from aioway.t import OrTSpec, TSpec, cnf
 
 __all__ = ["Emit", "EmitKey", "emit", "emitter_function"]
 
@@ -17,20 +17,17 @@ type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
 
 
 class EmitKey(typing.NamedTuple):
-    """
-    The parts the inputs must have, more is fine.
-    Dtypes must be equal, others (shape, range) must be there, with any value.
-    """
+    "What the inputs must have, exactly. More is fine, see `README.md`."
 
     observ: TSpec
     action: TSpec
 
+    def matches(self, observ: TSpec, action: TSpec, /) -> bool:
+        return _implies(observ, self.observ) and _implies(action, self.action)
 
-type _Parts = frozenset[tuple[str, TSpec | type[TSpec]]]
-"What the observation and the action have, see `_parts`."
 
-_EMITTERS: dict[_Parts, AnySet[Emit]] = collections.defaultdict(any_set)
-"The emitters that are considered, by the parts they need."
+_EMITTERS: AnySet[Emit] = any_set()
+"The emitters that are considered."
 
 
 def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[Op]:
@@ -38,15 +35,9 @@ def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[Op]:
     Emit some candidates based on the given spaces.
     """
 
-    parts = _parts(observ, action)
-
-    for needs, emitters in _EMITTERS.items():
-        if not needs <= parts:
-            continue
-
-        for emitter in emitters:
-            if (result := emitter.emit(observ, action)) is not NotImplemented:
-                yield result
+    for emitter in _EMITTERS:
+        if (result := emitter(observ, action)) is not NotImplemented:
+            yield result
 
 
 @typing.dataclass_transform(frozen_default=True)
@@ -74,7 +65,7 @@ class Emit(_EmitterDclsMixin, abc.ABC):
 
     @typing.final
     def __call__(self, observ: TSpec, action: TSpec, /) -> Op:
-        if not _parts(*self.key) <= _parts(observ, action):
+        if not self.key.matches(observ, action):
             return NotImplemented
 
         return self.emit(observ, action)
@@ -96,12 +87,11 @@ class Emit(_EmitterDclsMixin, abc.ABC):
         Consider the current instance of emitter.
         """
 
-        emitters = _EMITTERS[_parts(*self.key)]
-        emitters.add(self)
+        _EMITTERS.add(self)
         try:
             yield self
         finally:
-            emitters.discard(self)
+            _EMITTERS.discard(self)
 
 
 class _FuncEmit(Emit):
@@ -132,13 +122,19 @@ def emitter_function(*, observ: TSpec, action: TSpec) -> cabc.Callable[[_EmitOp]
     return lambda function: _FuncEmit(function, observ, action)
 
 
-def _parts(observ: TSpec, action: TSpec, /) -> _Parts:
-    "The parts of both `cnf`s. Only the type if the value doesn't matter."
+def _implies(tspec: TSpec, needs: TSpec, /) -> bool:
+    "Every clause of `needs` has a clause of `tspec` that is a subset, e.g. `a & b` implies `a | c`."
 
-    exact = DTypeTSpec | OrTSpec | NotTSpec
+    return all(
+        any(clause <= need for clause in _clauses(tspec)) for need in _clauses(needs)
+    )
 
-    return frozenset(
-        (side, part if isinstance(part, exact) else type(part))
-        for side, tspec in [("observ", observ), ("action", action)]
+
+@functools.lru_cache
+def _clauses(tspec: TSpec, /) -> tuple[frozenset[TSpec], ...]:
+    "The `cnf`, each `|` as a set, e.g. `a & (b | c)` -> `({a}, {b, c})`."
+
+    return tuple(
+        frozenset(part.tspecs if isinstance(part, OrTSpec) else (part,))
         for part in cnf(tspec)
     )

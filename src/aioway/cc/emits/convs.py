@@ -13,9 +13,8 @@ from aioway.t import (
     TSpec,
     fake_mode,
     float_tensor_tspec,
-    range_tspec,
+    range_of,
     shape_of,
-    shape_tspec,
 )
 
 from ._utils import Activation, linear_tree, observ_op
@@ -50,11 +49,14 @@ class ImageRegressorEmit(Emit):
     @property
     def key(self) -> EmitKey:
         return EmitKey(
-            observ=float_tensor_tspec() & shape_tspec() & range_tspec(),
-            action=float_tensor_tspec() & shape_tspec(),
+            observ=float_tensor_tspec(),
+            action=float_tensor_tspec(),
         )
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
+        if range_of(observ) is None:
+            return NotImplemented
+
         # Observation should be [C, H, W].
         ins = shape_of(observ)
         if ins is None or ins.ndim != 3:
