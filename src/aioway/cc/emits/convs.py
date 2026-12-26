@@ -9,10 +9,16 @@ from torch import nn
 
 from aioway._utils import is_list_of
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec, fake_mode, family_of, range_of, shape_of
+from aioway.t import (
+    TSpec,
+    fake_mode,
+    float_tensor_tspec,
+    range_of,
+    shape_of,
+)
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit
+from .emitters import Emit, EmitKey
 
 __all__ = ["ImageRegressorEmit"]
 
@@ -40,11 +46,15 @@ class ImageRegressorEmit(Emit):
     def __len__(self) -> int:
         return self._size
 
-    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        if family_of(observ) != "float" or range_of(observ) is None:
-            return NotImplemented
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec(),
+            action=float_tensor_tspec(),
+        )
 
-        if family_of(action) != "float":
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
+        if range_of(observ) is None:
             return NotImplemented
 
         # Observation should be [C, H, W].

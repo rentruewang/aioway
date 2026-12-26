@@ -35,6 +35,7 @@ __all__ = [
     "int_range_tspec",
     "float_range_tspec",
     "tdict_tspec",
+    "int_range_item_tspec",
 ]
 
 
@@ -186,3 +187,9 @@ def tdict_tspec(fields: cabc.Mapping[str, TSpec], /) -> TDictTSpec:
     "A tensordict with these fields, other fields allowed."
 
     return TDictTSpec.from_mapping(fields)
+
+
+def int_range_item_tspec(low: int, high: int) -> TSpec:
+    "One int per example, values in `[low, high]`."
+
+    return int_range_tspec(low, high)

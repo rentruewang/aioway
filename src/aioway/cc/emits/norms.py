@@ -7,10 +7,10 @@ import typing
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec, family_of, shape_of
+from aioway.t import TSpec, float_tensor_tspec, shape_of
 
 from ._utils import observ_op
-from .emitters import Emit, emitter_function
+from .emitters import Emit, EmitKey
 
 __all__ = ["NormEmit", "NormType", "layer_norm_emit"]
 
@@ -24,8 +24,15 @@ class NormEmit(Emit):
     ndim: typing.Literal[1, 2, 3] = 2
     "Non channel dims: 1d, 2d or 3d norm, a rule each."
 
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec(),
+            action=float_tensor_tspec(),
+        )
+
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        if observ != action or family_of(observ) != "float":
+        if observ != action:
             return NotImplemented
 
         shape = shape_of(observ)
@@ -40,9 +47,12 @@ class NormEmit(Emit):
         return klass(num_features=num_features)
 
 
-@emitter_function
+@EmitKey(
+    observ=float_tensor_tspec(),
+    action=float_tensor_tspec(),
+).register
 def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
-    if observ != action or family_of(observ) != "float":
+    if observ != action:
         return NotImplemented
 
     shape = shape_of(observ)

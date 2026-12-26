@@ -6,9 +6,9 @@ import pytest
 import torch
 from torch import nn, optim
 
-from aioway.cc.emits import float_list_tspec
 from aioway.io import InputTarget, InputTargetLikeDset
 from aioway.ml import Eval, Fit, Train
+from aioway.t import float_list_tspec
 
 
 class _LinearDset(InputTargetLikeDset):

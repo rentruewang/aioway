@@ -3,23 +3,36 @@
 import abc
 import contextlib as ctxl
 import dataclasses as dcls
+import functools
 import typing
 from collections import abc as cabc
 
 from aioway._utils import AnySet, any_set
 from aioway.ops import Op
-from aioway.t import TSpec
+from aioway.t import OrTSpec, TSpec, cnf
 
-__all__ = [
-    "Emit",
-    "emit",
-    "emitter_function",
-]
+__all__ = ["Emit", "EmitKey", "emit"]
+
+type _EmitLike = cabc.Callable[[TSpec, TSpec], Op]
+
+
+class EmitKey(typing.NamedTuple):
+    "What the inputs must have, exactly. More is fine, see `README.md`."
+
+    observ: TSpec
+    action: TSpec
+
+    def matches(self, observ: TSpec, action: TSpec, /) -> bool:
+        return _implies(observ, self.observ) and _implies(action, self.action)
+
+    def register(self, function: _EmitLike, /) -> Emit:
+        "The decorator to wrap a function as an `Emit`, with this as its `key`."
+
+        return _FuncEmit(function, self)
+
 
 _EMITTERS: AnySet[Emit] = any_set()
 "The emitters that are considered."
-
-type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
 
 
 def emit(observ: TSpec, action: TSpec, /) -> cabc.Generator[Op]:
@@ -44,17 +57,27 @@ class Emit(_EmitterDclsMixin, abc.ABC):
     The base class for `Emit`s.
     """
 
+    @property
+    @abc.abstractmethod
+    def key(self) -> EmitKey:
+        "What the inputs must have."
+
+        raise NotImplementedError
+
     @typing.final
     def __post_init__(self) -> None:
         self._validate()
 
     @typing.final
     def __call__(self, observ: TSpec, action: TSpec, /) -> Op:
+        if not self.key.matches(observ, action):
+            return NotImplemented
+
         return self.emit(observ, action)
 
     @abc.abstractmethod
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        "Emit for the tspecs. Return `NotImplemented` if they are not supported."
+        "Emit for the tspecs, which match `key`. Return `NotImplemented` if they are not supported."
 
         raise NotImplementedError
 
@@ -79,16 +102,35 @@ class Emit(_EmitterDclsMixin, abc.ABC):
 class _FuncEmit(Emit):
     "The emitter function."
 
-    function: _EmitOp
+    function: _EmitLike
     """
     The function to wrap.
     """
+
+    emit_key: EmitKey
+    "The `key` to return."
+
+    @property
+    def key(self) -> EmitKey:
+        return self.emit_key
 
     def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         return self.function(observ, action)
 
 
-def emitter_function(function: _EmitOp, /) -> Emit:
-    "The decorator function to wrap a function as an `Emit`."
+def _implies(tspec: TSpec, needs: TSpec, /) -> bool:
+    "Every clause of `needs` has a clause of `tspec` that is a subset, e.g. `a & b` implies `a | c`."
 
-    return _FuncEmit(function)
+    return all(
+        any(clause <= need for clause in _clauses(tspec)) for need in _clauses(needs)
+    )
+
+
+@functools.lru_cache
+def _clauses(tspec: TSpec, /) -> tuple[frozenset[TSpec], ...]:
+    "The `cnf`, each `|` as a set, e.g. `a & (b | c)` -> `({a}, {b, c})`."
+
+    return tuple(
+        frozenset(part.tspecs if isinstance(part, OrTSpec) else (part,))
+        for part in cnf(tspec)
+    )

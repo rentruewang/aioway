@@ -12,7 +12,7 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
-from .items import tensor_tspec
+from .items import float_range_tspec, float_tensor_tspec, int_tensor_tspec, tensor_tspec
 from .logics import AndTSpec, NotTSpec, OrTSpec, extract
 from .tspecs import TSpec
 
@@ -23,6 +23,9 @@ __all__ = [
     "seq",
     "sized_tspec",
     "padded_set_tspec",
+    "float_list_tspec",
+    "float_range_list_tspec",
+    "int_list_tspec",
 ]
 
 
@@ -112,3 +115,21 @@ def padded_set_tspec(inner: TSpec, size: int = -1) -> TSpec:
     """
 
     return seq(inner, length=size)
+
+
+def float_list_tspec(length: int, *shape: int) -> TSpec:
+    "Float examples of shape `[length, *shape]`."
+
+    return sized_tspec(length, *shape, inner=float_tensor_tspec())
+
+
+def float_range_list_tspec(low: float, high: float, length: int, *shape: int) -> TSpec:
+    "Float examples of shape `[length, *shape]`, values in `[low, high]`."
+
+    return sized_tspec(length, *shape, inner=float_range_tspec(low, high))
+
+
+def int_list_tspec(length: int, *shape: int) -> TSpec:
+    "Int examples of shape `[length, *shape]`."
+
+    return sized_tspec(length, *shape, inner=int_tensor_tspec())

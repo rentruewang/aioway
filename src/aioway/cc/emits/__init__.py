@@ -6,4 +6,3 @@ from .convs import *
 from .emitters import *
 from .linear import *
 from .norms import *
-from .tspecs import *

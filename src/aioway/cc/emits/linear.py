@@ -3,22 +3,28 @@
 from torch import nn
 
 from aioway.ops import Op, ThunkOp, wrap_nn_op
-from aioway.t import TSpec, family_of, range_of, shape_of
+from aioway.t import (
+    TSpec,
+    float_tensor_tspec,
+    int_tensor_tspec,
+    range_of,
+    shape_of,
+)
 
 from ._utils import Activation, linear_tree, observ_op
-from .emitters import Emit, emitter_function
+from .emitters import Emit, EmitKey
 
 __all__ = ["linear_regression", "ClfLogitHeadEmit", "MlpEmit"]
 
 
-@emitter_function
+@EmitKey(
+    observ=float_tensor_tspec(),
+    action=float_tensor_tspec(),
+).register
 def linear_regression(observ: TSpec, action: TSpec) -> Op:
     """
     `Linear` from float to float.
     """
-
-    if family_of(observ) != "float" or family_of(action) != "float":
-        return NotImplemented
 
     ins = shape_of(observ)
     if ins is None or ins.ndim != 1:
@@ -37,10 +43,15 @@ class ClfLogitHeadEmit(Emit):
     emitter: Emit
     "Emits a regression model."
 
-    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        rng = range_of(action)
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec(),
+            action=int_tensor_tspec(),
+        )
 
-        if family_of(action) != "int" or rng is None:
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
+        if (rng := range_of(action)) is None:
             return NotImplemented
 
         ins = shape_of(observ)
@@ -84,10 +95,14 @@ class MlpEmit(_MlpEmit):
     Emits `Linear`s with activations in between.
     """
 
-    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
-        if family_of(observ) != "float" or family_of(action) != "float":
-            return NotImplemented
+    @property
+    def key(self) -> EmitKey:
+        return EmitKey(
+            observ=float_tensor_tspec(),
+            action=float_tensor_tspec(),
+        )
 
+    def emit(self, observ: TSpec, action: TSpec, /) -> Op:
         ins = shape_of(observ)
         if ins is None or ins.ndim != 1:
             return NotImplemented
