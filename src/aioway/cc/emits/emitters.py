@@ -13,7 +13,7 @@ from aioway.t import OrTSpec, TSpec, cnf
 
 __all__ = ["Emit", "EmitKey", "emit"]
 
-type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
+type _EmitLike = cabc.Callable[[TSpec, TSpec], Op]
 
 
 class EmitKey(typing.NamedTuple):
@@ -25,7 +25,7 @@ class EmitKey(typing.NamedTuple):
     def matches(self, observ: TSpec, action: TSpec, /) -> bool:
         return _implies(observ, self.observ) and _implies(action, self.action)
 
-    def register(self, function: _EmitOp, /) -> Emit:
+    def register(self, function: _EmitLike, /) -> Emit:
         "The decorator to wrap a function as an `Emit`, with this as its `key`."
 
         return _FuncEmit(function, self)
@@ -102,7 +102,7 @@ class Emit(_EmitterDclsMixin, abc.ABC):
 class _FuncEmit(Emit):
     "The emitter function."
 
-    function: _EmitOp
+    function: _EmitLike
     """
     The function to wrap.
     """
