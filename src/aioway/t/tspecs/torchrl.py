@@ -13,26 +13,31 @@ __all__ = ["trl_tspec"]
 def trl_tspec(spec: trl.TensorSpec, /) -> TSpec:
     "Convert a torchrl spec. Raises `NotImplementedError` if a `TSpec` can't express it."
 
-    # Exact types, as e.g. `Binary` is a `Categorical`, `StackedComposite` is a `Composite`.
-    if type(spec) is trl.Composite:
-        return tdict_tspec({str(key): trl_tspec(val) for key, val in spec.items()})
+    leaf = lambda *bounds: sized_tspec(
+        *spec.shape,
+        inner=AndTSpec((TensorTSpec(), dtype_tspec(spec.dtype), *bounds)),
+    )
 
-    bounds: tuple[TSpec, ...] = ()
+    match spec:
+        # Subclasses of the cases below, but not convertible.
+        case trl.StackedComposite() | trl.MultiCategorical() | trl.Binary():
+            pass
 
-    if isinstance(spec, trl.Bounded):
-        lows = spec.low.unique().tolist()
-        highs = spec.high.unique().tolist()
+        case trl.Composite():
+            return tdict_tspec({str(key): trl_tspec(val) for key, val in spec.items()})
 
-        if len(lows) != 1 or len(highs) != 1:
-            raise NotImplementedError(f"Bounds differ per element: {spec=}.")
+        case trl.Unbounded():
+            return leaf()
 
-        bounds = LowerTSpec(lows[0]), UpperTSpec(highs[0])
+        case trl.Bounded():
+            lows = spec.low.unique().tolist()
+            highs = spec.high.unique().tolist()
 
-    elif type(spec) is trl.Categorical and spec.mask is None:
-        bounds = LowerTSpec(0), UpperTSpec(spec.n - 1)
+            # A tspec has 1 bound for all elements.
+            if len(lows) == len(highs) == 1:
+                return leaf(LowerTSpec(lows[0]), UpperTSpec(highs[0]))
 
-    elif not isinstance(spec, trl.Unbounded):
-        raise NotImplementedError(f"Cannot convert {spec=}.")
+        case trl.Categorical(mask=None):
+            return leaf(LowerTSpec(0), UpperTSpec(spec.n - 1))
 
-    item = AndTSpec((TensorTSpec(), dtype_tspec(spec.dtype), *bounds))
-    return sized_tspec(*spec.shape, inner=item)
+    raise NotImplementedError(f"Cannot convert {spec=}.")
