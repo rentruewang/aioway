@@ -11,12 +11,7 @@ from aioway._utils import AnySet, any_set
 from aioway.ops import Op
 from aioway.t import DTypeTSpec, NotTSpec, OrTSpec, TSpec, cnf
 
-__all__ = [
-    "Emit",
-    "EmitKey",
-    "emit",
-    "emitter_function",
-]
+__all__ = ["Emit", "EmitKey", "emit", "emitter_function"]
 
 type _EmitOp = cabc.Callable[[TSpec, TSpec], Op]
 
