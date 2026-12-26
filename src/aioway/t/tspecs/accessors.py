@@ -27,6 +27,7 @@ __all__ = [
     "upper_of",
     "range_of",
     "shape_of",
+    "ndim_of",
     "axes_of",
 ]
 
@@ -77,6 +78,13 @@ def shape_of(tspec: TSpec, /) -> Shape | None:
         return None
 
     return Shape.parse()
+
+
+def ndim_of(tspec: TSpec, /) -> int:
+    "The number of list dims, also if their lengths are unknown."
+
+    shape = extract(tspec, ShapeTSpec)
+    return len(shape.dims) if shape is not None else 0
 
 
 def axes_of(tspec: TSpec, /) -> tuple[AxisOrdering, ...] | None:

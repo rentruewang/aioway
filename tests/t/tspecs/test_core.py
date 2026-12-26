@@ -16,6 +16,7 @@ from aioway.t import (
     TSet,
     UpperTSpec,
     axes_of,
+    ndim_of,
     shape_of,
 )
 from aioway.t.tspecs.utils import padded_set_tspec
@@ -95,6 +96,10 @@ class TestSeq:
         assert axes_of(d) == (T, S)
         assert torch.zeros(3, 5) in d
         assert torch.zeros(3, 5).int() not in d
+
+    def test_ndim(self):
+        assert ndim_of(seq(seq(FLOAT, 5))) == 2
+        assert ndim_of(FLOAT) == 0
 
     def test_no_dims(self):
         assert shape_of(FLOAT) == ()

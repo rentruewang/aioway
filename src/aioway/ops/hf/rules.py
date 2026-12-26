@@ -13,7 +13,6 @@ from aioway.t import (
     DictTSpec,
     TDictTSpec,
     TSpec,
-    axes_of,
     boxes_tspec,
     dict_tspec,
     dist_tspec,
@@ -23,6 +22,7 @@ from aioway.t import (
     image_tspec,
     int_range_tspec,
     mask_tspec,
+    ndim_of,
     padded_set_tspec,
     pixel_mask_tspec,
     spectrogram_tspec,
@@ -55,7 +55,7 @@ class HeadSignIO:
 
         fields = extract(self.output, TDictTSpec)
         assert fields is not None, self.output
-        return _TSpecLevel(len(axes_of(self.output) or ()), fields)
+        return _TSpecLevel(ndim_of(self.output), fields)
 
 
 class _TSpecLevel(typing.NamedTuple):
