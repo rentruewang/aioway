@@ -2,7 +2,7 @@
 
 "Vision tspecs: grids, images, videos, boxes."
 
-from .core import AxisOrdering, SeqTSpec, TensorTSpec, TSpec
+from .core import AxisOrdering, TensorTSpec, TSpec
 from .utils import int_range_tspec, seq, tensor_tspec
 
 __all__ = [
@@ -16,20 +16,20 @@ __all__ = [
 ]
 
 
-def grid_tspec(inner: TSpec = TensorTSpec()) -> SeqTSpec:
+def grid_tspec(inner: TSpec = TensorTSpec()) -> TSpec:
     "`Spatial[Spatial[inner]]`, `[H, W, ...]`."
 
     spatial = AxisOrdering.SPATIAL
     return seq(seq(inner, spatial), spatial)
 
 
-def image_tspec() -> SeqTSpec:
+def image_tspec() -> TSpec:
     "`Seq[Spatial[Spatial]]`, `[C, H, W]`."
 
     return seq(grid_tspec())
 
 
-def sized_image_tspec(channels: int, height: int, width: int) -> SeqTSpec:
+def sized_image_tspec(channels: int, height: int, width: int) -> TSpec:
     "An image of this many channels, height and width."
 
     spatial = AxisOrdering.SPATIAL
@@ -37,13 +37,13 @@ def sized_image_tspec(channels: int, height: int, width: int) -> SeqTSpec:
     return seq(seq(row, spatial, height), length=channels)
 
 
-def video_tspec() -> SeqTSpec:
+def video_tspec() -> TSpec:
     "`Temporal[Seq[Spatial[Spatial]]]`, `[T, C, H, W]`."
 
     return seq(image_tspec(), AxisOrdering.TEMPORAL)
 
 
-def sized_video_tspec(frames: int, channels: int, height: int, width: int) -> SeqTSpec:
+def sized_video_tspec(frames: int, channels: int, height: int, width: int) -> TSpec:
     "A video of this many frames, channels, height and width."
 
     return seq(
@@ -51,13 +51,13 @@ def sized_video_tspec(frames: int, channels: int, height: int, width: int) -> Se
     )
 
 
-def boxes_tspec() -> SeqTSpec:
+def boxes_tspec() -> TSpec:
     "A box, `[4]`."
 
     return seq(tensor_tspec(), length=4)
 
 
-def pixel_mask_tspec() -> SeqTSpec:
+def pixel_mask_tspec() -> TSpec:
     "`Grid[{0, 1}]`, `[H, W]`, 1 = real pixel, 0 = padding. E.g. DETR's `pixel_mask`."
 
     return grid_tspec(int_range_tspec(0, 1))

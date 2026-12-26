@@ -6,7 +6,6 @@ import abc
 import dataclasses as dcls
 import typing
 
-from aioway.t.attrs import InexactShape, Shape, ShapeGlob, WrongNdim
 from aioway.t.cols import is_tensor_container, is_tensor_or_none_container
 
 lazy from .logics import AndTSpec, NotTSpec, OrTSpec
@@ -15,8 +14,6 @@ __all__ = [
     "TSpec",
     "InvalidValueForTSpec",
     "NotNullTSpec",
-    "ShapeMixin",
-    "KindTSpec",
     "UnitTSpec",
     "AnyTSpec",
 ]
@@ -85,52 +82,7 @@ class TSpec[T = typing.Any](_TSpecDclsMixin, abc.ABC):
         return obj is None or is_tensor_or_none_container(obj)
 
 
-class ShapeMixin:
-    "Shape related methods of a `TSpec`, for tensor containers. E.g. `UnitTSpec` has no shape."
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "The shape per example. Batch is any leading dims in front of it. Default `...`, any shape."
-
-        return ShapeGlob()
-
-    @property
-    def shape(self) -> Shape:
-        if (shape := self.shape_glob.exact_shape) is None:
-            raise InexactShape(f"{self.shape_glob} is not exact")
-
-        return shape
-
-    @property
-    def ndim(self) -> int:
-        return self.shape_glob.ndim
-
-    def batch_size_of(self, obj: typing.Any, /) -> Shape:
-        """
-        The leading dims of `obj.shape`, in front of the trailing ones `shape_glob` matches.
-
-        `...` matches as few dims as possible, s.t. the batch is as big as possible.
-        E.g. `shape_glob` `(..., 3)` on `(8, 4, 3)` -> `(8, 4)`, the default `(...,)` -> the whole shape.
-
-        Raises:
-            WrongNdim: If no trailing dims of `obj.shape` match `shape_glob`.
-        """
-
-        dims = tuple(obj.shape)
-        glob = self.shape_glob
-
-        # Item dims if `...` matches none.
-        fewest = sum(d is not ... for d in glob.dims)
-
-        # Attempt every sizes.
-        for cut in range(len(dims) - fewest, -1, -1):
-            if dims[cut:] in glob:
-                return Shape.parse(dims[:cut])
-
-        raise WrongNdim(f"No trailing dims of {list(dims)} match {glob}.")
-
-
-class NotNullTSpec(ShapeMixin, TSpec):
+class NotNullTSpec(TSpec):
     "Any tensor container (no `None`s)."
 
     def __str__(self) -> str:
@@ -138,18 +90,6 @@ class NotNullTSpec(ShapeMixin, TSpec):
 
     def is_in(self, obj, /) -> bool:
         return is_tensor_container(obj)
-
-
-class KindTSpec[T = typing.Any](ShapeMixin, TSpec[T]):
-    """
-    The base of the 4 kinds: item, seq, set, tree.
-    """
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        "No list dims by default (item, struct, dict, tree). Seq / set add theirs."
-
-        return ShapeGlob.empty()
 
 
 class UnitTSpec(TSpec[None]):

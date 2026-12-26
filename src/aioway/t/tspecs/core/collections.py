@@ -6,7 +6,7 @@ import abc
 import typing
 from collections import abc as cabc
 
-from .tspecs import InvalidValueForTSpec, ShapeMixin, TSpec
+from .tspecs import InvalidValueForTSpec, TSpec
 
 __all__ = [
     "CollectionTSpec",
@@ -17,8 +17,12 @@ __all__ = [
 ]
 
 
-class CollectionTSpec[T = typing.Any](ShapeMixin, TSpec[T], abc.ABC):
-    "Base of loose collections: str keys, each item in its own `TSpec`."
+class CollectionTSpec[T = typing.Any](TSpec[T], abc.ABC):
+    """
+    Base of loose collections: str keys, each item in its own `TSpec`.
+
+    Exists for shared parts of the collections.
+    """
 
     @property
     @abc.abstractmethod

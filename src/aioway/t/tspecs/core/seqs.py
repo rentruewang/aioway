@@ -1,11 +1,10 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 """
-The seq family: `inner[length]`, ordered. Only size / ordering / inner, backend agnostic.
-A list `ndim` deep is dim `-ndim` of a tensor, or `batch_size[-ndim]` of a tensordict / tensorclass.
+The list dims of a tspec: flat, outermost first, `[C, H, W]` for an image.
+They are the trailing dims of a tensor, or of the `batch_size` of a tensordict / tensorclass.
 """
 
-import dataclasses as dcls
 import enum
 
 import tensordict as td
@@ -13,14 +12,9 @@ import torch
 
 from aioway.t.attrs import ShapeGlob
 
-from .logics import extract
-from .tspecs import (
-    AnyTSpec,
-    KindTSpec,
-    TSpec,
-)
+from .tspecs import TSpec
 
-__all__ = ["AxisOrdering", "ListKindTSpec", "SeqTSpec"]
+__all__ = ["AxisOrdering", "ShapeTSpec", "AxesTSpec"]
 
 
 class AxisOrdering(enum.Enum):
@@ -39,45 +33,23 @@ class AxisOrdering(enum.Enum):
     "Sums to 1."
 
 
-class ListKindTSpec(KindTSpec):
-    """
-    Shared by seq and set: `inner[length]`, one list dim at `-ndim`.
-    Checks dim `-ndim`, then `inner` on one element (dim removed, batch kept): recursive from the end.
-    """
+class ShapeTSpec(TSpec):
+    "The trailing dims are `dims`, `-1` if any length. Dims in front are batch."
 
-    inner: TSpec = AnyTSpec()
-    "The tspec of each element. `AnyTSpec` = any element."
-
-    length: int = -1
-    "`-1` if any."
-
-    @property
-    def shape_glob(self) -> ShapeGlob:
-        inner = extract(self.inner, KindTSpec)
-        inner_dims = inner.shape_glob.dims if inner is not None else ()
-        return ShapeGlob((self.length, *inner_dims))
+    dims: tuple[int, ...]
 
     def is_in(self, obj, /) -> bool:
         if not isinstance(obj, torch.Tensor) and not td.is_tensor_collection(obj):
             return False
 
-        dims = tuple(obj.shape)
-        ndim = self.ndim
-
-        if len(dims) < ndim or not self._length_ok(dims[-ndim]):
-            return False
-
-        # Homogeneous, so the same over the whole obj.
-        return self.inner.is_in(obj) and super().is_in(obj)
-
-    def _length_ok(self, length: int) -> bool:
-        return self.length in (-1, length)
+        return tuple(obj.shape) in ShapeGlob((..., *self.dims))
 
 
-class SeqTSpec(ListKindTSpec):
-    "Ordered `inner[length]`."
+class AxesTSpec(TSpec):
+    "The ordering of each list dim."
 
-    ordering: AxisOrdering = dcls.field(default=AxisOrdering.PLAIN, kw_only=True)
+    orderings: tuple[AxisOrdering, ...]
 
-    def __str__(self) -> str:
-        return f"Seq[{self.inner}, {self.ordering.value}, {self.length}]"
+    def is_in(self, obj, /) -> bool:
+        # The value can't show it.
+        return True
