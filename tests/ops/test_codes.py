@@ -7,8 +7,8 @@ from torch import nn, optim
 from aioway._signs import Param
 from aioway.ops import (
     RHS_RULES,
+    Func,
     RhsItem,
-    ThunkOp,
     VarName,
     backward_thunk,
     call_thunk,
@@ -45,7 +45,7 @@ def test_effect_renders(members, idx):
 
 def test_dict_gather_renders():
     ins = {k: func_input_thunk(Param(k), not_null_tspec()) for k in "ab"}
-    func = ThunkOp(dict_gather_thunk(**ins))
+    func = Func(dict_gather_thunk(**ins))
     assert "return frozendict(a=a, b=b)" in str(func)
 
     one, two = torch.tensor(1), torch.tensor(2)

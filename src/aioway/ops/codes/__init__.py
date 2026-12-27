@@ -1,6 +1,6 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
-"Render `ThunkOp`s as python. Stmts are `LHS_RULES` + `RHS_RULES`, allows registeration."
+"Render `Func`s as python. Stmts are `LHS_RULES` + `RHS_RULES`, allows registeration."
 
 from .codes import *
 from .lhs import *

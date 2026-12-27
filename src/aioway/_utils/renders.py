@@ -16,7 +16,7 @@ __all__ = [
     "render_class_syntax",
 ]
 
-type FunctionLike = str | cabc.Callable[..., typing.Any]
+type FuncLike = str | cabc.Callable[..., typing.Any]
 
 
 def render_fcall_str(func: str, *args: str, **kwargs: str) -> str:
@@ -38,7 +38,7 @@ def render_fcall_str(func: str, *args: str, **kwargs: str) -> str:
     return f"{func}({args_str})"
 
 
-def render_fcall(func: FunctionLike, *args: typing.Any, **kwargs: typing.Any) -> str:
+def render_fcall(func: FuncLike, *args: typing.Any, **kwargs: typing.Any) -> str:
     """
     Render a function call.
     """

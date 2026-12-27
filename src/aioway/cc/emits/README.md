@@ -1,6 +1,6 @@
 # Emitters
 
-`Emit`: rule from `(observ, action)` to `ThunkOp`.
+`Emit`: rule from `(observ, action)` to `Func`.
 
 - `with rule.consider():` registers it.
 - `emit` runs every rule whose `key` matches; `NotImplemented` passes to the next.
