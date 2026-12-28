@@ -9,9 +9,6 @@ import torch
 from torch import optim
 from torch.nn import utils as nn_utils
 
-from aioway.t import RouteFatenMode, fake_mode, register_module_forward_hook
-
-from .execs import direct_op_exec, set_executor
 from .ops import EffectMixin, Op, Thunk
 
 __all__ = [
@@ -26,7 +23,7 @@ __all__ = [
 ]
 
 
-# Thunks (custom `sync`) ====
+# Ops ====
 
 
 class _OptimizerOp(EffectMixin, Op[None]):
@@ -36,57 +33,13 @@ class _OptimizerOp(EffectMixin, Op[None]):
         super().__init__()
         self.optimizer = optimizer
 
-
-class _OptimizerThunk(Thunk[None]):
-    "Syncs on the optimizer's parameters."
-
     @typing.override
     def sync(self) -> cabc.Iterable[torch.Tensor]:
-        assert isinstance(self.op, _OptimizerOp)
-        return _params(self.op.optimizer)
-
-
-class _BackwardThunk(Thunk[None]):
-    """
-    Syncs on the parameters of the modules computing `loss` (their `.grad` is written).
-
-    Found by running `loss` in fake mode, with a global forward hook. The parameters are the real ones.
-    """
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        [loss, *_] = self.args
-        assert isinstance(loss, Thunk), type(loss)
-        params: set[torch.Tensor] = set()
-        hook = lambda module, input, output: params.update(module.parameters())
-
-        with (
-            fake_mode(),
-            RouteFatenMode().activate(),
-            set_executor(direct_op_exec),
-            register_module_forward_hook(hook),
-        ):
-            loss()
-
-        return params
-
-
-class _TrainStepThunk(_BackwardThunk):
-    "Syncs on the parameters computing `loss`, and the optimizer's parameters."
-
-    @typing.override
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        assert isinstance(self.op, _OptimizerOp)
-        return (*super().sync(), *_params(self.op.optimizer))
-
-
-# Ops ====
+        return _params(self.optimizer)
 
 
 class BackwardOp(EffectMixin, Op[None]):
     "`loss.backward()`. Grads accumulate until `StepOp` resets them."
-
-    THUNK = _BackwardThunk
 
     @typing.override
     def forward(self, loss: torch.Tensor) -> None:
@@ -95,8 +48,6 @@ class BackwardOp(EffectMixin, Op[None]):
 
 class ClipGradNormOp(_OptimizerOp):
     "Clip the gradient norm of `optimizer`'s parameters to `max_norm`, after `backward` (an explicit edge)."
-
-    THUNK = _OptimizerThunk
 
     def __init__(self, optimizer: optim.Optimizer, max_norm: float) -> None:
         super().__init__(optimizer)
@@ -110,8 +61,6 @@ class ClipGradNormOp(_OptimizerOp):
 class StepOp(_OptimizerOp):
     "Step the optimizer then reset its grads, after `backward` (an explicit edge)."
 
-    THUNK = _OptimizerThunk
-
     @typing.override
     def forward(self, backward: None) -> None:
         self.optimizer.step()
@@ -120,8 +69,6 @@ class StepOp(_OptimizerOp):
 
 class TrainStepOp(_OptimizerOp):
     "One training step on a batch: `BackwardOp` then `StepOp`, fused."
-
-    THUNK = _TrainStepThunk
 
     @typing.override
     def forward(self, loss: torch.Tensor) -> None:

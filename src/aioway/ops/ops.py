@@ -3,7 +3,6 @@
 import abc
 import contextlib as ctxl
 import dataclasses as dcls
-import itertools
 import typing
 from collections import abc as cabc
 
@@ -36,10 +35,6 @@ __all__ = [
 ]
 
 
-_STAMPS = itertools.count()
-"Build order of `Thunk`s, always increasing."
-
-
 _check_tspecs = False
 "Whether `Op` calls are checked against `__tspec_sign__`, see `check_tspecs`."
 
@@ -59,11 +54,6 @@ class Thunk[T = typing.Any]:
 
     bound: BndArgs
     "The arguments bound to `op`'s signature, `Thunk`s are deps."
-
-    __stamp__: int = dcls.field(
-        default_factory=lambda: next(_STAMPS), kw_only=True, compare=False, repr=False
-    )
-    "Build order. `Thunk`s sharing a `sync` tensor run in this order (see `DagOpExec`)."
 
     def __call__(self) -> T:
 
@@ -92,18 +82,6 @@ class Thunk[T = typing.Any]:
                 yield from fo.ops
 
         return tuple(gen())
-
-    def sync(self) -> cabc.Iterable[torch.Tensor]:
-        """
-        The mod/ref set in compiler. Merged (since we do not need extensive reordering).
-        Since tensors are the only resources we care about, it's a set of tensors.
-
-        They are used for scheduling the effects (implicit dependencies),
-        so inputs are excluded (only state), since inputs are explicit dependencies,
-        and thus by default this is only dependent on `op` (its parameters).
-        """
-
-        return self.op.parameters()
 
     def execute(self) -> T:
         """
@@ -195,9 +173,6 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     So 2 "identical" `Op` registered in the same module it might be deduplicated.
     """
 
-    THUNK: typing.ClassVar[type[Thunk]] = Thunk
-    "The `Thunk` type `thunk` builds, `Thunk` by default. Override for a custom `sync`."
-
     def __init__(self) -> None:
         super().__init__()
 
@@ -222,10 +197,20 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def forward(self, *args, **kwargs) -> T:
         raise NotImplementedError
 
+    def sync(self) -> cabc.Iterable[torch.Tensor]:
+        """
+        The mod/ref set in compiler, merged: the tensors used besides the inputs.
+        Inputs are excluded, since they are explicit dependencies.
+
+        Not used yet, as execution is linear.
+        """
+
+        return self.parameters()
+
     def thunk(self, *args, **kwargs) -> Thunk[T]:
         "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
-        return self.THUNK(self, _thunk_sign(self).bind(*args, **kwargs))
+        return Thunk(self, _thunk_sign(self).bind(*args, **kwargs))
 
     def apply(self, *args, **kwargs) -> Func:
         "`thunk`, as a function (`FuncInputOp` args become its parameters)."

@@ -55,7 +55,7 @@ class TestUnary:
         tt.assert_close(thunk(), thunk.op.func(input()))
 
     def test_sync(self, thunk):
-        assert set(thunk.sync()) == set(thunk.op.func.parameters())
+        assert set(thunk.op.sync()) == set(thunk.op.func.parameters())
 
     def test_deps(self, thunk):
         assert thunk.__deps__ == thunk.args

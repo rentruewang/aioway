@@ -41,8 +41,8 @@ it's best to keep a signle entry point `__call__` and keep the lookup part dynam
 # Effects
 
 `Thunk`s are easy when they are pure. Effect limit our options of traversal.
-Therfore, `Thunk`s define a synchronization set: `sync()` that is an iterable of tensors,
-matched by id, and assumed to have been modified by the `Thunk`s.
+Therefore, `Op`s define a synchronization set: `sync()` that is an iterable of tensors,
+matched by id, and assumed to have been modified by the `Op`s.
+Inputs are excluded, since they are explicit dependencies.
 
-This way, every `Thunk` touching the same tensors would be executed in the correct order,
-as we add implicit edge to the schedulers during DAG execution.
+It is not used yet, as execution is linear.
