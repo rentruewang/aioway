@@ -4,7 +4,6 @@
 
 import contextlib as ctxl
 import dataclasses as dcls
-import graphlib
 import typing
 from collections import abc as cabc
 
@@ -25,52 +24,23 @@ class DagSchedule(typing.Protocol):
     def __call__(self, op: Thunk, /) -> list[Thunk]: ...
 
 
-def _topo_sort(op: Thunk) -> list[Thunk]:
-    "The `Thunk`s under `op` (inclusive), each once, dependencies (and earlier `sync` users) first."
+def _post_order(op: Thunk) -> list[Thunk]:
+    "The `Thunk`s under `op` (inclusive), each once, dependencies first."
 
-    # Collect `Thunk`s, each once.
-    ops: set[Thunk] = set()
-
-    def collect(node: Thunk) -> None:
-        if node in ops:
-            return
-
-        ops.add(node)
-        for dep in node.__deps__:
-            collect(dep)
-
-    collect(op)
-
-    # Build the dependency graph.
-    graph = {node: list(node.__deps__) for node in ops}
-
-    # If a new tensor in `sync` is already seen in `last`: add an edge.
-    last: dict[int, Thunk] = {}
-    for node in sorted(ops, key=lambda n: n.__stamp__):
-
-        for tensor_id in {id(t) for t in node.sync()}:
-            if tensor_id in last:
-                graph[node].append(last[tensor_id])
-
-            last[tensor_id] = node
-
-    # Sort.
-    return list(graphlib.TopologicalSorter(graph).static_order())
+    return list(op.post_order())
 
 
 @dcls.dataclass
 class DagOpExec(OpExec):
     """
     Executes the DAG under a `Thunk` in the order given by `schedule`.
-    The default schedule also orders `Thunk`s sharing a `sync` tensor by build order (`__stamp__`),
-    other executors run deps on demand and do not.
 
     Each `Thunk.execute` is called exactly once, in order.
 
     A result is freed once its last consumer is done.
     """
 
-    schedule: DagSchedule = _topo_sort
+    schedule: DagSchedule = _post_order
     "Orders the `Thunk`s to execute."
 
     _results: dict[Thunk, typing.Any] = dcls.field(

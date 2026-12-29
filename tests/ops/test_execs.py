@@ -22,11 +22,8 @@ from aioway.ops import (
     set_executor,
     tensor_op,
     tensor_thunk,
-    train_step_thunk,
-    tuple_gather_thunk,
     value_thunk,
 )
-from aioway.ops.layers import LinearOp, SameShapeLossOp
 from aioway.t import float_tensor_tspec, int_tensor_tspec
 
 _DEFAULT_EXEC = executor()
@@ -155,33 +152,6 @@ def test_dag_error_cleans_up():
         thunk()
 
     assert len(dag._results) == 0
-
-
-def test_dag_build_order():
-    model = nn.Linear(2, 1)
-    x, x2 = torch.randn(4, 2), torch.randn(4, 2)
-    loss = SameShapeLossOp(nn.MSELoss()).thunk(
-        LinearOp(model).thunk(tensor_thunk(x)),
-        tensor_thunk(torch.zeros(4, 1)),
-    )
-
-    # Built before / after the step: they see the old / new weights.
-    before = LinearOp(model).thunk(tensor_thunk(x2))
-    step = train_step_thunk(loss, torch.optim.SGD(model.parameters(), lr=1.0))
-    after = LinearOp(model).thunk(tensor_thunk(x2.clone()))
-
-    with torch.no_grad():
-        old = model(x2)
-
-    with set_executor(DagOpExec()):
-        got_after, _, got_before = tuple_gather_thunk(after, step, before)()
-
-    with torch.no_grad():
-        new = model(x2)
-
-    tt.assert_close(got_before, old)
-    tt.assert_close(got_after, new)
-    assert not torch.allclose(old, new)
 
 
 def inp(name: str) -> Thunk:

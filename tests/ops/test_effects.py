@@ -5,6 +5,7 @@ import torch
 from torch import nn, optim
 
 from aioway.ops import (
+    StepOp,
     Thunk,
     backward_thunk,
     call_thunk,
@@ -33,11 +34,9 @@ def test_backward_sets_grads(model):
     assert all(p.grad is not None for p in model.parameters())
 
 
-def test_backward_sync(model):
-    # Found in fake mode, through the closure: `model` is not registered anywhere.
-    sync = backward_thunk(loss_of(model)).sync()
-    assert {id(t) for t in sync} == {id(p) for p in model.parameters()}
-    assert all(p.grad is None for p in model.parameters())
+def test_step_sync(model):
+    op = StepOp(optim.SGD(model.parameters(), lr=0.1))
+    assert set(op.sync()) == set(model.parameters())
 
 
 def test_step_resets_grads(model):
