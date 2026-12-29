@@ -10,6 +10,7 @@ from torch import optim
 from torch.nn import utils as nn_utils
 
 from .ops import EffectMixin, Op, Thunk
+from .thunks import thunk
 
 __all__ = [
     "BackwardOp",
@@ -82,26 +83,26 @@ class TrainStepOp(_OptimizerOp):
 
 def backward_thunk(loss: Thunk[torch.Tensor]) -> Thunk[None]:
     "`loss.backward()`, as a `Thunk`."
-    return BackwardOp().thunk(loss)
+    return thunk(BackwardOp(), loss)
 
 
 def clip_grad_norm_thunk(
     backward: Thunk, optimizer: optim.Optimizer, max_norm: float
 ) -> Thunk[None]:
     "Clip the gradient norm of `optimizer`'s parameters after `backward`, as a `Thunk`."
-    return ClipGradNormOp(optimizer, max_norm).thunk(backward)
+    return thunk(ClipGradNormOp(optimizer, max_norm), backward)
 
 
 def step_thunk(backward: Thunk, optimizer: optim.Optimizer) -> Thunk[None]:
     "Step `optimizer` after `backward`, as a `Thunk`."
-    return StepOp(optimizer).thunk(backward)
+    return thunk(StepOp(optimizer), backward)
 
 
 def train_step_thunk(
     loss: Thunk[torch.Tensor], optimizer: optim.Optimizer
 ) -> Thunk[None]:
     "`backward_thunk` then `step_thunk`, fused, as a `Thunk`."
-    return TrainStepOp(optimizer).thunk(loss)
+    return thunk(TrainStepOp(optimizer), loss)
 
 
 def _params(optimizer: optim.Optimizer) -> list[torch.Tensor]:

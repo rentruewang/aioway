@@ -9,7 +9,7 @@ from torch import nn
 
 from .ops import Thunk
 from .scores import ScoreOp
-from .thunks import ModuleOp
+from .thunks import ModuleOp, thunk
 
 __all__ = ["SupportedModuleOp", "wrap_nn_op"]
 
@@ -214,7 +214,7 @@ def wrap_nn_op(module: nn.Module, /, *inputs: Thunk) -> Thunk:
 
     for nn_type in type(module).__mro__:
         if nn_type in _SUPPORT_NN_TO_OP:
-            return _SUPPORT_NN_TO_OP[nn_type](module).thunk(*inputs)
+            return thunk(_SUPPORT_NN_TO_OP[nn_type](module), *inputs)
 
     raise TypeError(f"No `Op` supports {type(module)}.")
 

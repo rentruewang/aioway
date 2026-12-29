@@ -12,12 +12,12 @@ from torch import nn
 from aioway._pytrees import tree_flatten, tree_leaves, tree_map_only
 from aioway._utils import LazyKey, UnhashableKey
 from aioway.t import RouteFatenMode, dict_tspec, is_fake_mode_on, is_tensor_container
-lazy from aioway._signs import BndArgs, Sign, TSpecSign
+lazy from aioway._signs import BndArgs, TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
 lazy from .funcs import Func
-lazy from .thunks import nn_forward_sign
+lazy from .thunks import thunk
 
 __all__ = [
     "check_tspecs",
@@ -207,15 +207,10 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
 
         return self.parameters()
 
-    def thunk(self, *args, **kwargs) -> Thunk[T]:
-        "Apply on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
-
-        return Thunk(self, _thunk_sign(self).bind(*args, **kwargs))
-
     def apply(self, *args, **kwargs) -> Func:
         "`thunk`, as a function (`FuncInputOp` args become its parameters)."
 
-        return Func(self.thunk(*args, **kwargs))
+        return Func(thunk(self, *args, **kwargs))
 
 
 class ValueOp[T = object](Op[T]):
@@ -320,17 +315,6 @@ def _leaf_key(leaf: typing.Any) -> typing.Any:
     return leaf
 
 
-def _thunk_sign(op: Op) -> Sign:
-    "The signature `thunk` binds to: `__tspec_sign__`, else `forward`'s."
-
-    if (sign := op.__tspec_sign__) is not NotImplemented:
-        return sign
-
-    # Use the `.forward` signature (no types).
-    else:
-        return nn_forward_sign(op)
-
-
 def _field_ops(op: Thunk) -> cabc.Iterator[_FieldOps]:
     for field in dcls.fields(op):
         value = getattr(op, field.name)
@@ -346,12 +330,12 @@ def tensor_op() -> ValueOp[torch.Tensor]:
 
 def value_thunk(value: typing.Any) -> Thunk:
     "`value`, as a `Thunk`."
-    return ValueOp().thunk(value)
+    return thunk(ValueOp(), value)
 
 
 def tensor_thunk(tensor: torch.Tensor) -> Thunk[torch.Tensor]:
     "`tensor`, as a `Thunk`."
-    return tensor_op().thunk(tensor)
+    return thunk(tensor_op(), tensor)
 
 
 def is_value_thunk(thunk: Thunk) -> bool:

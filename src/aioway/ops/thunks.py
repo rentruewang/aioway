@@ -9,11 +9,13 @@ from aioway._signs import SIGN_RULES, Sign, sign_from_callable
 from aioway._utils import is_nn_type
 
 from .ops import Op, Thunk
+lazy from .funcs import Func
 
 __all__ = [
     "CallOp",
     "ModuleOp",
     "nn_forward_sign",
+    "thunk",
     "call_op",
     "call_thunk",
     "is_module_thunk",
@@ -74,6 +76,15 @@ def _nn_module_sign(module: cabc.Callable) -> Sign:
 # Utilities ====
 
 
+def thunk[T](op: Op[T], /, *args, **kwargs) -> Thunk[T]:
+    "Apply `op` on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily. A `Func` is inlined."
+
+    if isinstance(op, Func):
+        return op.inline(*args, **kwargs)
+
+    return Thunk(op, _thunk_sign(op).bind(*args, **kwargs))
+
+
 def call_op(func: cabc.Callable) -> Op:
     """
     Dispatch the given callable function into an `Op`.
@@ -96,7 +107,7 @@ def call_thunk(
     "`func` called on `args` / `kwargs`, as a `Thunk`. A `ModuleOp` if `func` is an `nn.Module`."
 
     op = call_op(func)
-    return op.thunk(*args, **(kwargs or {}))
+    return thunk(op, *args, **(kwargs or {}))
 
 
 def is_module_thunk(thunk: Thunk) -> bool:
@@ -111,3 +122,14 @@ def module_op_of(thunk: Thunk) -> ModuleOp:
         return thunk.op
 
     raise TypeError(f"Not a module call: {thunk}.")
+
+
+def _thunk_sign(op: Op) -> Sign:
+    "The signature `thunk` binds to: `__tspec_sign__`, else `forward`'s."
+
+    if (sign := op.__tspec_sign__) is not NotImplemented:
+        return sign
+
+    # Use the `.forward` signature (no types).
+    else:
+        return nn_forward_sign(op)

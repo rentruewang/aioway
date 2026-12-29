@@ -2,7 +2,7 @@
 
 from torch import nn
 
-from aioway.ops import Func, Op, wrap_nn_op
+from aioway.ops import Func, Op, thunk, wrap_nn_op
 from aioway.t import (
     TSpec,
     float_tensor_tspec,
@@ -70,7 +70,7 @@ class ClfLogitHeadEmit(Emit):
         low, high = rng
         action_count = int(high - low + 1)
 
-        flat = wrap_nn_op(nn.Flatten(), first.thunk(observ_op()))
+        flat = wrap_nn_op(nn.Flatten(), thunk(first, observ_op()))
         return Func(wrap_nn_op(nn.Linear(ins.numel(), action_count), flat))
 
 

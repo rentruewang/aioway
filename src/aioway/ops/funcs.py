@@ -17,6 +17,7 @@ from aioway.t import TSpec, any_tspec, not_null_tspec
 
 from .execs import OpExec, executor, set_executor
 from .ops import Op, Thunk, value_thunk
+from .thunks import thunk
 lazy from .codes import render_op_module
 
 __all__ = [
@@ -101,8 +102,7 @@ class Func(Op):
         )
         return tspec_sign(params, return_annotation=self.returns)
 
-    @typing.override
-    def thunk(self, *args, **kwargs) -> Thunk:
+    def inline(self, *args, **kwargs) -> Thunk:
         """
         Apply the function onto some `Thunk`s, inlined into a bigger expression tree.
 
@@ -133,9 +133,9 @@ class Func(Op):
 
     @typing.override
     def apply(self, *args, **kwargs) -> typing.Self:
-        "`thunk`, as a function of the same name."
+        "`inline`, as a function of the same name."
 
-        return type(self)(self.thunk(*args, **kwargs), self.__name__, self.returns)
+        return type(self)(self.inline(*args, **kwargs), self.__name__, self.returns)
 
     @property
     def _codes(self):
@@ -242,7 +242,7 @@ class FuncInputOp[T = typing.Any](Op[T]):
 
 def func_input_thunk(param: Param, tspec: TSpec | None = None) -> Thunk:
     "The placeholder of `param`, as a `Thunk`."
-    return FuncInputOp(param, tspec).thunk()
+    return thunk(FuncInputOp(param, tspec))
 
 
 def is_func_input_thunk(thunk: Thunk) -> bool:

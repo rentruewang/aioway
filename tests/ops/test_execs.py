@@ -22,6 +22,7 @@ from aioway.ops import (
     set_executor,
     tensor_op,
     tensor_thunk,
+    thunk,
     value_thunk,
 )
 from aioway.t import float_tensor_tspec, int_tensor_tspec
@@ -55,7 +56,7 @@ class SumCountOp(Op):
 
 
 def sum_count(value: int = 0, children=(), op: type[SumCountOp] = SumCountOp) -> Thunk:
-    return op(value).thunk(*children)
+    return thunk(op(value), *children)
 
 
 type CachedExec = DagOpExec
@@ -219,9 +220,9 @@ def test_func_checks_input():
     with check_tspecs(), pytest.raises(AssertionError):
         func(torch.tensor(1.0))
 
-    # Lazily, as a nested node (`Func.thunk` inlines instead).
+    # Lazily, as a nested node (`thunk` inlines instead).
     with check_tspecs(), pytest.raises(AssertionError):
-        Op.thunk(func, tensor_thunk(torch.tensor(1.0)))()
+        Thunk(func, func.__tspec_sign__.bind(tensor_thunk(torch.tensor(1.0))))()
 
 
 def test_func_returns():
@@ -282,4 +283,4 @@ def test_func_apply_equal_inputs():
 
 def test_thunk_binds():
     with pytest.raises(TypeError):
-        tensor_op().thunk()
+        thunk(tensor_op())
