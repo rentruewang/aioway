@@ -200,7 +200,11 @@ def _gens():
 
     real = contextlib.nullcontext
     whisper = Head(T.AutoModelForSpeechSeq2Seq, "whisper", real, real, _WHISPER)
-    yield pytest.param(whisper, id="whisper")
+    # BUG inside HF: random weights may generate only pads, HF strips them all, then reads `[-1]`.
+    flaky = pytest.mark.xfail(
+        raises=IndexError, reason="BUG inside HF: all pads output", strict=False
+    )
+    yield pytest.param(whisper, id="whisper", marks=flaky)
 
 
 @pytest.fixture(params=list(_gens()))
