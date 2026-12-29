@@ -6,7 +6,7 @@ import typing
 
 import torch
 
-from aioway.ops import Op, Thunk
+from aioway.ops import Op, Thunk, thunk
 
 from .idxs import Idx
 
@@ -36,4 +36,4 @@ def search_thunk(
     idx: Idx, query: Thunk[torch.Tensor], k: int = 1
 ) -> Thunk[tuple[torch.Tensor, torch.Tensor]]:
     "The `k` nearest neighbors of `query` in `idx`, as a `Thunk`."
-    return SearchOp(idx, k).thunk(query)
+    return thunk(SearchOp(idx, k), query)

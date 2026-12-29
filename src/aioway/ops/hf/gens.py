@@ -10,6 +10,7 @@ from torch import nn
 
 from aioway._signs import TSpecSign
 from aioway.ops.ops import OpTSpecMismatch, Thunk
+from aioway.ops.thunks import thunk
 from aioway.t import dict_tspec, tokens_tspec
 
 from .ops import HfFwdOp, hf_sign
@@ -81,4 +82,4 @@ def hf_gen_thunk(
     settings: dict[str, typing.Any] | None = None,
 ) -> Thunk[torch.Tensor]:
     "The `head`'s `generate` on `x`, as a `Thunk`."
-    return HfGenOp(model, head, settings).thunk(x)
+    return thunk(HfGenOp(model, head, settings), x)

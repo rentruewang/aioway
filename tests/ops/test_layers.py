@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import Thunk, tensor_thunk, value_thunk
+from aioway.ops import Thunk, tensor_thunk, thunk, value_thunk
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -27,18 +27,18 @@ def _tensor(*shape: int) -> Thunk:
 
 
 def _ops():
-    yield LinearOp(nn.Linear(4, 3)).thunk(_tensor(8, 4))
-    yield SameShapeOp(nn.ReLU()).thunk(_tensor(8, 4))
-    yield ViewOp(nn.Flatten()).thunk(_tensor(8, 2, 3))
-    yield EmbeddingOp(nn.Embedding(10, 4)).thunk(
-        tensor_thunk(torch.randint(0, 10, (8,)))
+    yield thunk(LinearOp(nn.Linear(4, 3)), _tensor(8, 4))
+    yield thunk(SameShapeOp(nn.ReLU()), _tensor(8, 4))
+    yield thunk(ViewOp(nn.Flatten()), _tensor(8, 2, 3))
+    yield thunk(
+        EmbeddingOp(nn.Embedding(10, 4)), tensor_thunk(torch.randint(0, 10, (8,)))
     )
-    yield SoftmaxOp(nn.Softmax(dim=1)).thunk(_tensor(8, 4))
-    yield GridLayerOp(nn.Conv1d(3, 5, kernel_size=3)).thunk(_tensor(8, 3, 16))
+    yield thunk(SoftmaxOp(nn.Softmax(dim=1)), _tensor(8, 4))
+    yield thunk(GridLayerOp(nn.Conv1d(3, 5, kernel_size=3)), _tensor(8, 3, 16))
 
 
-@pytest.fixture(params=_ops(), ids=lambda thunk: type(thunk.op).__name__)
-def thunk(request: pytest.FixtureRequest):
+@pytest.fixture(name="thunk", params=_ops(), ids=lambda t: type(t.op).__name__)
+def _thunk(request: pytest.FixtureRequest):
     return request.param
 
 
@@ -84,9 +84,9 @@ def _classes(size: int, num_classes: int) -> Thunk:
 
 
 def _scores():
-    yield SameShapeLossOp(nn.MSELoss()).thunk(_randn(8, 4), _randn(8, 4))
-    yield SameShapeLossOp(nn.BCEWithLogitsLoss()).thunk(_randn(8, 4), _bits(8, 4))
-    yield ClassLossOp(nn.CrossEntropyLoss()).thunk(_randn(8, 3), _classes(8, 3))
+    yield thunk(SameShapeLossOp(nn.MSELoss()), _randn(8, 4), _randn(8, 4))
+    yield thunk(SameShapeLossOp(nn.BCEWithLogitsLoss()), _randn(8, 4), _bits(8, 4))
+    yield thunk(ClassLossOp(nn.CrossEntropyLoss()), _randn(8, 3), _classes(8, 3))
 
 
 @pytest.fixture(params=_scores(), ids=lambda score: type(score.op).__name__)
@@ -102,9 +102,9 @@ def regression_loss(request: pytest.FixtureRequest) -> nn.Module:
     return request.param
 
 
-def _replace_first_input(score: Thunk, thunk: Thunk) -> Thunk:
+def _replace_first_input(score: Thunk, first: Thunk) -> Thunk:
     "Rebuild `score` with its first input replaced."
-    return score.op.thunk(thunk, *score.args[1:])
+    return thunk(score.op, first, *score.args[1:])
 
 
 class TestLoss:
@@ -123,12 +123,12 @@ class TestLoss:
 
     def test_regression_loss_zero_on_target(self, regression_loss: nn.Module):
         x = torch.randn(8, 4)
-        thunk = SameShapeLossOp(regression_loss).thunk(
-            tensor_thunk(x), tensor_thunk(x.clone())
+        loss = thunk(
+            SameShapeLossOp(regression_loss), tensor_thunk(x), tensor_thunk(x.clone())
         )
-        tt.assert_close(thunk(), torch.tensor(0.0))
+        tt.assert_close(loss(), torch.tensor(0.0))
 
     def test_cross_entropy_uniform(self):
         logits = tensor_thunk(torch.zeros(8, 3))
-        thunk = ClassLossOp(nn.CrossEntropyLoss()).thunk(logits, _classes(8, 3))
-        tt.assert_close(thunk(), torch.tensor(math.log(3)))
+        loss = thunk(ClassLossOp(nn.CrossEntropyLoss()), logits, _classes(8, 3))
+        tt.assert_close(loss(), torch.tensor(math.log(3)))
