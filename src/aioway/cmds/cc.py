@@ -6,7 +6,7 @@ from collections import abc as cabc
 
 from aioway.cc import Rewrite, emit
 from aioway.io import OpDset
-from aioway.ops import Func, Op
+from aioway.ops import Func, Op, func_from_thunk
 from aioway.t import TSpec
 
 from .cmds import func_cmd
@@ -54,4 +54,4 @@ def rewrite(model: Func, /, *, using: Rewrite) -> Func:
     if (output := using(model.output)) is NotImplemented:
         raise LookupError(f"{using} applies nowhere.")
 
-    return Func(output, model.__name__)
+    return func_from_thunk(output, model.__name__)

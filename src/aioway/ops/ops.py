@@ -16,7 +16,7 @@ lazy from aioway._signs import BndArgs, TSpecSign
 
 lazy from ._utils import ModuleKey, module_eq, module_hash
 lazy from .execs import executor
-lazy from .funcs import Func
+lazy from .funcs import Func, func_from_thunk
 lazy from .thunks import thunk
 
 __all__ = [
@@ -210,7 +210,7 @@ class Op[T = typing.Any](nn.Module, abc.ABC):
     def apply(self, *args, **kwargs) -> Func:
         "`thunk`, as a function (`FuncInputOp` args become its parameters)."
 
-        return Func(thunk(self, *args, **kwargs))
+        return func_from_thunk(thunk(self, *args, **kwargs))
 
 
 class ValueOp[T = object](Op[T]):

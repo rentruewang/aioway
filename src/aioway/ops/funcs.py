@@ -27,6 +27,7 @@ __all__ = [
     "func_input_op",
     "is_func_input_thunk",
     "func_input_thunk",
+    "func_from_thunk",
 ]
 
 
@@ -238,6 +239,13 @@ class FuncInputOp[T = typing.Any](Op[T]):
 
 
 # Utilities ====
+
+
+def func_from_thunk(
+    output: Thunk, name: str = "<lambda>", returns: TSpec | None = None
+) -> Func:
+    "The `Func` returning `output`, its `FuncInputOp`s are the parameters."
+    return Func(output, name, returns)
 
 
 def func_input_thunk(param: Param, tspec: TSpec | None = None) -> Thunk:

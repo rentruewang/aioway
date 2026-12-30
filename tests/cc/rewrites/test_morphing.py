@@ -8,9 +8,9 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    Func,
     Thunk,
     call_thunk,
+    func_from_thunk,
     is_module_thunk,
     is_value_thunk,
     module_op_of,
@@ -45,7 +45,7 @@ def types(op: Thunk) -> list[type[nn.Module]]:
 
 def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
     rule = NetMorphLinearOpDeeper(middle=middle or (nn.ReLU,))
-    return rewrite(Func(root), using=rule).output
+    return rewrite(func_from_thunk(root), using=rule).output
 
 
 # Rule ====

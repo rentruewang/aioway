@@ -10,7 +10,14 @@ from torch import testing as tt
 from aioway._signs import Param
 from aioway.cmds import Cmd, op_cmd
 from aioway.io import IdxDset
-from aioway.ops import Func, Thunk, call_thunk, func_input_thunk, tuple_gather_thunk
+from aioway.ops import (
+    Func,
+    Thunk,
+    call_thunk,
+    func_from_thunk,
+    func_input_thunk,
+    tuple_gather_thunk,
+)
 from aioway.t import not_null_tspec
 
 
@@ -40,7 +47,7 @@ def _inp(name: str) -> Thunk:
 
 @pytest.fixture
 def func() -> Func:
-    return Func(call_thunk(torch.add, (_inp("a"), _inp("b")), {}), "add")
+    return func_from_thunk(call_thunk(torch.add, (_inp("a"), _inp("b")), {}), "add")
 
 
 @pytest.fixture
@@ -97,7 +104,7 @@ def test_bad_args_raise(add: Cmd):
 
 
 def test_gather_output():
-    pair = op_cmd(Func(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
+    pair = op_cmd(func_from_thunk(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
     a, b = pair(_arange(3), _Tensors(torch.zeros(3))).__getitems__([0, 2])
     tt.assert_close(a, torch.tensor([0.0, 2.0]))
     tt.assert_close(b, torch.zeros(2))
@@ -113,7 +120,9 @@ class TestMaterialize:
 
     def test_container(self):
         # `torch.frexp` gives a `(mantissa, exponent)` named tuple, row wise.
-        frexp = op_cmd(Func(call_thunk(torch.frexp, (_inp("a"),), {}), "frexp"))
+        frexp = op_cmd(
+            func_from_thunk(call_thunk(torch.frexp, (_inp("a"),), {}), "frexp")
+        )
         lazy = frexp(_arange(5))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([0, 3, 4])
@@ -129,7 +138,7 @@ class TestMaterialize:
         tt.assert_close(eager[-1], lazy[6])
 
     def test_gather(self):
-        pair = op_cmd(Func(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
+        pair = op_cmd(func_from_thunk(tuple_gather_thunk(_inp("a"), _inp("b")), "pair"))
         lazy = pair(_arange(5), _Tensors(torch.zeros(5)))
         eager = lazy.materialize(batch_size=2)
         idx = np.array([4, 1])
@@ -137,5 +146,5 @@ class TestMaterialize:
 
 
 def test_tspec_is_returns():
-    func = Func(_inp("a"), "a", returns=not_null_tspec())
+    func = func_from_thunk(_inp("a"), "a", returns=not_null_tspec())
     assert op_cmd(func)(_arange(3)).__tspec__ == not_null_tspec()

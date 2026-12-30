@@ -11,13 +11,13 @@ from torch import testing as tt
 from aioway._signs import Param
 from aioway.ops import (
     DagOpExec,
-    Func,
     Op,
     Thunk,
     call_thunk,
     check_tspecs,
     direct_op_exec,
     executor,
+    func_from_thunk,
     func_input_thunk,
     set_executor,
     tensor_op,
@@ -160,23 +160,23 @@ def inp(name: str) -> Thunk:
 
 
 def test_func_name():
-    assert Func(inp("a")).__name__ == "<lambda>"
+    assert func_from_thunk(inp("a")).__name__ == "<lambda>"
 
-    f = Func(sum_count(0, [inp("a"), inp("b")]), "f")
+    f = func_from_thunk(sum_count(0, [inp("a"), inp("b")]), "f")
     assert f.__name__ == "f"
     assert f.apply(torch.tensor(1), torch.tensor(2)).__name__ == "f"
 
     with pytest.raises(TypeError):
-        Func(inp("a"), typing.cast(str, 1))
+        func_from_thunk(inp("a"), typing.cast(str, 1))
 
 
 def test_func_signature():
-    f = Func(sum_count(0, [inp("a"), inp("b")]))
+    f = func_from_thunk(sum_count(0, [inp("a"), inp("b")]))
     assert list(inspect.signature(f).parameters) == ["a", "b"]
 
 
 def test_func_call():
-    f = Func(sum_count(0, [inp("a"), sum_count(0, [inp("b"), inp("c")])]))
+    f = func_from_thunk(sum_count(0, [inp("a"), sum_count(0, [inp("b"), inp("c")])]))
     one = torch.tensor(1)
     two = torch.tensor(2)
     three = torch.tensor(3)
@@ -189,7 +189,7 @@ def test_func_dedup_input():
     thunk = sum_count(0, [x, x])
 
     # (x, x) would have signature (x)
-    assert list(Func(thunk).__tspec_sign__.params) == ["x"]
+    assert list(func_from_thunk(thunk).__tspec_sign__.params) == ["x"]
 
 
 def test_func_input_mismatch():
@@ -201,22 +201,22 @@ def test_func_input_mismatch():
         [x, func_input_thunk(Param("x", default=0), int_tensor_tspec())],
     )
     with pytest.raises(TypeError, match="same name"):
-        Func(diff_param)
+        func_from_thunk(diff_param)
 
     # Same name, different typ.
     diff_typ = sum_count(0, [x, func_input_thunk(Param("x")), float_tensor_tspec()])
     with pytest.raises(TypeError, match="same name"):
-        Func(diff_typ)
+        func_from_thunk(diff_typ)
 
 
 def test_func_bad_args():
-    func = Func(inp("a"))
+    func = func_from_thunk(inp("a"))
     with pytest.raises(TypeError):
         func()
 
 
 def test_func_checks_input():
-    func = Func(inp("a"))
+    func = func_from_thunk(inp("a"))
     with check_tspecs(), pytest.raises(AssertionError):
         func(torch.tensor(1.0))
 
@@ -227,9 +227,11 @@ def test_func_checks_input():
 
 def test_func_returns():
     with check_tspecs():
-        assert Func(inp("a"), returns=int_tensor_tspec())(torch.tensor(1)) == 1
+        assert (
+            func_from_thunk(inp("a"), returns=int_tensor_tspec())(torch.tensor(1)) == 1
+        )
     with check_tspecs(), pytest.raises(AssertionError):
-        Func(inp("a"), returns=float_tensor_tspec())(torch.tensor(1))
+        func_from_thunk(inp("a"), returns=float_tensor_tspec())(torch.tensor(1))
 
 
 def test_unsigned_unchecked():
@@ -238,11 +240,11 @@ def test_unsigned_unchecked():
 
 
 def test_unchecked_outside():
-    assert Func(inp("a"))(torch.tensor(1.0)) == 1.0
+    assert func_from_thunk(inp("a"))(torch.tensor(1.0)) == 1.0
 
 
 def test_func_no_stale_result(exec_cls: type[CachedExec]):
-    f = Func(sum_count(0, [inp("a"), inp("b")]))
+    f = func_from_thunk(sum_count(0, [inp("a"), inp("b")]))
     # This enable should have no effect.
     with exec_cls.enable():
         assert f(torch.tensor(1), torch.tensor(2)) == 3
@@ -258,7 +260,7 @@ def test_func_input_without_exec():
 def test_func_module():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
-    f = Func(
+    f = func_from_thunk(
         call_thunk(
             func=layer,
             args=(func_input_thunk(Param("x"), float_tensor_tspec()),),
@@ -274,7 +276,7 @@ def test_func_module():
 
 def test_func_apply_equal_inputs():
     # Two equal, separate inputs.
-    f = Func(sum_count(0, [inp("x"), inp("x")]))
+    f = func_from_thunk(sum_count(0, [inp("x"), inp("x")]))
     g = f.apply(value_thunk(1))
 
     # Every `x` is bound, so nothing is left in the signature.

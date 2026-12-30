@@ -2,7 +2,7 @@
 
 from torch import nn
 
-from aioway.ops import Func, Op, thunk, wrap_nn_op
+from aioway.ops import Op, func_from_thunk, thunk, wrap_nn_op
 from aioway.t import (
     TSpec,
     float_tensor_tspec,
@@ -34,7 +34,7 @@ def linear_regression(observ: TSpec, action: TSpec) -> Op:
     if outs is None or outs.ndim != 1:
         return NotImplemented
 
-    return Func(linear_tree(observ_op(), ins.torch(), outs.torch()))
+    return func_from_thunk(linear_tree(observ_op(), ins.torch(), outs.torch()))
 
 
 class ClfLogitHeadEmit(Emit):
@@ -71,7 +71,7 @@ class ClfLogitHeadEmit(Emit):
         action_count = int(high - low + 1)
 
         flat = wrap_nn_op(nn.Flatten(), thunk(first, observ_op()))
-        return Func(wrap_nn_op(nn.Linear(ins.numel(), action_count), flat))
+        return func_from_thunk(wrap_nn_op(nn.Linear(ins.numel(), action_count), flat))
 
 
 class _MlpEmit(Emit):
@@ -123,4 +123,4 @@ class MlpEmit(_MlpEmit):
 
             op = wrap_nn_op(nn.Linear(in_features=in_feats, out_features=out_feats), op)
 
-        return Func(op)
+        return func_from_thunk(op)

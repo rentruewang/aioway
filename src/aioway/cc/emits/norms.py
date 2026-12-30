@@ -6,7 +6,7 @@ import typing
 
 from torch import nn
 
-from aioway.ops import Func, Op, wrap_nn_op
+from aioway.ops import Op, func_from_thunk, wrap_nn_op
 from aioway.t import TSpec, equivalent, float_tensor_tspec, shape_of
 
 from ._utils import observ_op
@@ -40,7 +40,7 @@ class NormEmit(Emit):
             return NotImplemented
 
         module = self._get_norm(self.ndim, shape[0])
-        return Func(wrap_nn_op(module, observ_op()))
+        return func_from_thunk(wrap_nn_op(module, observ_op()))
 
     def _get_norm(self, non_channel_ndim: int, num_features: int) -> nn.Module:
         klass = getattr(nn, f"{self.norm_type.capitalize()}Norm{non_channel_ndim}d")
@@ -59,4 +59,4 @@ def layer_norm_emit(observ: TSpec, action: TSpec) -> Op:
     if shape is None or shape.ndim != 1:
         return NotImplemented
 
-    return Func(wrap_nn_op(nn.LayerNorm(shape.torch()), observ_op()))
+    return func_from_thunk(wrap_nn_op(nn.LayerNorm(shape.torch()), observ_op()))

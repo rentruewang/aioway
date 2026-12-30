@@ -35,6 +35,7 @@ from aioway.ops import (
     Func,
     Thunk,
     call_thunk,
+    func_from_thunk,
     func_input_thunk,
     is_value_thunk,
     tensor_thunk,
@@ -156,7 +157,7 @@ class OpHist:
         for idx, placeholder in enumerate(self._signature_inputs()):
             mapping[placeholder] = func_input_thunk(Param(f"t{idx}"), tensor_tspec())
 
-        return Func(self.output.replace(mapping))
+        return func_from_thunk(self.output.replace(mapping))
 
     def _signature_inputs(self) -> list[Thunk]:
         "The placeholders reachable from `output`, in post order."

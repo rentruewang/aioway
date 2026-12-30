@@ -17,6 +17,7 @@ from aioway.ops import (
     backward_thunk,
     call_thunk,
     clip_grad_norm_thunk,
+    func_from_thunk,
     func_input_thunk,
     step_thunk,
     tuple_gather_thunk,
@@ -79,7 +80,7 @@ class Train:
             backward = clip_grad_norm_thunk(backward, optimizer, self.max_grad_norm)
         step = step_thunk(backward, optimizer)
 
-        return Func(tuple_gather_thunk(step, value), "train_step")
+        return func_from_thunk(tuple_gather_thunk(step, value), "train_step")
 
 
 # Eval ====
@@ -125,7 +126,7 @@ class Eval:
 
         logits = call_thunk(model, (_input("input"),), {})
         value = call_thunk(loss, (logits, _input("target")), {})
-        return Func(tuple_gather_thunk(logits, value), "eval_step")
+        return func_from_thunk(tuple_gather_thunk(logits, value), "eval_step")
 
 
 # helpers ====
