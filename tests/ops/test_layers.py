@@ -7,7 +7,7 @@ import torch
 from torch import nn
 from torch import testing as tt
 
-from aioway.ops import Thunk, func_from_thunk, tensor_thunk, thunk, value_thunk
+from aioway.ops import Thunk, tensor_thunk, thunk, value_thunk
 from aioway.ops.layers import (
     ClassLossOp,
     EmbeddingOp,
@@ -52,9 +52,7 @@ class TestUnary:
 
     def test_call(self, thunk):
         [input] = thunk.args
-        tt.assert_close(
-            func_from_thunk(thunk)(), thunk.op.func(func_from_thunk(input)())
-        )
+        tt.assert_close(thunk(), thunk.op.func(input()))
 
     def test_sync(self, thunk):
         assert set(thunk.op.sync()) == set(thunk.op.func.parameters())
@@ -113,7 +111,7 @@ class TestLoss:
     "Losses, scores of an input and a target."
 
     def test_score_is_a_number(self, score: Thunk):
-        assert func_from_thunk(score)().shape == ()
+        assert score().shape == ()
 
     def test_any_input(self, score: Thunk):
         # `ANY` is a super tspec: accepted.
@@ -128,9 +126,9 @@ class TestLoss:
         loss = thunk(
             SameShapeLossOp(regression_loss), tensor_thunk(x), tensor_thunk(x.clone())
         )
-        tt.assert_close(func_from_thunk(loss)(), torch.tensor(0.0))
+        tt.assert_close(loss(), torch.tensor(0.0))
 
     def test_cross_entropy_uniform(self):
         logits = tensor_thunk(torch.zeros(8, 3))
         loss = thunk(ClassLossOp(nn.CrossEntropyLoss()), logits, _classes(8, 3))
-        tt.assert_close(func_from_thunk(loss)(), torch.tensor(math.log(3)))
+        tt.assert_close(loss(), torch.tensor(math.log(3)))

@@ -106,7 +106,7 @@ def test_cached_shared_dep(exec_cls: type[CachedExec]):
     shared = sum_count(1)
     root = sum_count(0, [sum_count(2, [shared]), sum_count(3, [shared])])
     with set_executor(exec_cls()):
-        assert func_from_thunk(root)() == 7
+        assert root() == 7
     assert shared.op.calls == 1
 
 
@@ -115,7 +115,7 @@ def test_cache_op(exec_cls: type[CachedExec]):
     root = sum_count(0, [shared, shared])
     with exec_cls.enable() as cache:
         assert executor() is cache
-        assert func_from_thunk(root)() == 2
+        assert root() == 2
     assert executor() == _DEFAULT_EXEC
     assert shared.op.calls == 1
 

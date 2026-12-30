@@ -13,7 +13,6 @@ from aioway.ops import (
     GEN_HEADS,
     HEAD_RULES,
     check_tspecs,
-    func_from_thunk,
     hf_fwd_thunk,
     hf_gen_thunk,
     value_thunk,
@@ -56,7 +55,7 @@ def test_small_forward(request: pytest.FixtureRequest, head, inputs, only_cuda):
 
     # Real mode: `assert_is_in` checks the values too.
     with check_tspecs():
-        func_from_thunk(thunk)()
+        thunk()
 
 
 def test_small_generate(head, inputs, only_cuda):
@@ -77,4 +76,4 @@ def test_small_generate(head, inputs, only_cuda):
         settings=settings,
     )
     with check_tspecs():
-        func_from_thunk(thunk)()
+        thunk()

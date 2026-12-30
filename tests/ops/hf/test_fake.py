@@ -13,7 +13,6 @@ from aioway.ops import (
     HEAD_RULES,
     Autos,
     check_tspecs,
-    func_from_thunk,
     hf_fake_mode,
     hf_fwd_thunk,
     hf_gen_thunk,
@@ -80,7 +79,7 @@ def test_fake_forward(request: pytest.FixtureRequest, head, inputs):
             value_thunk(T.BatchFeature(ins)), model=model, head=head.auto
         )
         with check_tspecs():
-            func_from_thunk(thunk)()
+            thunk()
 
 
 def test_fake_forward_detr(timm, inputs):
@@ -92,7 +91,7 @@ def test_fake_forward_detr(timm, inputs):
         ins = inputs(Autos(auto, T.AutoImageProcessor), model.config)
         thunk = hf_fwd_thunk(value_thunk(T.BatchFeature(ins)), model=model, head=auto)
         with check_tspecs():
-            func_from_thunk(thunk)()
+            thunk()
 
 
 @pytest.mark.parametrize(
@@ -131,4 +130,4 @@ def test_fake_generate(gen, inputs):
             settings=settings,
         )
         with check_tspecs():
-            func_from_thunk(thunk)()
+            thunk()
