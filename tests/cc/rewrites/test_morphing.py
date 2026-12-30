@@ -8,9 +8,9 @@ from torch import testing as tt
 from aioway.cc import NetMorphLinearOpDeeper
 from aioway.cmds import rewrite
 from aioway.ops import (
-    Func,
     Thunk,
     call_thunk,
+    func_from_thunk,
     is_module_thunk,
     is_value_thunk,
     module_op_of,
@@ -45,7 +45,7 @@ def types(op: Thunk) -> list[type[nn.Module]]:
 
 def deeper(root: Thunk, *middle: type[nn.Module]) -> Thunk:
     rule = NetMorphLinearOpDeeper(middle=middle or (nn.ReLU,))
-    return rewrite(Func(root), using=rule).output
+    return rewrite(func_from_thunk(root), using=rule).output
 
 
 # Rule ====
@@ -118,7 +118,7 @@ def test_rewrite_longer_middle():
 def test_rewrite_keeps_value():
     root = add(block(x()), x())
 
-    tt.assert_close(deeper(root)(), root())
+    tt.assert_close(func_from_thunk(deeper(root))(), func_from_thunk(root)())
 
 
 def test_rewrite_thunks():
@@ -129,7 +129,7 @@ def test_rewrite_thunks():
     result = deeper(root)
 
     assert types(result) == [nn.Linear, nn.ReLU, nn.Linear, nn.ReLU, nn.Linear]
-    tt.assert_close(result(), root())
+    tt.assert_close(func_from_thunk(result)(), func_from_thunk(root)())
 
 
 def test_rewrite_keeps_original():
@@ -198,4 +198,4 @@ def test_rewrite_keeps_side_consumer():
 
     assert isinstance(result, Thunk)
     assert result.args[1] is root.args[1]
-    tt.assert_close(result(), root())
+    tt.assert_close(func_from_thunk(result)(), func_from_thunk(root)())
