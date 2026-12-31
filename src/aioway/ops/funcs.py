@@ -127,13 +127,13 @@ class Func(Op):
         for node in self._input_thunks():
             name = func_input_op(node).name
             arg = bound[name]
-            tspec = params[name].annotation
 
             if isinstance(arg, Thunk):
                 memo[node] = arg
 
             # Allows directly wrapping values.
             else:
+                tspec = params[name].annotation
                 tspec.assert_is_in(arg)
                 memo[node] = value_thunk(arg)
 
@@ -272,9 +272,11 @@ class _LocalScope:
         return result
 
     def _call(self, line: Thunk) -> typing.Any:
+        # Look up by name.
         if is_func_input_thunk(line):
             return self.bound[func_input_op(line).name]
 
+        # Get current saved data.
         filled = tree_map_only(Thunk, self.alive.__getitem__, line.bound)
         return line.op(*filled.args, **filled.kwargs)
 
