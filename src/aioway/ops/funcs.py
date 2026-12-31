@@ -73,7 +73,7 @@ class Func(Op):
         result = None
 
         for step in range(len(self.lines)):
-            result = scope.run(step)
+            result = scope.execute(step)
 
         return result
 
@@ -216,6 +216,8 @@ class _LinearOrder:
         if not self.lines:
             raise ValueError("A `Func` needs at least 1 line.")
 
+        # Right now, it's a DAG before we generalize the graph.
+        # Therefore, the dependencies must be seen already, and no self loop.
         seen: set[Thunk] = set()
         for idx, line in enumerate(self.lines):
             if not seen.issuperset(line.__deps__):
@@ -245,30 +247,30 @@ class _LinearOrder:
         }
 
 
+@dcls.dataclass
 class _LocalScope:
     "The results alive during 1 call of a `Func`, by their lines."
 
-    def __init__(self, order: _LinearOrder, bound: BndArgs) -> None:
-        self._order = order
-        self._bound = bound
-        self._alive: dict[Thunk, typing.Any] = {}
+    order: _LinearOrder
+    bound: BndArgs
+    alive: dict[Thunk, typing.Any] = dcls.field(default_factory=dict)
 
-    def run(self, step: int) -> typing.Any:
+    def execute(self, step: int) -> typing.Any:
         "Run line `step`, then drop the results not read after it."
 
-        line = self._order.lines[step]
-        result = self._alive[line] = self._call(line)
+        line = self.order.lines[step]
+        result = self.alive[line] = self._call(line)
 
-        for dead in self._order.expired(step):
-            del self._alive[dead]
+        for dead in self.order.expired(step):
+            del self.alive[dead]
 
         return result
 
     def _call(self, line: Thunk) -> typing.Any:
         if is_func_input_thunk(line):
-            return self._bound[func_input_op(line).name]
+            return self.bound[func_input_op(line).name]
 
-        filled = tree_map_only(Thunk, self._alive.__getitem__, line.bound)
+        filled = tree_map_only(Thunk, self.alive.__getitem__, line.bound)
         return line.op(*filled.args, **filled.kwargs)
 
 
