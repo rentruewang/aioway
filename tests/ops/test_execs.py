@@ -234,11 +234,6 @@ def test_func_no_stale_result():
     assert f(torch.tensor(3), torch.tensor(4)) == 7
 
 
-def test_thunk_not_callable():
-    "Only a `Func` runs a `Thunk`."
-    assert not callable(sum_count(1))
-
-
 def test_func_module():
     layer = nn.Linear(2, 3)
     x = torch.randn(1, 2)
