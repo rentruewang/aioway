@@ -11,7 +11,7 @@ from torch import nn
 from aioway._pytrees import tree_map_only
 from aioway._utils import UnhashableKey
 
-from .ops import Thunk
+from .thunks import Thunk
 
 __all__ = [
     "ModuleKey",

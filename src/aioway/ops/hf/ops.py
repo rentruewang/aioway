@@ -12,8 +12,8 @@ from torch import nn
 
 from aioway._pytrees.compat import register_pytree_node
 from aioway._signs import TSpecSign, tspec_param, tspec_sign
-from aioway.ops.ops import Op, OpTSpecMismatch, Thunk
-from aioway.ops.thunks import thunk
+from aioway.ops.ops import Op, OpTSpecMismatch
+from aioway.ops.thunks import Thunk, thunk
 from aioway.t import TSpec
 
 from .rules import HEAD_RULES, HeadSignIO

@@ -9,8 +9,8 @@ import torch
 from torch import optim
 from torch.nn import utils as nn_utils
 
-from .ops import EffectMixin, Op, Thunk
-from .thunks import thunk
+from .ops import EffectMixin, Op
+from .thunks import Thunk, thunk
 
 __all__ = [
     "BackwardOp",

@@ -10,6 +10,7 @@ from aioway.cmds import rewrite
 from aioway.ops import (
     Thunk,
     call_thunk,
+    exec_thunk,
     func_from_thunk,
     is_module_thunk,
     is_value_thunk,
@@ -118,7 +119,7 @@ def test_rewrite_longer_middle():
 def test_rewrite_keeps_value():
     root = add(block(x()), x())
 
-    tt.assert_close(deeper(root)(), root())
+    tt.assert_close(exec_thunk(deeper(root)), exec_thunk(root))
 
 
 def test_rewrite_thunks():
@@ -129,7 +130,7 @@ def test_rewrite_thunks():
     result = deeper(root)
 
     assert types(result) == [nn.Linear, nn.ReLU, nn.Linear, nn.ReLU, nn.Linear]
-    tt.assert_close(result(), root())
+    tt.assert_close(exec_thunk(result), exec_thunk(root))
 
 
 def test_rewrite_keeps_original():
@@ -198,4 +199,4 @@ def test_rewrite_keeps_side_consumer():
 
     assert isinstance(result, Thunk)
     assert result.args[1] is root.args[1]
-    tt.assert_close(result(), root())
+    tt.assert_close(exec_thunk(result), exec_thunk(root))

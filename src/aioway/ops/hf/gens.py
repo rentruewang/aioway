@@ -9,8 +9,8 @@ import transformers as T
 from torch import nn
 
 from aioway._signs import TSpecSign
-from aioway.ops.ops import OpTSpecMismatch, Thunk
-from aioway.ops.thunks import thunk
+from aioway.ops.ops import OpTSpecMismatch
+from aioway.ops.thunks import Thunk, thunk
 from aioway.t import dict_tspec, tokens_tspec
 
 from .ops import HfFwdOp, hf_sign

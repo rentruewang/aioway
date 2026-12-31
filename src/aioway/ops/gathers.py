@@ -4,8 +4,8 @@
 
 import typing
 
-from .ops import Op, Thunk
-from .thunks import thunk
+from .ops import Op
+from .thunks import Thunk, thunk
 
 __all__ = ["TupleGatherOp", "DictGatherOp", "tuple_gather_thunk", "dict_gather_thunk"]
 

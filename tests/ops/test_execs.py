@@ -16,6 +16,7 @@ from aioway.ops import (
     call_thunk,
     check_tspecs,
     direct_op_exec,
+    exec_thunk,
     executor,
     func_from_thunk,
     func_input_thunk,
@@ -74,8 +75,8 @@ def test_default_executor():
 
 def test_default_no_cache():
     thunk = sum_count(1)
-    thunk()
-    thunk()
+    exec_thunk(thunk)
+    exec_thunk(thunk)
     assert thunk.op.calls == 2
 
 
@@ -97,8 +98,8 @@ def test_set_executor_error(exec_cls: type[CachedExec]):
 def test_cached_per_evaluation(exec_cls: type[CachedExec]):
     thunk = sum_count(1)
     with set_executor(exec_cls()):
-        assert thunk() == 1
-        assert thunk() == 1
+        assert exec_thunk(thunk) == 1
+        assert exec_thunk(thunk) == 1
     assert thunk.op.calls == 2
 
 
@@ -106,7 +107,7 @@ def test_cached_shared_dep(exec_cls: type[CachedExec]):
     shared = sum_count(1)
     root = sum_count(0, [sum_count(2, [shared]), sum_count(3, [shared])])
     with set_executor(exec_cls()):
-        assert root() == 7
+        assert exec_thunk(root) == 7
     assert shared.op.calls == 1
 
 
@@ -115,7 +116,7 @@ def test_cache_op(exec_cls: type[CachedExec]):
     root = sum_count(0, [shared, shared])
     with exec_cls.enable() as cache:
         assert executor() is cache
-        assert root() == 2
+        assert exec_thunk(root) == 2
     assert executor() == _DEFAULT_EXEC
     assert shared.op.calls == 1
 
@@ -134,7 +135,7 @@ def test_dag_frees_results():
         thunk = sum_count(0, [thunk], op=SpyOp)
 
     with set_executor(dag):
-        assert thunk() == 1
+        assert exec_thunk(thunk) == 1
 
     # A chain only ever needs the previous result (freed before `forward` here).
     assert max(alive) <= 1
@@ -150,7 +151,7 @@ def test_dag_error_cleans_up():
 
     thunk = sum_count(0, [sum_count(1), sum_count(op=FailOp)])
     with set_executor(dag), pytest.raises(RuntimeError):
-        thunk()
+        exec_thunk(thunk)
 
     assert len(dag._results) == 0
 
@@ -236,7 +237,7 @@ def test_func_returns():
 
 def test_unsigned_unchecked():
     with check_tspecs():
-        assert sum_count(1)() == 1
+        assert exec_thunk(sum_count(1)) == 1
 
 
 def test_unchecked_outside():

@@ -5,7 +5,8 @@
 import typing
 
 from aioway._utils import SeqRuleList, seq_rule_list
-from aioway.ops.ops import EffectMixin, Thunk
+from aioway.ops.ops import EffectMixin
+from aioway.ops.thunks import Thunk
 
 lazy from .codes import VarName
 

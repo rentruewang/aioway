@@ -11,11 +11,12 @@ import typing
 
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
+from aioway.ops.calls import CallOp, ModuleOp, module_op_of
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
-from aioway.ops.ops import EffectMixin, Thunk
-from aioway.ops.thunks import CallOp, ModuleOp, module_op_of
+from aioway.ops.ops import EffectMixin
+from aioway.ops.thunks import Thunk
 from aioway.t import render_torch_func_name
 
 lazy from .codes import VarName
