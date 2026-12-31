@@ -206,7 +206,7 @@ class _FuncRenderer:
     @property
     def ops(self) -> list[Thunk]:
         "All ops, linearly ordered (post order)."
-        return list(self.func.output.post_order())
+        return list(self.func.lines)
 
     @property
     def instrs(self) -> list[Thunk]:

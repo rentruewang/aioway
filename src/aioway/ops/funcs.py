@@ -1,11 +1,14 @@
 # Copyright (c) AIoWay Authors - All Rights Reserved
 
 import dataclasses as dcls
+import functools
 import inspect
 import typing
+from collections import abc as cabc
 
 from torch import nn
 
+from aioway._pytrees import tree_map_only
 from aioway._signs import (
     BndArgs,
     Param,
@@ -15,19 +18,18 @@ from aioway._signs import (
 )
 from aioway.t import TSpec, any_tspec, not_null_tspec
 
-from .execs import OpExec, executor, set_executor
 from .ops import Op
 from .thunks import Thunk, thunk, value_thunk
 lazy from .codes import render_op_module
 
 __all__ = [
     "Func",
-    "FuncEnv",
     "FuncInputOp",
     "func_input_op",
     "is_func_input_thunk",
     "func_input_thunk",
     "func_from_thunk",
+    "func_from_lines",
 ]
 
 
@@ -35,28 +37,29 @@ class Func(Op):
     """
     The function kind for `Thunk`.
 
-    It traces from an output node until `FuncInputOp`s are found,
-    which is treated as part of the signature.
+    A list of lines, run in order, each exactly once. The last one is the return.
+    Build it with `func_from_thunk` or `func_from_lines`.
 
-    The signature would then be defined by the `FuncInputOp`
-    that are found in post order traversal.
+    The signature is defined by the `FuncInputOp`s, in the order of the lines.
 
-    On `__call__`, that signature is bound to the `__call__(*args, **kwargs)`
-    to produce the input, which is then fed to `FuncEnv` to execute.
-
-    The `Op`s in the tree are submodules (parameters, `state_dict`, etc.).
+    The `Op`s of the lines are submodules (parameters, `state_dict`, etc.).
     """
 
     def __init__(
-        self, output: Thunk, name: str = "<lambda>", returns: TSpec | None = None
+        self,
+        lines: cabc.Iterable[Thunk],
+        name: str = "<lambda>",
+        returns: TSpec | None = None,
     ) -> None:
         if not isinstance(name, str):
             raise TypeError(f"`name` must be a string. Got {type(name)=}.")
 
         super().__init__()
-        self._output = output
+
+        self._order = _LinearOrder(tuple(lines))
         self._name = name
-        self._thunk_ops = nn.ModuleList(t.op for t in output.post_order())
+        self._thunk_ops = nn.ModuleList(t.op for t in self.lines)
+
         self.returns = any_tspec() if returns is None else returns
         "The return tspec, checked on call."
 
@@ -66,10 +69,13 @@ class Func(Op):
     @typing.override
     def forward(self, *args, **kwargs) -> typing.Any:
         bound = self.__tspec_sign__.bind(*args, **kwargs)
-        env = FuncEnv(bound)
+        scope = _LocalScope(self._order, bound)
+        result = None
 
-        with set_executor(env):
-            return self.output()
+        for step in range(len(self.lines)):
+            result = scope.run(step)
+
+        return result
 
     def __str__(self) -> str:
         return str(self._codes)
@@ -136,7 +142,8 @@ class Func(Op):
     def apply(self, *args, **kwargs) -> typing.Self:
         "`inline`, as a function of the same name."
 
-        return type(self)(self.inline(*args, **kwargs), self.__name__, self.returns)
+        lines = self.inline(*args, **kwargs).post_order()
+        return type(self)(lines, self.__name__, self.returns)
 
     @property
     def _codes(self):
@@ -156,13 +163,13 @@ class Func(Op):
         first: dict[str, Thunk] = {}
         inputs: list[Thunk] = []
 
-        for op in self._all_thunks():
+        for op in self.lines:
             if not is_func_input_thunk(op):
                 continue
 
             input = func_input_op(op)
 
-            if input.name in first and first[input.name] != op:
+            if input.name in first and first[input.name].op != op.op:
                 raise TypeError("Different parameters defined with the same name.")
 
             first.setdefault(input.name, op)
@@ -172,51 +179,12 @@ class Func(Op):
 
     @property
     def output(self) -> Thunk[typing.Any]:
-        return self._output
+        "The last line, the return."
+        return self.lines[-1]
 
-    def _all_thunks(self):
-        yield from self.output.post_order()
-
-
-@dcls.dataclass(frozen=True)
-class FuncEnv(OpExec):
-    """
-    The environment mapping that holds the function's input.
-    """
-
-    bounded: BndArgs
-    "The arguments that are bounded."
-
-    fallback: OpExec = dcls.field(default_factory=executor)
-    """
-    The fallback executor to use.
-    By default, use the "current default" at the time of init.
-    """
-
-    def __call__(self, op: Thunk) -> typing.Any:
-        # Mapping from `FuncInputOp` to a `ValueOp`.
-        input_mapping: dict[Thunk, Thunk] = {}
-        for sub_op in op.post_order():
-            if not is_func_input_thunk(sub_op):
-                continue
-
-            input = func_input_op(sub_op)
-            input_mapping[sub_op] = value_thunk(self.bounded[input.name])
-
-        # Replace placeholder with concrete values.
-        replaced = op.replace(input_mapping)
-
-        with set_executor(self.fallback):
-            return replaced()
-
-    def __len__(self) -> int:
-        return len(self.bounded)
-
-    def __getitem__(self, key: str) -> typing.Any:
-        return self.bounded[key]
-
-    def __iter__(self):
-        return iter(self.bounded.arguments)
+    @property
+    def lines(self) -> tuple[Thunk, ...]:
+        return self._order.lines
 
 
 class FuncInputOp[T = typing.Any](Op[T]):
@@ -238,6 +206,72 @@ class FuncInputOp[T = typing.Any](Op[T]):
         return self.param.name
 
 
+@dcls.dataclass(frozen=True)
+class _LinearOrder:
+    "The lines of a `Func`: each is there once, after its dependencies."
+
+    lines: tuple[Thunk, ...]
+
+    def __post_init__(self) -> None:
+        if not self.lines:
+            raise ValueError("A `Func` needs at least 1 line.")
+
+        seen: set[Thunk] = set()
+        for idx, line in enumerate(self.lines):
+            if not seen.issuperset(line.__deps__):
+                raise ValueError(
+                    f"Line {idx} reads a `Thunk` not in the lines before it."
+                )
+
+            if line in seen:
+                raise ValueError(f"Line {idx} is in the list twice.")
+
+            seen.add(line)
+
+    def expired(self, step: int) -> set[Thunk]:
+        "The lines whose results are not read after line `step`."
+
+        line = self.lines[step]
+        return {t for t in (line, *line.__deps__) if self._deaths[t] == step}
+
+    @functools.cached_property
+    def _deaths(self) -> dict[Thunk, int]:
+        "The last line reading each result, or the line itself if never read."
+
+        return {
+            used: idx
+            for idx, line in enumerate(self.lines)
+            for used in (line, *line.__deps__)
+        }
+
+
+class _LocalScope:
+    "The results alive during 1 call of a `Func`, by their lines."
+
+    def __init__(self, order: _LinearOrder, bound: BndArgs) -> None:
+        self._order = order
+        self._bound = bound
+        self._alive: dict[Thunk, typing.Any] = {}
+
+    def run(self, step: int) -> typing.Any:
+        "Run line `step`, then drop the results not read after it."
+
+        line = self._order.lines[step]
+        result = self._alive[line] = self._call(line)
+
+        for dead in self._order.expired(step):
+            del self._alive[dead]
+
+        return result
+
+    def _call(self, line: Thunk) -> typing.Any:
+        if is_func_input_thunk(line):
+            return self._bound[func_input_op(line).name]
+
+        filled = tree_map_only(Thunk, self._alive.__getitem__, line.bound)
+        return line.op(*filled.args, **filled.kwargs)
+
+
 # Utilities ====
 
 
@@ -245,7 +279,14 @@ def func_from_thunk(
     output: Thunk, name: str = "<lambda>", returns: TSpec | None = None
 ) -> Func:
     "The `Func` returning `output`, its `FuncInputOp`s are the parameters."
-    return Func(output, name, returns)
+    return Func(output.post_order(), name, returns)
+
+
+def func_from_lines(
+    lines: cabc.Iterable[Thunk], name: str = "<lambda>", returns: TSpec | None = None
+) -> Func:
+    "Use `lines` as is, the last one is the return."
+    return Func(lines, name, returns)
 
 
 def func_input_thunk(param: Param, tspec: TSpec | None = None) -> Thunk:

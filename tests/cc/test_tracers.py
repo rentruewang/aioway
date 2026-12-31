@@ -11,10 +11,7 @@ from aioway.cc import TorchFuncOpDag, fake_aten_op_dag, track_module_ops
 from aioway.ops import (
     CallOp,
     Thunk,
-    tensor_thunk,
-    value_thunk,
 )
-from aioway.ops._utils import exec_nested_ops
 from aioway.t import fake_mode, is_aten_op
 
 
@@ -144,16 +141,3 @@ def test_module_structured_outputs(pack, unpack):
 
     x = torch.randn(3)
     tt.assert_close(hist.exec(x), model(x))
-
-
-def test_exec_nested_ops_nested():
-    tree = (
-        [tensor_thunk(torch.ones(2)), 3],
-        {"key": value_thunk(torch.zeros(1))},
-    )
-
-    [tensor, num], mapping = exec_nested_ops(tree)
-
-    tt.assert_close(tensor, torch.ones(2))
-    assert num == 3
-    tt.assert_close(mapping["key"], torch.zeros(1))

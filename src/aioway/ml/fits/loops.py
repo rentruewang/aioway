@@ -11,7 +11,6 @@ from aioway._signs import Param
 from aioway.io import Dset
 from aioway.ml.metrics import Metric
 from aioway.ops import (
-    DagOpExec,
     Func,
     Thunk,
     backward_thunk,
@@ -59,8 +58,7 @@ class Train:
 
         train_step = self.train_step(model, optimizer, loss)
 
-        # `DagOpExec`: each `Thunk` runs once per step, s.t. the forward is shared by step and loss.
-        with _set_training_mode(model, to=True), DagOpExec.enable():
+        with _set_training_mode(model, to=True):
             for step, batch in enumerate(loader, 1):
                 _, value = train_step(batch.input, batch.target)
 
@@ -110,7 +108,7 @@ class Eval:
         metric_update = metric.update if metric is not None else lambda pair: None
 
         losses: list[float] = []
-        with _set_training_mode(model, to=False), DagOpExec.enable():
+        with _set_training_mode(model, to=False):
             for batch in loader:
                 logits, value = eval_step(batch.input, batch.target)
                 losses.append(value.item())

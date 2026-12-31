@@ -12,7 +12,6 @@ from torch import testing as tt
 
 from aioway._signs import Sign
 from aioway.ops import Thunk, call_thunk, exec_thunk, module_op_of, tensor_thunk
-from aioway.ops._utils import exec_nested_ops
 
 
 @dcls.dataclass
@@ -122,9 +121,10 @@ def test_call(any_expr: Thunk, any_case: Case):
 
 
 def test_module_call(module_expr: Thunk):
+    [x] = module_expr.args
     tt.assert_close(
         exec_thunk(module_expr),
-        module_op_of(module_expr).func(*exec_nested_ops(module_expr.args)),
+        module_op_of(module_expr).func(*x.args),
     )
 
 

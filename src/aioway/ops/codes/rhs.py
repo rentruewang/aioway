@@ -13,7 +13,7 @@ from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.calls import CallOp, ModuleOp, module_op_of
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
-from aioway.ops.funcs import is_func_input_thunk
+from aioway.ops.funcs import Func, is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
 from aioway.ops.ops import EffectMixin
 from aioway.ops.thunks import Thunk
@@ -69,6 +69,17 @@ def _call_rhs(it: RhsItem) -> str:
     "`torch.func(...)`."
     assert isinstance(it.thunk.op, CallOp)
     return _fcall(render_torch_func_name(it.thunk.op.func), it)
+
+
+@RHS_RULES.register(lambda it: _applies(it.thunk, Func))
+def _func_rhs(it: RhsItem) -> str:
+    "`self.<func>(...)`, or `<func>(...)` if there is no `self`."
+    assert isinstance(it.thunk.op, Func)
+
+    if it.members is None:
+        return _fcall(it.thunk.op.__name__, it)
+    else:
+        return _fcall("self." + it.members.get_or_name(it.thunk.op), it)
 
 
 def _ref(thunk: Thunk, it: RhsItem) -> str:
