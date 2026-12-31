@@ -7,7 +7,7 @@ import dataclasses as dcls
 import typing
 from collections import abc as cabc
 
-from aioway.ops.ops import Thunk
+from aioway.ops.thunks import Thunk
 
 from .execs import OpExec, set_executor
 

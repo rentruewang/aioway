@@ -7,9 +7,9 @@ import typing
 
 from torch import nn
 
-from .ops import Thunk
+from .calls import ModuleOp
 from .scores import ScoreOp
-from .thunks import ModuleOp, thunk
+from .thunks import Thunk, thunk
 
 __all__ = ["SupportedModuleOp", "wrap_nn_op"]
 

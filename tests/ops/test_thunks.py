@@ -11,7 +11,7 @@ from torch import nn
 from torch import testing as tt
 
 from aioway._signs import Sign
-from aioway.ops import Thunk, call_thunk, module_op_of, tensor_thunk
+from aioway.ops import Thunk, call_thunk, exec_thunk, module_op_of, tensor_thunk
 from aioway.ops._utils import exec_nested_ops
 
 
@@ -118,12 +118,12 @@ def any_expr(any_case: Case) -> Thunk:
 
 
 def test_call(any_expr: Thunk, any_case: Case):
-    tt.assert_close(any_expr(), any_case.expected)
+    tt.assert_close(exec_thunk(any_expr), any_case.expected)
 
 
 def test_module_call(module_expr: Thunk):
     tt.assert_close(
-        module_expr(),
+        exec_thunk(module_expr),
         module_op_of(module_expr).func(*exec_nested_ops(module_expr.args)),
     )
 

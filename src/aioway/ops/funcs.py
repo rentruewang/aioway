@@ -16,8 +16,8 @@ from aioway._signs import (
 from aioway.t import TSpec, any_tspec, not_null_tspec
 
 from .execs import OpExec, executor, set_executor
-from .ops import Op, Thunk, value_thunk
-from .thunks import thunk
+from .ops import Op
+from .thunks import Thunk, thunk, value_thunk
 lazy from .codes import render_op_module
 
 __all__ = [

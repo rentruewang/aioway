@@ -9,6 +9,7 @@ import torch
 from aioway.ops import (
     Thunk,
     dict_gather_thunk,
+    exec_thunk,
     tensor_thunk,
     tuple_gather_thunk,
     value_thunk,
@@ -86,4 +87,4 @@ def test_content_new_tensor():
 
 def test_dict_gather():
     op = dict_gather_thunk(a=value_thunk(1), b=value_thunk(2))
-    assert op() == frozendict(a=1, b=2)
+    assert exec_thunk(op) == frozendict(a=1, b=2)

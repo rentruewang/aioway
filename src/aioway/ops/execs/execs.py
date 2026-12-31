@@ -6,7 +6,7 @@ import contextlib as ctxl
 import typing
 from collections import abc as cabc
 
-from aioway.ops.ops import Thunk
+from aioway.ops.thunks import Thunk
 
 __all__ = [
     "OpExec",
