@@ -263,6 +263,7 @@ class _LocalScope:
         "Run line `step`, then drop the results not read after it."
 
         line = self.order.lines[step]
+        # Saving result first as it might be freed.
         result = self.alive[line] = self._call(line)
 
         for dead in self.order.expired(step):
