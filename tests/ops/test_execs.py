@@ -55,22 +55,26 @@ def sum_count(value: int = 0, children=(), op: type[SumCountOp] = SumCountOp) ->
     return thunk(op(value), *children)
 
 
-def test_shared_once():
+def test_same_thunk_once():
+    "Same thunk, run once."
     shared = sum_count(1)
     root = sum_count(0, [sum_count(2, [shared]), sum_count(3, [shared])])
     assert exec_thunk(root) == 7
     assert shared.op.calls == 1
 
 
-def test_equal_not_merged():
+def test_equal_op_multi_thunks():
+    "2 equal calls run separately, so 2 dropouts differ."
     x = inp("x")
     drop = nn.Dropout(0.5)
-    a, b = call_thunk(drop, (x,)), call_thunk(drop, (x,))
+    a = call_thunk(drop, (x,))
+    b = call_thunk(drop, (x,))
     func = func_from_thunk(call_thunk(torch.sub, (a, b)))
     assert func(torch.ones(1000)).any()
 
 
 def test_frees():
+    "Results are freed after their last use."
     outs: list[weakref.ref] = []
     alive: list[int] = []
 
@@ -92,12 +96,15 @@ def test_frees():
 
 
 def test_lines_run_unread():
-    x, unread = inp("x"), sum_count(1)
+    "A line nobody reads still runs."
+    x = inp("x")
+    unread = sum_count(1)
     assert func_from_lines([x, unread, sum_count(2, [x])])(torch.tensor(1)) == 3
     assert unread.op.calls == 1
 
 
 def test_lines_match_trace():
+    "Both factories give the same lines."
     x = inp("x")
     out = sum_count(1, [x])
     assert func_from_lines([x, out]).lines == func_from_thunk(out).lines
@@ -105,6 +112,7 @@ def test_lines_match_trace():
 
 @pytest.mark.parametrize("idxs", [[], [1], [1, 0], [0, 0]])
 def test_bad_lines(idxs: list[int]):
+    "Empty, missing dep, wrong order, twice."
     x = inp("x")
     lines = [x, sum_count(1, [x])]
     with pytest.raises(ValueError):
@@ -112,9 +120,11 @@ def test_bad_lines(idxs: list[int]):
 
 
 def test_call_inline():
+    "`thunk(f)` is 1 call, `f.inline` is its lines, same result."
     y = inp("y")
     func = func_from_thunk(sum_count(1, [inp("x")]))
-    call, inline = thunk(func, y), func.inline(y)
+    call = thunk(func, y)
+    inline = func.inline(y)
 
     assert call.op is func
     assert isinstance(inline.op, SumCountOp)
@@ -123,6 +133,7 @@ def test_call_inline():
 
 
 def test_call_renders():
+    "A called `Func` prints as a member."
     func = func_from_thunk(sum_count(1, [inp("x")]))
     assert "return self.func_1(y)" in str(func_from_thunk(thunk(func, inp("y"))))
 
@@ -188,6 +199,7 @@ def test_func_bad_args():
 
 
 def test_func_checks_input():
+    "Inputs are checked, called directly or as a line."
     func = func_from_thunk(inp("a"))
     with check_tspecs(), pytest.raises(AssertionError):
         func(torch.tensor(1.0))
@@ -216,12 +228,14 @@ def test_unchecked_outside():
 
 
 def test_func_no_stale_result():
+    "Calls don't share results."
     f = func_from_thunk(sum_count(0, [inp("a"), inp("b")]))
     assert f(torch.tensor(1), torch.tensor(2)) == 3
     assert f(torch.tensor(3), torch.tensor(4)) == 7
 
 
 def test_thunk_not_callable():
+    "Only a `Func` runs a `Thunk`."
     assert not callable(sum_count(1))
 
 

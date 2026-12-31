@@ -121,6 +121,7 @@ def test_call(any_expr: Thunk, any_case: Case):
 
 
 def test_module_call(module_expr: Thunk):
+    "Same result as calling the module."
     [x] = module_expr.args
     tt.assert_close(
         exec_thunk(module_expr),
