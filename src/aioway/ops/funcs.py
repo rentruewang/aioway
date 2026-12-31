@@ -70,11 +70,12 @@ class Func(Op):
     def forward(self, *args, **kwargs) -> typing.Any:
         bound = self.__tspec_sign__.bind(*args, **kwargs)
         scope = _LocalScope(self._order, bound)
-        result = None
+        result = NOT_RUN = sentinel("Not run yet")
 
         for step in range(len(self.lines)):
             result = scope.execute(step)
 
+        assert result is not NOT_RUN, "Function body is not empty."
         return result
 
     def __str__(self) -> str:
@@ -229,6 +230,9 @@ class _LinearOrder:
                 raise ValueError(f"Line {idx} is in the list twice.")
 
             seen.add(line)
+
+    def __len__(self) -> int:
+        return len(self.lines)
 
     def expired(self, step: int) -> set[Thunk]:
         "The lines whose results are not read after line `step`."
