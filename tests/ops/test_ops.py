@@ -61,9 +61,19 @@ def case(request: pytest.FixtureRequest) -> Case:
     return request.param
 
 
-def test_eq_hash(case: Case):
-    assert (case.left == case.right) is case.same
-    assert (hash(case.left) == hash(case.right)) is case.same
+def test_content(case: Case):
+    "Same op and args, same content and hash."
+    left = case.left.content
+    right = case.right.content
+    assert (left == right) is case.same
+    assert (hash(left) == hash(right)) is case.same
+
+
+def test_eq_identity():
+    "`Thunk`s are compared by identity."
+    x = value_thunk(1)
+    assert x == x
+    assert x != value_thunk(1)
 
 
 def test_content_dep():

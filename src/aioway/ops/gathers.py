@@ -17,7 +17,6 @@ class TupleGatherOp(Op[tuple]):
 
     Run order does NOT matter: only data dependencies order them, the tuple order is only the output layout.
     Any tspec is accepted, including `UnitTSpec` (effects).
-    Shared deps run once under a caching executor, e.g. `DagOpExec`.
 
     Todo:
         Considering a new base for it (mixed pure / effect), for now plain `Op`.

@@ -17,26 +17,14 @@ as there is very little gain in typing every single op down to aten IRs,
 `__tspec_sign__`s are allowed to return `NotImplemented`,
 at which point the checks are disabled.
 
-# Execution (`Thunk`s)
+# Execution (`Func`)
 
-Since we want to keep the design ergonomic,
-every `Thunk` computes by evaluating its deps and calling its `Op`,
-and we pretend it's a simple recursion on the dependencies.
+A `Func` is a list of `Thunk`s, run in order, each exactly once. The last one is the return.
 
-But since it's not a simple tree, some execution should cache the `Thunk`'s output,
-so that things are not evaluated multiple times.
+- `func_from_thunk(output)`: traced, everything `output` depends on, in post order.
+- `func_from_lines(lines)`: the list as is, also runs lines that `output` doesn't depend on.
 
-This means we are using a double recursion, where `execute` and `__call__` calls each other.
-
-Now, in the simplest case, `__call__` just calls `.execute`,
-but in the deduplication case, `__call__` needs to check if an `.execute` has been called,
-and then use the cached result. This ensures `.execute` is only called once,
-but splits `__call__` into a check.
-
-I have thought about whether to split into plain `.execute` and `.lookup`,
-but since there is no way we know statically if this is the first call without a scheduler,
-as the graph can be reassembled quickly and not all the executors use schedulers,
-it's best to keep a signle entry point `__call__` and keep the lookup part dynamic.
+Results are freed after the last line reading them.
 
 # Effects
 

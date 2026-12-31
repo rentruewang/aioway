@@ -15,8 +15,7 @@ from aioway.t import is_tensor_container
 from .ops import Op, ValueOp, tensor_op
 lazy from ._utils import ModuleKey
 lazy from .calls import nn_forward_sign
-lazy from .execs import executor
-lazy from .funcs import Func
+lazy from .funcs import func_from_thunk
 
 __all__ = [
     "Thunk",
@@ -33,6 +32,8 @@ __all__ = [
 class Thunk[T = typing.Any]:
     """
     An `Op` applied lazily on `bound` (values or `Thunk`s, any pytree).
+
+    Compared by identity: 2 equal calls are 2 lines of a `Func`.
     """
 
     op: Op[T]
@@ -40,21 +41,6 @@ class Thunk[T = typing.Any]:
 
     bound: BndArgs
     "The arguments bound to `op`'s signature, `Thunk`s are deps."
-
-    def __call__(self) -> T:
-
-        return executor()(self)
-
-    def __eq__(self, other: typing.Any) -> bool:
-        "Compare to the other using `Thunk`'s specific keys."
-        if not isinstance(other, Thunk):
-            return NotImplemented
-
-        return self.key() == other.key()
-
-    def __hash__(self) -> int:
-        "Use the key in op for comparison + the types."
-        return hash(self.key())
 
     @property
     def __deps__(self) -> tuple[Thunk, ...]:
@@ -68,20 +54,6 @@ class Thunk[T = typing.Any]:
                 yield from fo.thunks
 
         return tuple(gen())
-
-    def execute(self) -> T:
-        """
-        Evaluate the deps, then call `op`.
-
-        Compared to `__call__` whose behavior is customized byb `OpExec`,
-        this method defines the most straightforward recursive behavior,
-        and should only be called externally by `OpExec`s (as a recursion base case).
-        """
-
-        bound = tree_map_only(
-            Thunk, lambda t: t(), self.bound, is_leaf=lambda obj: isinstance(obj, Thunk)
-        )
-        return self.op(*bound.args, **bound.kwargs)
 
     @property
     def args(self) -> tuple[typing.Any, ...]:
@@ -128,9 +100,11 @@ class Thunk[T = typing.Any]:
 
     def post_order(self) -> cabc.Iterator[Thunk]:
         """
-        Get the post order traversal of `Thunk`, each `Thunk` yielded once (by equality).
+        Get the post order traversal of `Thunk`, each `Thunk` yielded once (by identity).
 
         Deps come before their consumers; shared sub graphs are not revisited.
+
+        Right now, this is also the execution order (see `func_from_thunk`).
         """
 
         seen: set[Thunk] = set()
@@ -234,18 +208,15 @@ def _field_thunks(op: Thunk) -> cabc.Iterator[_FieldThunks]:
 
 
 def thunk[T](op: Op[T], /, *args, **kwargs) -> Thunk[T]:
-    "Apply `op` on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily. A `Func` is inlined."
-
-    if isinstance(op, Func):
-        return op.inline(*args, **kwargs)
+    "Apply `op` on `args` / `kwargs` (values or `Thunk`s, any pytree) lazily."
 
     return Thunk(op, _thunk_sign(op).bind(*args, **kwargs))
 
 
 def exec_thunk[T](thunk: Thunk[T]) -> T:
-    "Evaluate `thunk`."
+    "Run `thunk` once, as a `Func` without parameters."
 
-    return thunk()
+    return func_from_thunk(thunk)()
 
 
 def value_thunk(value: typing.Any) -> Thunk:

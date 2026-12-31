@@ -2,6 +2,7 @@
 
 import inspect
 import typing
+import weakref
 
 import pytest
 import torch
@@ -10,26 +11,20 @@ from torch import testing as tt
 
 from aioway._signs import Param
 from aioway.ops import (
-    DagOpExec,
     Op,
     Thunk,
     call_thunk,
     check_tspecs,
-    direct_op_exec,
     exec_thunk,
-    executor,
+    func_from_lines,
     func_from_thunk,
     func_input_thunk,
-    set_executor,
     tensor_op,
     tensor_thunk,
     thunk,
     value_thunk,
 )
 from aioway.t import float_tensor_tspec, int_tensor_tspec
-
-_DEFAULT_EXEC = executor()
-"The default executor, to check it's restored."
 
 
 class _Counter:
@@ -60,100 +55,87 @@ def sum_count(value: int = 0, children=(), op: type[SumCountOp] = SumCountOp) ->
     return thunk(op(value), *children)
 
 
-type CachedExec = DagOpExec
-
-
-@pytest.fixture(params=[DagOpExec], ids=lambda c: c.__name__)
-def exec_cls(request: pytest.FixtureRequest) -> type[CachedExec]:
-    "The executors that execute each `Thunk` at most once per evaluation."
-    return request.param
-
-
-def test_default_executor():
-    assert executor() is direct_op_exec
-
-
-def test_default_no_cache():
-    thunk = sum_count(1)
-    exec_thunk(thunk)
-    exec_thunk(thunk)
-    assert thunk.op.calls == 2
-
-
-def test_set_executor(exec_cls: type[CachedExec]):
-    cache = exec_cls()
-    with set_executor(cache) as got:
-        assert got is cache
-        assert executor() is cache
-    assert executor() == _DEFAULT_EXEC
-
-
-def test_set_executor_error(exec_cls: type[CachedExec]):
-    cache = exec_cls()
-    with pytest.raises(RuntimeError), set_executor(cache):
-        raise RuntimeError
-    assert executor() == _DEFAULT_EXEC
-
-
-def test_cached_per_evaluation(exec_cls: type[CachedExec]):
-    thunk = sum_count(1)
-    with set_executor(exec_cls()):
-        assert exec_thunk(thunk) == 1
-        assert exec_thunk(thunk) == 1
-    assert thunk.op.calls == 2
-
-
-def test_cached_shared_dep(exec_cls: type[CachedExec]):
+def test_same_thunk_once():
+    "Same thunk, run once."
     shared = sum_count(1)
     root = sum_count(0, [sum_count(2, [shared]), sum_count(3, [shared])])
-    with set_executor(exec_cls()):
-        assert exec_thunk(root) == 7
+    assert exec_thunk(root) == 7
     assert shared.op.calls == 1
 
 
-def test_cache_op(exec_cls: type[CachedExec]):
-    shared = sum_count(1)
-    root = sum_count(0, [shared, shared])
-    with exec_cls.enable() as cache:
-        assert executor() is cache
-        assert exec_thunk(root) == 2
-    assert executor() == _DEFAULT_EXEC
-    assert shared.op.calls == 1
+def test_equal_op_multi_thunks():
+    "2 equal calls run separately, so 2 dropouts differ."
+    x = inp("x")
+    drop = nn.Dropout(0.5)
+    a = call_thunk(drop, (x,))
+    b = call_thunk(drop, (x,))
+    func = func_from_thunk(call_thunk(torch.sub, (a, b)))
+    assert func(torch.ones(1000)).any()
 
 
-def test_dag_frees_results():
-    dag = DagOpExec()
+def test_frees():
+    "Results are freed after their last use."
+    outs: list[weakref.ref] = []
     alive: list[int] = []
 
-    class SpyOp(SumCountOp):
-        def forward(self, *children):
-            alive.append(len(dag._results))
-            return super().forward(*children)
+    def spy(x):
+        alive.append(sum(o() is not None for o in outs))
+        out = x + 1
+        outs.append(weakref.ref(out))
+        return out
 
-    thunk = sum_count(1, op=SpyOp)
+    x = inp("x")
+    line = x
     for _ in range(10):
-        thunk = sum_count(0, [thunk], op=SpyOp)
+        line = call_thunk(spy, (line,))
 
-    with set_executor(dag):
-        assert exec_thunk(thunk) == 1
+    assert func_from_thunk(line)(torch.tensor(0)) == 10
 
-    # A chain only ever needs the previous result (freed before `forward` here).
-    assert max(alive) <= 1
-    assert len(dag._results) == 0
+    # A chain only ever needs the previous result.
+    assert max(alive) == 1
 
 
-def test_dag_error_cleans_up():
-    dag = DagOpExec()
+def test_lines_run_unread():
+    "A line nobody reads still runs."
+    x = inp("x")
+    unread = sum_count(1)
+    assert func_from_lines([x, unread, sum_count(2, [x])])(torch.tensor(1)) == 3
+    assert unread.op.calls == 1
 
-    class FailOp(SumCountOp):
-        def forward(self, *children):
-            raise RuntimeError
 
-    thunk = sum_count(0, [sum_count(1), sum_count(op=FailOp)])
-    with set_executor(dag), pytest.raises(RuntimeError):
-        exec_thunk(thunk)
+def test_lines_match_trace():
+    "Both factories give the same lines."
+    x = inp("x")
+    out = sum_count(1, [x])
+    assert func_from_lines([x, out]).lines == func_from_thunk(out).lines
 
-    assert len(dag._results) == 0
+
+@pytest.mark.parametrize("idxs", [[], [1], [1, 0], [0, 0]])
+def test_bad_lines(idxs: list[int]):
+    "Empty, missing dep, wrong order, twice."
+    x = inp("x")
+    lines = [x, sum_count(1, [x])]
+    with pytest.raises(ValueError):
+        func_from_lines(lines[i] for i in idxs)
+
+
+def test_call_inline():
+    "`thunk(f)` is 1 call, `f.inline` is its lines, same result."
+    y = inp("y")
+    func = func_from_thunk(sum_count(1, [inp("x")]))
+    call = thunk(func, y)
+    inline = func.inline(y)
+
+    assert call.op is func
+    assert isinstance(inline.op, SumCountOp)
+    for output in call, inline:
+        assert func_from_thunk(output)(torch.tensor(2)) == 3
+
+
+def test_call_renders():
+    "A called `Func` prints as a member."
+    func = func_from_thunk(sum_count(1, [inp("x")]))
+    assert "return self.func_1(y)" in str(func_from_thunk(thunk(func, inp("y"))))
 
 
 def inp(name: str) -> Thunk:
@@ -217,13 +199,14 @@ def test_func_bad_args():
 
 
 def test_func_checks_input():
+    "Inputs are checked, called directly or as a line."
     func = func_from_thunk(inp("a"))
     with check_tspecs(), pytest.raises(AssertionError):
         func(torch.tensor(1.0))
 
-    # Lazily, as a nested node (`thunk` inlines instead).
+    # Lazily, as a nested line.
     with check_tspecs(), pytest.raises(AssertionError):
-        Thunk(func, func.__tspec_sign__.bind(tensor_thunk(torch.tensor(1.0))))()
+        exec_thunk(thunk(func, tensor_thunk(torch.tensor(1.0))))
 
 
 def test_func_returns():
@@ -244,18 +227,11 @@ def test_unchecked_outside():
     assert func_from_thunk(inp("a"))(torch.tensor(1.0)) == 1.0
 
 
-def test_func_no_stale_result(exec_cls: type[CachedExec]):
+def test_func_no_stale_result():
+    "Calls don't share results."
     f = func_from_thunk(sum_count(0, [inp("a"), inp("b")]))
-    # This enable should have no effect.
-    with exec_cls.enable():
-        assert f(torch.tensor(1), torch.tensor(2)) == 3
-        assert f(torch.tensor(3), torch.tensor(4)) == 7
-
-
-def test_func_input_without_exec():
-    x = inp("x")
-    with pytest.raises(RuntimeError):
-        x()
+    assert f(torch.tensor(1), torch.tensor(2)) == 3
+    assert f(torch.tensor(3), torch.tensor(4)) == 7
 
 
 def test_func_module():
