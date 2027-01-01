@@ -91,10 +91,10 @@ def test_optimizer_param():
 
 @pytest.mark.parametrize(
     "value, code",
-    [(3, "3"), (torch.ones(2), "torch.empty((2,), dtype=torch.float32)")],
+    [(3, "3"), (torch.ones(2), "torch.tensor(..., shape=(2,), dtype=torch.float32)")],
     ids=["int", "tensor"],
 )
 def test_value(value, code):
-    "Values print as is, tensors as `torch.empty`."
+    "Values print as is, tensors as `torch.tensor`."
     func = func_from_thunk(call_thunk(torch.add, (_x(), value_thunk(value))))
     assert f" = {code}\n" in str(func)
