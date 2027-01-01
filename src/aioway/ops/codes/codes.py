@@ -11,10 +11,11 @@ import jinja2 as j2
 import loguru as L
 import torch
 from rich import syntax
+from torch import nn
 
 from aioway._pytrees import keystr, tree_flatten_with_path
 from aioway._signs import TSpecSign
-from aioway._utils import AnyDict, any_dict
+from aioway._utils import AnyDict, any_dict, render_fcall_str
 from aioway.ops.funcs import Func, func_input_op, is_func_input_thunk
 from aioway.ops.thunks import Thunk
 
@@ -42,13 +43,7 @@ def render_op_func(func: Func, name: str = "forward") -> CodeRender:
 
 def render_op_module(func: Func, name: str = "Module") -> CodeRender:
     "Render the `Func` as an `nn.Module` class."
-    vars = VarName()
-    modules = VarName()
-
-    forward = _FuncRenderer(func=func, vars=vars, members=modules)()
-    return _ModuleRenderer(
-        name=name, modules=list(modules.vars.values()), forward=forward
-    )
+    return _render_module(func, name, itertools.count(1))
 
 
 # The renderer itself ====
@@ -262,8 +257,14 @@ class _ModuleRenderer:
     name: str
     "The class name."
 
-    modules: list[str]
-    "The submodule names, set in `__init__`."
+    members: dict[str, str]
+    "The `self.<name>`s set in `__init__`, and their source code."
+
+    params: list[str]
+    "The parameters of `__init__`: members that are not modules, e.g. optimizers."
+
+    inner: list[_ModuleRenderer]
+    "The classes of the `Func`s called, they come first."
 
     forward: _FuncRender
     "The `forward` method, without `self`."
@@ -275,11 +276,68 @@ class _ModuleRenderer:
             param_list=_with_self(str(self.forward.params)),
             body=self.forward.lines,
         )
-        return _module_renderer()(name=self.name, modules=self.modules, forward=forward)
+        code = _module_renderer()(
+            name=self.name, params=self.params, members=self.members, forward=forward
+        )
+        return "".join(map(str, [*self.inner, code]))
 
     def __rich__(self):
         "The source code, highlighted for `rich`."
         return syntax.Syntax(str(self), lexer="py")
+
+
+def _render_module(func: Func, name: str, count: cabc.Iterator[int]) -> _ModuleRenderer:
+    """
+    Render `func` as a class. `count` is shared with the inner ones, s.t. names don't clash.
+
+    E.g. `relu(linear(x))`::
+
+        class Module(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.linear_1 = Linear(in_features=4, out_features=8, bias=True)
+
+            def forward(self, x):
+                moduleop_1 = self.linear_1(x)
+                return torch.relu(moduleop_1)
+    """
+
+    names = VarName(count=count)
+    forward = _FuncRenderer(func=func, vars=VarName(), members=names)()
+
+    members: dict[str, str] = {}
+    params: list[str] = []
+    inner: list[_ModuleRenderer] = []
+
+    for obj, attr in names.vars.items():
+        if isinstance(obj, Func):
+            inner.append(_render_module(obj, attr.capitalize(), count))
+            members[attr] = render_fcall_str(inner[-1].name, *inner[-1].params)
+            params.extend(inner[-1].params)
+
+        elif isinstance(obj, nn.Module):
+            members[attr] = _module_code(obj)
+
+        else:
+            members[attr] = attr
+            params.append(attr)
+
+    return _ModuleRenderer(
+        name=name, members=members, params=params, inner=inner, forward=forward
+    )
+
+
+def _module_code(module: nn.Module) -> str:
+    """
+    The `repr`. Except `Sequential`, whose `repr` is not python.
+
+    E.g. `Dropout(p=0.1, inplace=False)`, `Sequential(ReLU(), Tanh())`.
+    """
+
+    if type(module) is nn.Sequential:
+        return render_fcall_str("Sequential", *map(_module_code, module))
+
+    return repr(module)
 
 
 def _with_self(params: str) -> str:
@@ -329,10 +387,10 @@ def _statements_template():
 def _module_template():
     return _dedent("""
         class {{ name }}(nn.Module):
-            def __init__(self{% for m in modules %}, {{ m }}{% endfor %}):
+            def __init__(self{% for p in params %}, {{ p }}{% endfor %}):
                 super().__init__()
-                {% for m in modules %}
-                self.{{ m }} = {{ m }}
+                {% for name, code in members.items() %}
+                self.{{ name }} = {{ code | indent(8) }}
                 {% endfor %}
 
         {{ forward | indent(4, first=True) }}

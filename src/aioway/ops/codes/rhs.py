@@ -9,13 +9,15 @@ so these only render the RHS, no special case per op kind.
 
 import typing
 
+import torch
+
 from aioway._pytrees import tree_map_only
 from aioway._utils import SeqRuleList, render_fcall, seq_rule_list
 from aioway.ops.calls import CallOp, ModuleOp, module_op_of
 from aioway.ops.effects import BackwardOp, ClipGradNormOp, StepOp
 from aioway.ops.funcs import Func, is_func_input_thunk
 from aioway.ops.gathers import DictGatherOp, TupleGatherOp
-from aioway.ops.ops import EffectMixin
+from aioway.ops.ops import EffectMixin, ValueOp
 from aioway.ops.thunks import Thunk
 from aioway.t import render_torch_func_name
 
@@ -80,6 +82,17 @@ def _func_rhs(it: RhsItem) -> str:
         return _fcall(it.thunk.op.__name__, it)
     else:
         return _fcall("self." + it.members.get_or_name(it.thunk.op), it)
+
+
+@RHS_RULES.register(lambda it: _applies(it.thunk, ValueOp))
+def _value_rhs(it: RhsItem) -> str:
+    "The value's `repr`. Tensors only show their shape and dtype."
+    [value] = it.thunk.args
+
+    if isinstance(value, torch.Tensor):
+        return f"torch.tensor(..., shape={tuple(value.shape)}, dtype={value.dtype})"
+
+    return repr(value)
 
 
 def _ref(thunk: Thunk, it: RhsItem) -> str:
@@ -158,3 +171,11 @@ def _effect_rhs(it: RhsItem) -> str:
     "Generic fallback, `<type>(deps...)`, e.g. `trainstepop(loss)`."
     deps = [_ref(d, it) for d in it.thunk.__deps__]
     return render_fcall(type(it.thunk.op).__name__.lower(), *deps)
+
+
+# Fallback, keep last. Any `Op` is a module.
+@RHS_RULES.register(lambda it: it.members is not None)
+def _op_rhs(it: RhsItem) -> str:
+    "`self.<op>(...)`."
+    assert it.members is not None
+    return _fcall("self." + it.members.get_or_name(it.thunk.op), it)
